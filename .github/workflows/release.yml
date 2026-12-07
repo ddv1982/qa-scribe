@@ -204,7 +204,7 @@ jobs:
         run: bun run frontend:build
 
       - name: Install cargo-binstall
-        uses: cargo-bins/cargo-binstall@5885714d0a40a14b2535c6ffc051fd8e49aa9665 # v1.27.0
+        uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
 
       - name: Install Tauri CLI
         # --force: the rust cache restores ~/.cargo/.crates.toml (the install
@@ -455,7 +455,7 @@ jobs:
         run: bun run frontend:build
 
       - name: Install cargo-binstall
-        uses: cargo-bins/cargo-binstall@5885714d0a40a14b2535c6ffc051fd8e49aa9665 # v1.27.0
+        uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
 
       - name: Install Tauri CLI
         # --force: the rust cache restores ~/.cargo/.crates.toml (the install
