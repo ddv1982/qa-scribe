@@ -10,22 +10,14 @@ use qa_scribe_core::{
 };
 use serde_json::{Value, json};
 
-#[path = "session_storage/helpers.rs"]
-mod helpers;
+use crate::session_storage::helpers;
 
-#[path = "chat_storage/boundaries.rs"]
 mod boundaries;
-#[path = "chat_storage/image_limits.rs"]
 mod image_limits;
-#[path = "chat_storage/image_migration.rs"]
 mod image_migration;
-#[path = "chat_storage/images.rs"]
 mod images;
-#[path = "chat_storage/lifecycle.rs"]
 mod lifecycle;
-#[path = "chat_storage/retry_and_ai_run.rs"]
 mod retry_and_ai_run;
-#[path = "chat_storage/submission.rs"]
 mod submission;
 
 fn session(service: &SessionService) -> String {

@@ -316,7 +316,7 @@ fn a_schema_25_database_keeps_the_run_and_conversation_on_upgrade() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[path = "updates.rs"]
 mod updates;
 
-#[path = "suggestions/log_evidence.rs"]
 mod log_evidence;

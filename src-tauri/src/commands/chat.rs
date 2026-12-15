@@ -247,18 +247,27 @@ pub struct StartChatJobResult {
     pub status: GenerationJobStatus,
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn get_chat<R: tauri::Runtime>(
-    app: AppHandle<R>,
+async fn get_chat_for_state(
+    state: AppState,
     session_id: String,
 ) -> Result<ChatState, CommandError> {
     super::files::attachment_task("Chat load", move || {
-        use tauri::Manager;
-        app.state::<AppState>()
-            .with_service(|service| service.load_chat(&session_id))
+        state.with_service(|service| service.load_chat(&session_id))
     })
     .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_chat(app: AppHandle, session_id: String) -> Result<ChatState, CommandError> {
+    get_chat_for_state(app.state::<AppState>().inner().clone(), session_id).await
+}
+
+fn begin_record_chat_for_state(
+    state: &AppState,
+    request: BeginRecordChatRequest,
+) -> Result<ChatState, CommandError> {
+    state.with_service(|service| service.begin_record_chat(request))
 }
 
 #[tauri::command]
@@ -267,7 +276,7 @@ pub fn begin_record_chat(
     state: State<'_, AppState>,
     request: BeginRecordChatRequest,
 ) -> Result<ChatState, CommandError> {
-    state.with_service(|service| service.begin_record_chat(request))
+    begin_record_chat_for_state(&state, request)
 }
 
 #[tauri::command]
@@ -279,57 +288,68 @@ pub fn begin_test_run_chat(
     state.with_service(|service| service.begin_test_run_chat(request))
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn get_conversation<R: tauri::Runtime>(
-    app: AppHandle<R>,
+async fn get_conversation_for_state(
+    state: AppState,
     reference: ChatRef,
 ) -> Result<ChatState, CommandError> {
     super::files::attachment_task("Conversation load", move || {
-        use tauri::Manager;
-        app.state::<AppState>()
-            .with_service(|service| service.read_chat(&reference))
+        state.with_service(|service| service.read_chat(&reference))
     })
     .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn activate_conversation<R: tauri::Runtime>(
-    app: AppHandle<R>,
+pub async fn get_conversation(
+    app: AppHandle,
+    reference: ChatRef,
+) -> Result<ChatState, CommandError> {
+    get_conversation_for_state(app.state::<AppState>().inner().clone(), reference).await
+}
+
+async fn activate_conversation_for_state(
+    state: AppState,
     reference: ChatRef,
 ) -> Result<ChatState, CommandError> {
     super::files::attachment_task("Conversation activation", move || {
-        use tauri::Manager;
-        app.state::<AppState>()
-            .with_service(|service| service.activate_chat(&reference))
+        state.with_service(|service| service.activate_chat(&reference))
     })
     .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn list_chat_history<R: tauri::Runtime>(
-    app: AppHandle<R>,
+pub async fn activate_conversation(
+    app: AppHandle,
+    reference: ChatRef,
+) -> Result<ChatState, CommandError> {
+    activate_conversation_for_state(app.state::<AppState>().inner().clone(), reference).await
+}
+
+async fn list_chat_history_for_state(
+    state: AppState,
     scope: ChatHistoryScope,
 ) -> Result<Vec<ChatHistoryEntry>, CommandError> {
     super::files::attachment_task("Chat history load", move || {
-        use tauri::Manager;
-        app.state::<AppState>()
-            .with_service(|service| service.list_chat_history(scope))
+        state.with_service(|service| service.list_chat_history(scope))
     })
     .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn save_chat_composer<R: tauri::Runtime>(
-    app: AppHandle<R>,
+pub async fn list_chat_history(
+    app: AppHandle,
+    scope: ChatHistoryScope,
+) -> Result<Vec<ChatHistoryEntry>, CommandError> {
+    list_chat_history_for_state(app.state::<AppState>().inner().clone(), scope).await
+}
+
+async fn save_chat_composer_for_state(
+    state: AppState,
     request: ChatComposerRequest,
 ) -> Result<ChatState, CommandError> {
     super::files::attachment_task("Chat composer save", move || {
-        use tauri::Manager;
-        let state = app.state::<AppState>();
         state.with_service(|service| {
             qa_scribe_core::attachments::chat_cleanup::save_chat_composer_with_cleanup(
                 service,
@@ -339,6 +359,15 @@ pub async fn save_chat_composer<R: tauri::Runtime>(
         })
     })
     .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_chat_composer(
+    app: AppHandle,
+    request: ChatComposerRequest,
+) -> Result<ChatState, CommandError> {
+    save_chat_composer_for_state(app.state::<AppState>().inner().clone(), request).await
 }
 
 #[tauri::command]
@@ -357,13 +386,27 @@ pub async fn import_chat_image(
     .await
 }
 
+fn restart_chat_for_state(
+    state: &AppState,
+    request: ChatRestartRequest,
+) -> Result<ChatState, CommandError> {
+    state.with_service(|service| service.restart_chat(request))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn restart_chat(
     state: State<'_, AppState>,
     request: ChatRestartRequest,
 ) -> Result<ChatState, CommandError> {
-    state.with_service(|service| service.restart_chat(request))
+    restart_chat_for_state(&state, request)
+}
+
+fn submit_chat_for_state(
+    state: &AppState,
+    request: ChatSubmitRequest,
+) -> Result<ChatSubmissionReceipt, CommandError> {
+    state.with_service(|service| service.submit_chat(request))
 }
 
 #[tauri::command]
@@ -372,7 +415,7 @@ pub fn submit_chat(
     state: State<'_, AppState>,
     request: ChatSubmitRequest,
 ) -> Result<ChatSubmissionReceipt, CommandError> {
-    state.with_service(|service| service.submit_chat(request))
+    submit_chat_for_state(&state, request)
 }
 
 /// The status channel deliberately shares polling/cancellation with AI actions.

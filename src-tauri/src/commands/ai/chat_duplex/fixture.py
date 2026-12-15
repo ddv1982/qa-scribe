@@ -87,8 +87,8 @@ def busy_progress():
     frame = json.dumps(event) + "\n"
     started = time.monotonic()
     count = 0
-    # Bounded bytes, but no intended 10ms quiet gap throughout a full second.
-    while count < 100 or time.monotonic() - started < 1:
+    # Bounded bytes, but no intended 10ms quiet gap throughout 300ms.
+    while count < 100 or time.monotonic() - started < 0.3:
         assert (count + 1) * len(frame.encode()) < 1024 * 1024
         sys.stdout.write(frame)
         sys.stdout.flush()
@@ -362,7 +362,7 @@ if mode in ("concurrent_fifo", "queued_cancel", "queued_overflow"):
 if mode == "cancel":
     # A descendant holding the pipe open will write a marker if group kill is
     # missing, even when the direct peer was killed correctly.
-    code = "import time,pathlib;time.sleep(1);pathlib.Path(%r).write_text('escaped')" % str(root / "descendant-marker")
+    code = "import time,pathlib;time.sleep(0.25);pathlib.Path(%r).write_text('escaped')" % str(root / "descendant-marker")
     child = subprocess.Popen([sys.executable, "-c", code])
     record({"descendant_pid": child.pid})
 

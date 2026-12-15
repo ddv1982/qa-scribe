@@ -34,15 +34,15 @@ fn provider_probe_timeout_kills_descendant_processes() {
     let mut command = Command::new("sh");
     command
         .arg("-c")
-        .arg("(sleep 1; printf alive > \"$1\") & sleep 120")
+        .arg("(sleep 0.35; printf alive > \"$1\") & sleep 120")
         .arg("sh")
         .arg(&marker);
 
-    let error = run_command_with_timeout(command, Duration::from_millis(250))
+    let error = run_command_with_timeout(command, Duration::from_millis(200))
         .expect_err("probe should time out");
     assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
 
-    thread::sleep(Duration::from_millis(1_500));
+    thread::sleep(Duration::from_millis(450));
     assert!(
         !marker.exists(),
         "timed-out provider probe should kill background descendants"

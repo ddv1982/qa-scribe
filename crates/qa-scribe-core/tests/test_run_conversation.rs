@@ -460,5 +460,4 @@ fn an_oversized_focused_case_refuses_the_report() {
     assert!(error.contains("focused test case is too long"), "{error}");
 }
 
-#[path = "test_run_conversation/suggestions.rs"]
 mod suggestions;

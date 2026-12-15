@@ -372,7 +372,9 @@ fn stdout_closed_live_child_does_not_deadlock_stdin_writer() {
     let control = JobControl::default();
 
     let output = run_bounded(Duration::from_secs(10), move || {
-        run_generation_command_streaming(&command, &control, |_| {})
+        let executor =
+            ProcessProviderExecutor::with_eof_shutdown_grace(&control, Duration::from_millis(200));
+        run_streaming_generation(&executor, &command, |_| {})
     })
     .expect("streaming returns after stdout EOF cleanup");
 

@@ -16,8 +16,7 @@ use qa_scribe_core::{
 };
 use std::fs;
 
-#[path = "session_storage/helpers.rs"]
-mod helpers;
+pub(crate) mod helpers;
 
 use helpers::{assert_no_foreign_key_violations, count_rows, unique_temp_dir};
 

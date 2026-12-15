@@ -404,13 +404,18 @@ fn chat_duplex_process_cancel_pending_kills_process_group_before_tool_marker() {
             "cancellation must wake pending wait"
         );
         assert!(fixture.control.is_cancelled());
-        assert!(
-            fixture
-                .records()
-                .iter()
-                .any(|r| r.get("descendant_pid").is_some())
+        let descendant_pid = fixture
+            .records()
+            .iter()
+            .find_map(|r| r["descendant_pid"].as_i64())
+            .expect("cancel fixture must spawn a descendant");
+        thread::sleep(Duration::from_millis(350));
+        // SAFETY: signal zero only probes this fixture's terminated descendant.
+        assert_eq!(
+            unsafe { libc::kill(descendant_pid as libc::pid_t, 0) },
+            -1,
+            "descendant escaped group kill"
         );
-        thread::sleep(Duration::from_millis(1200));
         assert!(
             !fixture.dir.join("descendant-marker").exists(),
             "descendant escaped group kill"
