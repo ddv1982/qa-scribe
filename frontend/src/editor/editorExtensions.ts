@@ -44,44 +44,42 @@ const ManagedImage = Image.extend({
   },
 })
 
-export function richTextEditorExtensions(placeholder?: string) {
-  const extensions: Extensions = [
-    StarterKit.configure({
-      heading: { levels: [1, 2, 3, 4, 5, 6] },
-      link: false,
+const baseRichTextEditorExtensions: Extensions = [
+  StarterKit.configure({
+    heading: { levels: [1, 2, 3, 4, 5, 6] },
+    link: false,
+  }),
+  Link.configure({
+    autolink: true,
+    enableClickSelection: true,
+    linkOnPaste: true,
+    openOnClick: false,
+    HTMLAttributes: {
+      target: '_blank',
+      rel: 'noreferrer',
+    },
+    isAllowedUri: (url) => isSafeEditorLinkUrl(url),
+    shouldAutoLink: (url) => isSafeEditorLinkUrl(url),
+  }),
+  ManagedImage.configure({
+    allowBase64: true,
+  }),
+  TaskList,
+  TaskItem.extend({ content: 'paragraph (paragraph | image)*' }).configure({
+    nested: false,
+  }),
+  ...editorTableExtensions,
+  Panel,
+]
+
+export function richTextEditorExtensions(placeholder?: string): Extensions {
+  if (placeholder === undefined) return baseRichTextEditorExtensions
+  return [
+    ...baseRichTextEditorExtensions,
+    Placeholder.configure({
+      placeholder,
     }),
-    Link.configure({
-      autolink: true,
-      enableClickSelection: true,
-      linkOnPaste: true,
-      openOnClick: false,
-      HTMLAttributes: {
-        target: '_blank',
-        rel: 'noreferrer',
-      },
-      isAllowedUri: (url) => isSafeEditorLinkUrl(url),
-      shouldAutoLink: (url) => isSafeEditorLinkUrl(url),
-    }),
-    ManagedImage.configure({
-      allowBase64: true,
-    }),
-    TaskList,
-    TaskItem.extend({ content: 'paragraph (paragraph | image)*' }).configure({
-      nested: false,
-    }),
-    ...editorTableExtensions,
-    Panel,
   ]
-
-  if (placeholder !== undefined) {
-    extensions.push(
-      Placeholder.configure({
-        placeholder,
-      }),
-    )
-  }
-
-  return extensions
 }
 
 function stringAttribute(value: unknown): string | null {

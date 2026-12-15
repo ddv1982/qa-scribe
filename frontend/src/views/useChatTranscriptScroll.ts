@@ -14,20 +14,28 @@ export function useChatTranscriptScroll({ conversationId, userTurnId, messageId,
   const transcriptRef = useRef<HTMLElement>(null)
   const following = useRef(true)
   const previous = useRef({ conversationId, userTurnId })
+  const activeOutputRef = useRef(activeOutput)
+  const pausedRef = useRef(paused)
+  const revealLatestRef = useRef<(layoutOnly?: boolean) => void>(() => {})
+
+  useLayoutEffect(() => {
+    activeOutputRef.current = activeOutput
+    pausedRef.current = paused
+  }, [activeOutput, paused])
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const transcript = transcriptRef.current
-    if (!viewport || !transcript) return
+    if (!viewport || !transcript || paused) {
+      revealLatestRef.current = () => {}
+      return
+    }
     const outer = viewport.closest<HTMLElement>('.session-chat')
-    if (previous.current.conversationId !== conversationId
-      || (userTurnId !== null && previous.current.userTurnId !== userTurnId)) following.current = true
-    previous.current = { conversationId, userTurnId }
 
     function revealOuterViewport(layoutOnly: boolean) {
       if (!outer || !viewport || !transcript || outer.clientHeight === 0) return
       const focused = document.activeElement
-      if (!activeOutput && focused instanceof HTMLTextAreaElement && focused.value !== '' && outer.contains(focused)) return
+      if (!activeOutputRef.current && focused instanceof HTMLTextAreaElement && focused.value !== '' && outer.contains(focused)) return
       const port = outer.getBoundingClientRect()
       let top = Math.max(0, port.top + outer.clientTop)
       let bottom = Math.min(window.innerHeight, port.top + outer.clientTop + outer.clientHeight)
@@ -51,7 +59,7 @@ export function useChatTranscriptScroll({ conversationId, userTurnId, messageId,
       outer.scrollTop += delta
     }
     function revealLatest(layoutOnly = false) {
-      if (paused || !following.current || !viewport || !transcript || viewport.clientHeight === 0) return
+      if (pausedRef.current || !following.current || !viewport || !transcript || viewport.clientHeight === 0) return
       if (viewport.clientHeight > 0 && getComputedStyle(viewport).overflowY === 'visible') {
         transcript.scrollIntoView({ block: 'end', inline: 'nearest' })
       } else {
@@ -60,32 +68,33 @@ export function useChatTranscriptScroll({ conversationId, userTurnId, messageId,
       }
     }
     function observeScroll() {
-      if (paused || !viewport || !transcript || viewport.clientHeight === 0) return
+      if (pausedRef.current || !viewport || !transcript || viewport.clientHeight === 0) return
       const pageFlow = viewport.clientHeight > 0 && getComputedStyle(viewport).overflowY === 'visible'
       const bottom = pageFlow ? window.innerHeight : viewport.getBoundingClientRect().bottom
       following.current = transcript.getBoundingClientRect().bottom - bottom <= 64
         || (pageFlow ? document.documentElement.scrollHeight <= window.innerHeight : viewport.scrollHeight <= viewport.clientHeight)
     }
     function observeWheel(event: WheelEvent) {
-      if (!paused && event.deltaY < 0) following.current = false
+      if (!pausedRef.current && event.deltaY < 0) following.current = false
     }
     function observeOuterScroll() {
-      if (paused || !outer || !viewport || !transcript || viewport.clientHeight === 0 || outer.clientHeight === 0) return
+      if (pausedRef.current || !outer || !viewport || !transcript || viewport.clientHeight === 0 || outer.clientHeight === 0) return
       const bottom = Math.min(window.innerHeight, outer.getBoundingClientRect().bottom, viewport.getBoundingClientRect().bottom)
       following.current = transcript.getBoundingClientRect().bottom - bottom <= 64
     }
     function observeKey(event: KeyboardEvent) {
-      if (!paused && ['PageUp', 'Home', 'ArrowUp'].includes(event.key)) following.current = false
+      if (!pausedRef.current && ['PageUp', 'Home', 'ArrowUp'].includes(event.key)) following.current = false
     }
     function observePageScroll() {
       if (viewport && viewport.clientHeight > 0 && getComputedStyle(viewport).overflowY === 'visible') observeScroll()
     }
     function observeWindowResize() {
       const focused = document.activeElement
-      if (!activeOutput && focused instanceof HTMLTextAreaElement && focused.value !== ''
+      if (!activeOutputRef.current && focused instanceof HTMLTextAreaElement && focused.value !== ''
         && viewport?.parentElement?.contains(focused)) return
       revealLatest(true)
     }
+    revealLatestRef.current = revealLatest
     window.addEventListener('scroll', observePageScroll, true)
     window.addEventListener('resize', observeWindowResize)
     viewport.addEventListener('scroll', observeScroll)
@@ -97,8 +106,8 @@ export function useChatTranscriptScroll({ conversationId, userTurnId, messageId,
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(observeWindowResize)
     observer?.observe(transcript)
     observer?.observe(viewport)
-    revealLatest()
     return () => {
+      revealLatestRef.current = () => {}
       observer?.disconnect()
       window.removeEventListener('scroll', observePageScroll, true)
       window.removeEventListener('resize', observeWindowResize)
@@ -109,6 +118,13 @@ export function useChatTranscriptScroll({ conversationId, userTurnId, messageId,
       outer?.removeEventListener('wheel', observeWheel)
       outer?.removeEventListener('keydown', observeKey)
     }
+  }, [conversationId, paused])
+
+  useLayoutEffect(() => {
+    if (previous.current.conversationId !== conversationId
+      || (userTurnId !== null && previous.current.userTurnId !== userTurnId)) following.current = true
+    previous.current = { conversationId, userTurnId }
+    if (!paused) revealLatestRef.current()
   }, [conversationId, userTurnId, messageId, partialText, activeOutput, paused])
 
   return { viewportRef, transcriptRef }

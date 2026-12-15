@@ -213,16 +213,27 @@ pub(super) fn store(
     Ok(())
 }
 
-pub(super) fn read(connection: &Connection, message_id: &str) -> Result<ChatTarget> {
-    let raw: Option<String> = connection
-        .query_row(
-            "SELECT context_json FROM chat_message_contexts WHERE message_id = ?1 AND version = 1",
-            [message_id],
-            |r| r.get(0),
-        )
-        .optional()?;
-    raw.map(|json| serde_json::from_str(&json).map_err(|error| validation(error.to_string())))
-        .unwrap_or(Ok(ChatTarget::Session))
+pub(super) fn read_for_draft(
+    connection: &Connection,
+    draft_id: &str,
+) -> Result<std::collections::HashMap<String, ChatTarget>> {
+    let mut statement = connection.prepare(
+        "SELECT c.message_id, c.context_json
+         FROM chat_message_contexts c
+         JOIN chat_messages m ON m.id = c.message_id
+         WHERE m.draft_id = ?1 AND c.version = 1",
+    )?;
+    let rows = statement.query_map([draft_id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+    })?;
+    let mut map = std::collections::HashMap::new();
+    for row in rows {
+        let (message_id, json) = row?;
+        let target: ChatTarget =
+            serde_json::from_str(&json).map_err(|error| validation(error.to_string()))?;
+        map.insert(message_id, target);
+    }
+    Ok(map)
 }
 
 fn json_bytes(value: &impl serde::Serialize) -> Result<Vec<u8>> {

@@ -1,5 +1,7 @@
+import { memo, useMemo } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { JSONContent } from '@tiptap/core'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { serializeRichEditorDocument, type RichEditorDocument } from '../editor/editorDocument'
 
 function sections(document: RichEditorDocument) {
@@ -15,31 +17,40 @@ function excerpt(document: RichEditorDocument, nodes: JSONContent[]): RichEditor
   return { ...document, doc: { ...document.doc, content: nodes } }
 }
 
-export function ChatProposalContent({ before, after }: { before: RichEditorDocument | null; after: RichEditorDocument }) {
-  const old = before ? sections(before) : []
-  const revised = sections(after)
-  const nextKeys = revised.map(group => serializeRichEditorDocument(excerpt(after, group)))
-  const oldKeys = before ? old.map(group => serializeRichEditorDocument(excerpt(before, group))) : []
-  let start = 0
-  while (start < oldKeys.length && start < nextKeys.length && oldKeys[start] === nextKeys[start]) start++
-  let oldEnd = oldKeys.length
-  let nextEnd = nextKeys.length
-  while (oldEnd > start && nextEnd > start && oldKeys[oldEnd - 1] === nextKeys[nextEnd - 1]) {
-    oldEnd--
-    nextEnd--
-  }
-  const changedAfter = revised.slice(start, nextEnd)
-  const changedBefore = old.slice(start, oldEnd)
-  if (!before || !changedBefore.length && !changedAfter.length) {
-    return <RichTextEditor value={after} readOnly ariaLabel="Suggested content" />
+export const ChatProposalContent = memo(function ChatProposalContent({ before, after }: { before: RichEditorDocument | null; after: RichEditorDocument }) {
+  const diff = useMemo(() => {
+    const old = before ? sections(before) : []
+    const revised = sections(after)
+    const nextKeys = revised.map(group => serializeRichEditorDocument(excerpt(after, group)))
+    const oldKeys = before ? old.map(group => serializeRichEditorDocument(excerpt(before, group))) : []
+    let start = 0
+    while (start < oldKeys.length && start < nextKeys.length && oldKeys[start] === nextKeys[start]) start++
+    let oldEnd = oldKeys.length
+    let nextEnd = nextKeys.length
+    while (oldEnd > start && nextEnd > start && oldKeys[oldEnd - 1] === nextKeys[nextEnd - 1]) {
+      oldEnd--
+      nextEnd--
+    }
+    const changedAfterNodes = revised.slice(start, nextEnd).flat()
+    const changedBeforeNodes = old.slice(start, oldEnd).flat()
+    return {
+      changedAfter: changedAfterNodes.length ? excerpt(after, changedAfterNodes) : null,
+      changedBefore: before && changedBeforeNodes.length ? excerpt(before, changedBeforeNodes) : null,
+    }
+  }, [before, after])
+
+  if (!before || (!diff.changedBefore && !diff.changedAfter)) {
+    return <RichDocumentPreview value={after} ariaLabel="Suggested content" />
   }
   return <>
-    {changedAfter.length ? <RichTextEditor value={excerpt(after, changedAfter.flat())} readOnly ariaLabel="Suggested sections" /> : null}
-    {changedBefore.length ? <details><summary>Previous sections</summary>
-      <RichTextEditor value={excerpt(before, changedBefore.flat())} readOnly ariaLabel="Previous sections" />
+    {diff.changedAfter ? <RichDocumentPreview value={diff.changedAfter} ariaLabel="Suggested sections" /> : null}
+    {diff.changedBefore ? <details>
+      <summary><ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />Previous sections</summary>
+      <RichDocumentPreview value={diff.changedBefore} ariaLabel="Previous sections" />
     </details> : null}
-    <details><summary>Full suggestion</summary>
-      <RichTextEditor value={after} readOnly ariaLabel="Full suggested content" />
+    <details>
+      <summary><ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />Full suggestion</summary>
+      <RichDocumentPreview value={after} ariaLabel="Full suggested content" />
     </details>
   </>
-}
+})

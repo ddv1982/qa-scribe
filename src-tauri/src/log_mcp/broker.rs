@@ -142,7 +142,14 @@ impl ChatLogScope {
         let result = self
             .query(call.arguments, &alive)
             .unwrap_or_else(|error| tool_error(&error));
-        write_frame(&mut stream, &result)
+        match write_frame(&mut stream, &result) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => write_frame(
+                &mut stream,
+                &tool_error("The application log query result was too large to return to Ask AI."),
+            ),
+            Err(error) => Err(error),
+        }
     }
 
     fn sources(&self) -> Vec<ApplicationLogSource> {
@@ -238,12 +245,23 @@ impl ChatLogScope {
                 end: query.end.clone(),
             }),
         };
+        let last_sources_check = std::cell::Cell::new(Instant::now());
+        let last_sources_ok = std::cell::Cell::new(true);
         wait_for_approval(
             &jobs,
             &self.job_id,
             &details,
             APPROVAL_TIMEOUT,
-            || alive() && self.sources().contains(&query.target),
+            || {
+                if !alive() {
+                    return false;
+                }
+                if last_sources_check.get().elapsed() >= Duration::from_millis(500) {
+                    last_sources_check.set(Instant::now());
+                    last_sources_ok.set(self.sources().contains(&query.target));
+                }
+                last_sources_ok.get()
+            },
             |status| {
                 let _ = self.events.send(status);
             },

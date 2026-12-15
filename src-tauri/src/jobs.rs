@@ -485,15 +485,14 @@ fn prune_terminal_jobs(jobs: &mut HashMap<String, JobRecord>) {
 }
 
 fn tail(value: &str, limit: usize) -> String {
-    let mut output = value.to_string();
-    while output.len() > limit {
-        if output.is_char_boundary(output.len() - limit) {
-            output = output[output.len() - limit..].to_string();
-            break;
-        }
-        output.remove(0);
+    if value.len() <= limit {
+        return value.to_string();
     }
-    output
+    let mut start = value.len() - limit;
+    while start < value.len() && !value.is_char_boundary(start) {
+        start += 1;
+    }
+    value[start..].to_string()
 }
 
 #[cfg(test)]

@@ -13,11 +13,48 @@ pub(super) fn create(connection: &Connection, session_id: &str) -> Result<ChatSt
 }
 
 pub(super) fn read(connection: &Connection, id: &str) -> Result<ChatState> {
-    let row = connection.query_row(
-        "SELECT session_id, revision, composer, mode, submitted_note_id, submitted_at FROM chat_drafts WHERE id = ?1",
-        [id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i32>(1)?, r.get::<_, String>(2)?,
-            r.get::<_, String>(3)?, r.get::<_, Option<String>>(4)?, r.get::<_, Option<String>>(5)?)),
-    ).optional()?.ok_or_else(|| QaScribeError::NotFound(id.into()))?;
+    let (
+        session_id,
+        revision,
+        composer,
+        mode,
+        submitted_note_id,
+        submitted_at,
+        kind,
+        owner_record_id,
+        archived,
+        intent,
+        last_active_order,
+        last_active_at,
+    ) = connection
+        .query_row(
+            "SELECT session_id, revision, composer, mode, submitted_note_id, submitted_at,
+                    owner_kind, owner_record_id, archived, composer_intent, last_active_order, last_active_at
+             FROM chat_drafts WHERE id = ?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i32>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, Option<String>>(7)?,
+                    r.get::<_, bool>(8)?,
+                    r.get::<_, String>(9)?,
+                    r.get::<_, i64>(10)?,
+                    r.get::<_, String>(11)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| QaScribeError::NotFound(id.into()))?;
+    let mut responses = super::chat_responses::read_for_draft(connection, id)?;
+    let mut answers = super::chat_responses::answers_for_draft(connection, id)?;
+    let mut message_images = super::chat_images::read_messages_for_draft(connection, id)?;
+    let mut contexts = super::chat_context::read_for_draft(connection, id)?;
     let mut statement = connection.prepare(
         "SELECT id, turn_id, role, text, status, error_message, created_at, ai_run_id FROM chat_messages WHERE draft_id = ?1 ORDER BY sequence",
     )?;
@@ -35,13 +72,13 @@ pub(super) fn read(connection: &Connection, id: &str) -> Result<ChatState> {
     })?;
     let mut messages = Vec::new();
     for row in rows {
-        let (id, turn_id, role, text, status, error_message, created_at, ai_run_id) = row?;
+        let (msg_id, turn_id, role, text, status, error_message, created_at, ai_run_id) = row?;
         messages.push(ChatMessage {
-            response: super::chat_responses::read(connection, &id)?,
-            answer: super::chat_responses::answer(connection, &id)?,
-            images: super::chat_images::read(connection, &id, false)?,
-            context: super::chat_context::read(connection, &id)?,
-            id,
+            response: responses.remove(&msg_id),
+            answer: answers.remove(&msg_id),
+            images: message_images.remove(&msg_id).unwrap_or_default(),
+            context: contexts.remove(&msg_id).unwrap_or(ChatTarget::Session),
+            id: msg_id,
             turn_id,
             role: ChatRole::from_stored(&role)?,
             text,
@@ -51,7 +88,7 @@ pub(super) fn read(connection: &Connection, id: &str) -> Result<ChatState> {
             ai_run_id,
         });
     }
-    let submission = match (row.4, row.5) {
+    let submission = match (submitted_note_id, submitted_at) {
         (Some(note_id), Some(submitted_at)) => Some(ChatSubmissionReceipt {
             draft_id: id.into(),
             note_id,
@@ -74,12 +111,8 @@ pub(super) fn read(connection: &Connection, id: &str) -> Result<ChatState> {
         .transpose()?
         .flatten()
         .map(|c| c.purpose());
-    let (kind, owner_record_id, archived, intent, last_active_order, last_active_at) = connection.query_row(
-        "SELECT owner_kind, owner_record_id, archived, composer_intent, last_active_order, last_active_at FROM chat_drafts WHERE id=?1", [id],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, bool>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?)),
-    )?;
     Ok(ChatState {
-        owner: ConversationOwner::from_stored(row.0.clone(), &kind, owner_record_id)?,
+        owner: ConversationOwner::from_stored(session_id.clone(), &kind, owner_record_id)?,
         archived,
         composer_intent: ChatComposerIntent::from_stored(&intent)?,
         last_active_order,
@@ -96,16 +129,28 @@ pub(super) fn read(connection: &Connection, id: &str) -> Result<ChatState> {
         } else {
             vec![]
         },
-        session_id: row.0,
+        session_id,
         draft_id: id.into(),
-        revision: row.1,
-        composer: row.2,
+        revision,
+        composer,
         composer_images: super::chat_images::read(connection, id, true)?,
-        mode: ChatMode::from_stored(&row.3)?,
+        mode: ChatMode::from_stored(&mode)?,
         messages,
         ai_runs,
         submission,
     })
+}
+
+pub(super) fn require_owned(connection: &Connection, reference: &ChatRef) -> Result<()> {
+    require_session(connection, &reference.session_id)?;
+    require_row_in_session(
+        connection,
+        "chat_drafts",
+        &reference.draft_id,
+        &reference.session_id,
+        "Chat draft must belong to the Session",
+    )?;
+    Ok(())
 }
 
 pub(super) fn owned(connection: &Connection, scope: &ChatRevision) -> Result<ChatState> {
@@ -119,14 +164,7 @@ pub(super) fn owned(connection: &Connection, scope: &ChatRevision) -> Result<Cha
 }
 
 pub(super) fn owned_id(connection: &Connection, reference: &ChatRef) -> Result<ChatState> {
-    require_session(connection, &reference.session_id)?;
-    require_row_in_session(
-        connection,
-        "chat_drafts",
-        &reference.draft_id,
-        &reference.session_id,
-        "Chat draft must belong to the Session",
-    )?;
+    require_owned(connection, reference)?;
     read(connection, &reference.draft_id)
 }
 
@@ -151,12 +189,7 @@ pub(super) fn checked(connection: &Connection, scope: &ChatRevision) -> Result<C
             "Chat changed. Reload the conversation before retrying.",
         ));
     }
-    let archived: bool = connection.query_row(
-        "SELECT archived FROM chat_drafts WHERE id = ?1",
-        [&scope.draft_id],
-        |r| r.get(0),
-    )?;
-    if archived {
+    if chat.archived {
         return Err(validation("Chat draft is no longer active"));
     }
     Ok(chat)

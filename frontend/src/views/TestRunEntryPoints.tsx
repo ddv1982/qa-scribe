@@ -47,7 +47,7 @@ export function TestRunList({ runs, onOpen }: {
               <button type="button" className="test-run-list-item" onClick={() => onOpen(summary.id)}>
                 <span className="test-run-list-content">
                   <span className="test-run-open-label">Open test run</span>{' '}
-                  <span>{(dateCounts.get(formatDateTime(summary.createdAt)) ?? 0) > 1 ? `Run ${runs.length - index} · ` : ''}{testRunSummaryText(summary)}</span>
+                  <span>{(dateCounts.get(formatDateTime(summary.createdAt)) ?? 0) > 1 ? `Test run ${runs.length - index} · ` : ''}{testRunSummaryText(summary)}</span>
                 </span>
                 {index === 0 ? <> <Badge>Latest</Badge></> : null}
               </button>

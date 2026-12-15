@@ -8,7 +8,7 @@ import { StatePanel } from '../components/Common'
 import { Dialog } from '../components/Dialog'
 import { Segmented, type SegmentedOption } from '../components/Segmented'
 import { writePlainClipboard } from '../editor/clipboardExport'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { testRunCaseDocument, testRunSummaryText } from '../testware/testRuns'
 import { testRunReport } from '../testware/testRunReport'
 import type { OpenTestRun } from '../testware/useTestRuns'
@@ -121,6 +121,7 @@ export function TestRunView({ open, draftRuns, error, askAi, editsBlocked = fals
         <StatePanel icon={Loader2} title="Opening test run" description="Reading its test cases and results." />
       ) : (
         <div className="test-run-cases">
+          <p className="test-run-shortcuts">Shortcuts: <kbd>P</kbd> Pass · <kbd>F</kbd> Fail · <kbd>B</kbd> Block · <kbd>↑</kbd><kbd>↓</kbd> Navigate cases</p>
           {cases.map((testCase, index) => (
             <TestRunCaseRow key={testCase.id} testCase={testCase} editsBlocked={editsBlocked}
               finding={<CaseFinding testCase={testCase} onCreateFinding={onCreateFinding} onOpenFinding={onOpenFinding} />}
@@ -223,7 +224,7 @@ function TestRunCaseRow({ onAskAi, editsBlocked, testCase, group, finding, logEv
       </div>
       {document ? (
         <div className="test-run-case-body">
-          <RichTextEditor value={document} ariaLabel={`${title} test case`} readOnly />
+          <RichDocumentPreview value={document} ariaLabel={`${title} test case`} />
         </div>
       ) : null}
     </section>

@@ -209,7 +209,7 @@ it('uses one editable severity authority for generated findings and restores the
   expect(body).toHaveTextContent('Actual evidence.')
   expect(body.querySelectorAll('h3')).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-  expect(screen.getByRole('textbox', { name: /Structured generated finding finding preview/ })).toHaveTextContent('SeverityHigh')
+  expect(screen.getByRole('region', { name: /Structured generated finding finding preview/ })).toHaveTextContent('SeverityHigh')
   expect(tauri.updateFinding).not.toHaveBeenCalled()
 })
 

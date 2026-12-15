@@ -46,7 +46,20 @@ export const SlashMenu = Extension.create({
         editor: this.editor,
         char: '/',
         // A code block holds literal text, so `/` stays a character there.
-        allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
+        // Outside tables, trigger only at the start of a textblock so inline QA paths like `GET /checkout` stay literal.
+        allow: ({ state, range }) => {
+          const resolved = state.doc.resolve(range.from)
+          if (resolved.parent.type.spec.code) return false
+          let inTableCell = false
+          for (let depth = resolved.depth; depth > 0; depth -= 1) {
+            const name = resolved.node(depth).type.name
+            if (name === 'tableCell' || name === 'tableHeader') {
+              inTableCell = true
+              break
+            }
+          }
+          return inTableCell || range.from === resolved.start()
+        },
         items: ({ editor, query }: { editor: Editor; query: string }) => slashMenuItems(editor, query),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: renderSlashMenu,

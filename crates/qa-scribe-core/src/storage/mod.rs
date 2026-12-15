@@ -79,7 +79,7 @@ pub fn with_immediate_tx<T>(
 /// final time, and settles on a `user_version` this build can trust from then
 /// on. Once every database in the wild has passed through this once, future
 /// bumps can go strictly by increment again.
-pub const SCHEMA_VERSION: i32 = 28;
+pub const SCHEMA_VERSION: i32 = 29;
 
 fn initialize(connection: &Connection) -> Result<()> {
     let initialize_started = Instant::now();
@@ -111,6 +111,24 @@ fn initialize(connection: &Connection) -> Result<()> {
     );
 
     let migrations_run = found < SCHEMA_VERSION;
+    if !migrations_run {
+        let trigger_present: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'note_source_revision')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !trigger_present {
+            with_immediate_tx(connection, |tx| {
+                creation::ensure_note_revision_supported(tx)
+            })?;
+        }
+        eprintln!(
+            "qa-scribe startup storage initialize complete: schema_version={}, migrations_run=false, elapsed_ms={}",
+            SCHEMA_VERSION,
+            initialize_started.elapsed().as_millis()
+        );
+        return Ok(());
+    }
     if found < 13 {
         connection.execute_batch(SCHEMA)?;
         ensure_chat_run_association_supported(connection)?;
@@ -119,9 +137,7 @@ fn initialize(connection: &Connection) -> Result<()> {
     with_immediate_tx(connection, |tx| {
         tx.execute_batch(SCHEMA)?;
         ensure_chat_run_association_supported(tx)?;
-        if migrations_run {
-            chat_images::migrate(tx)?;
-        }
+        chat_images::migrate(tx)?;
         if found < 15 {
             tx.execute_batch(chat_images::CLEANUP)?;
         }
@@ -132,8 +148,8 @@ fn initialize(connection: &Connection) -> Result<()> {
         if found < 18 {
             tx.execute_batch(chat_questions::SCHEMA)?;
         }
-        tx.execute_batch(SCHEMA)?;
         if found < 19 {
+            tx.execute_batch(SCHEMA)?;
             chat_ownership::migrate(tx)?;
         }
         if found < 23 {
@@ -147,10 +163,15 @@ fn initialize(connection: &Connection) -> Result<()> {
             acceptance_criteria::migrate(tx)?;
         }
         test_runs::migrate(tx, found)?;
-        if migrations_run {
-            assert_no_foreign_key_violations(tx)?;
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        if found < 29 {
+            tx.execute_batch(
+                "CREATE INDEX IF NOT EXISTS idx_test_run_log_captures_session ON test_run_log_captures(session_id);
+                 CREATE INDEX IF NOT EXISTS idx_chat_visual_undo_record ON chat_visual_undo(record_id);
+                 CREATE INDEX IF NOT EXISTS idx_chat_suggestion_log_captures_capture_all ON chat_suggestion_log_captures(capture_id);",
+            )?;
         }
+        assert_no_foreign_key_violations(tx)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         Ok(())
     })?;
     eprintln!(

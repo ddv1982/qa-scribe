@@ -1,8 +1,8 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { ActionButton } from '../components/ActionButton'
 import { Badge } from '../components/Badge'
 import { parseRichEditorDocument } from '../editor/editorDocument'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import {
   applyAllTestRunSuggestions, applyTestRunSuggestion, undoTestRunSuggestion,
   type ChatRef, type TestRunCase, type TestRunSuggestion, type TestRunSuggestionOutcome,
@@ -83,7 +83,7 @@ function SuggestionRow({ row, testCase, applied, outOfDate, disabled, update }: 
 }) {
   const id = useId()
   const title = testCase?.title ?? 'Test case unavailable'
-  const notes = parseRichEditorDocument(row.notesJson)
+  const notes = useMemo(() => parseRichEditorDocument(row.notesJson), [row.notesJson])
   const captures = row.captureIds?.length ?? 0
   return <div role="group" aria-label={title} className="test-run-suggestion-row">
     <div className="test-run-suggestion-heading">
@@ -95,7 +95,7 @@ function SuggestionRow({ row, testCase, applied, outOfDate, disabled, update }: 
       <dt>Proposed Result</dt><dd>{row.result ? resultLabels[row.result] : 'No change'}</dd>
     </dl>
     {row.rationale ? <p>{row.rationale}</p> : null}
-    {notes ? <RichTextEditor value={notes} ariaLabel={`Result notes to append for ${title}`} readOnly /> : null}
+    {notes ? <RichDocumentPreview value={notes} ariaLabel={`Result notes to append for ${title}`} /> : null}
     {captures > 0 ? <p>{captures === 1 ? '1 log capture' : `${captures} log captures`} {applied ? 'included in the update.' : 'to attach.'}</p> : null}
     {outOfDate ? <p id={id} className="chat-help">The test case changed. Ask AI again to get a fresh suggestion.</p> : null}
     <div>

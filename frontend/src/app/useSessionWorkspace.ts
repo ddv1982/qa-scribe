@@ -27,6 +27,7 @@ export function useSessionWorkspace() {
   const suppressAmbientNoteSaveRef = useRef(false)
   const forcedPendingSaveRef = useRef<Promise<boolean> | null>(null)
   const noteBodyHtml = useMemo(() => richEditorDocumentToHtml(noteBody), [noteBody])
+  const serializedNoteBody = useMemo(() => serializeRichEditorDocument(noteBody), [noteBody])
 
   useEffect(() => {
     activeSessionIdRef.current = activeSession?.id ?? null
@@ -52,6 +53,7 @@ export function useSessionWorkspace() {
     sessionTitle,
     noteBody,
     noteBodyHtml,
+    serializedNoteBody,
     savedTitleRef,
     savedBodyRef,
     sessionTitleRef,

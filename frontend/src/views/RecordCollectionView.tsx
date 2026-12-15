@@ -1,4 +1,5 @@
 import type { RecordChatActions } from '../app/sessionChat.context'
+import { primaryModifierPressed } from '../app/platformShortcuts'
 import { ActionButton } from '../components/ActionButton'
 import { RecordCreationActions, type RecordCreationCommands } from './RecordCreationActions'
 import { RecordListToggle } from '../components/RecordListToggle'
@@ -169,8 +170,11 @@ export function RecordCollectionView<T extends CollectionRecord>({
   const savedRecords = useMemo(() => records.map((record) => editingRecordIds[record.id] ? editingOriginals[record.id] ?? record : record),
     [editingOriginals, editingRecordIds, records])
 
-  const selectedUnsaved = Boolean(selectedRecord && selectedEditing && editingOriginals[selectedRecord.id]
-    && JSON.stringify(selectedRecord) !== JSON.stringify(editingOriginals[selectedRecord.id]))
+  const selectedOriginal = selectedRecord ? editingOriginals[selectedRecord.id] : undefined
+  const selectedUnsaved = useMemo(
+    () => Boolean(selectedRecord && selectedEditing && selectedOriginal && JSON.stringify(selectedRecord) !== JSON.stringify(selectedOriginal)),
+    [selectedEditing, selectedOriginal, selectedRecord],
+  )
   if (requestedRecord && reveal) {
     if (query.trim() && !`${requestedRecord.title} ${requestedRecord.body}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) setQuery('')
     if (filter && filterValue !== 'all' && filter.valueFor(requestedRecord) !== filterValue) setFilterValue('all')
@@ -234,11 +238,29 @@ export function RecordCollectionView<T extends CollectionRecord>({
     })
   }
 
+  useEffect(() => {
+    if (!selectedEditing || !selectedRecord || composer) return
+    const record = selectedRecord
+    function handleSaveShortcut(event: globalThis.KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
+      if (!primaryModifierPressed(event) || event.key.toLocaleLowerCase() !== 's') return
+      event.preventDefault()
+      if (isBusy) return
+      void onSaveRecord(record).then((saved) => {
+        if (saved) finishEditing(record.id)
+      })
+    }
+    window.addEventListener('keydown', handleSaveShortcut)
+    return () => window.removeEventListener('keydown', handleSaveShortcut)
+  }, [composer, isBusy, onSaveRecord, selectedEditing, selectedRecord])
+
   function discardEditing(record: T) {
     const original = editingOriginals[record.id]
     if (original) onDiscardRecord(original)
     finishEditing(record.id)
   }
+
+  const hideHeaderCreate = records.length === 0 && !activeGenerationJob && !composer && loadState !== 'error' && creationCommands.create.available
 
   return (
     <section className="collection-view">
@@ -278,9 +300,12 @@ export function RecordCollectionView<T extends CollectionRecord>({
           </div>
         ) : null}
         <div className="collection-header-actions">
-          {!composer ? <RecordCreationActions commands={creationCommands} /> : null}
+          {!composer && !hideHeaderCreate ? <RecordCreationActions commands={creationCommands} /> : null}
         </div>
       </header>
+      {selectedEditing && records.length > 0 && !composer ? (
+        <p className="collection-edit-lock-hint" role="status">Save or discard edits to switch records</p>
+      ) : null}
       {notice || error ? (
         <div className="collection-status">
           <StatusPill notice={notice} error={error} busyAction={busyAction} />
@@ -314,6 +339,7 @@ export function RecordCollectionView<T extends CollectionRecord>({
                 className={selectedRecord?.id === record.id ? 'active' : ''}
                 aria-current={selectedRecord?.id === record.id ? 'true' : undefined}
                 disabled={selectedEditing && selectedRecord?.id !== record.id}
+                title={selectedEditing && selectedRecord?.id !== record.id ? 'Save or discard edits to switch records' : undefined}
                 onClick={() => setSelectedRecordId(record.id)}
               >
                 <strong>{record.title.trim() || `Untitled ${labels.recordNounLower}`}</strong>
@@ -399,9 +425,10 @@ export function RecordCollectionView<T extends CollectionRecord>({
             icon={emptyIcon}
             title={labels.emptyTitle}
             description={labels.emptyDescription}
+            action={creationCommands.create.available ? { label: creationCommands.create.label, onClick: creationCommands.create.run } : undefined}
           />
         ) : null}
-        {records.length > 0 && visibleRecords.length === 0 && !selectedEditing ? (
+        {records.length > 0 && visibleRecords.length === 0 && !selectedEditing && !composer ? (
           <EmptyCollection
             icon={SearchX}
             title="No matching records"

@@ -32,6 +32,7 @@ it('starts with task choices and a truthful execution summary while retaining mo
   await user.click(screen.getByRole('button', { name: /^RulesBusiness rules/ }))
   await user.click(screen.getByText('Execution details'))
   expect(screen.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await user.click(screen.getByText('Model details'))
   expect(screen.getByText('Saved for this provider across QA Scribe. Changes affect the next invocation.')).toBeVisible()
   await user.click(screen.getByText('Execution details'))
   await user.click(screen.getByRole('button', { name: 'Generate test cases' }))

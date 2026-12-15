@@ -84,7 +84,7 @@ describe('real rich-record editor history ownership', () => {
       placeholder="Record body" previewFallbackHtml={fallback} previewHeader={<h2>{record.title}</h2>} actions={<button>Unrelated action</button>}
       onTitleChange={() => undefined} onBodyChange={() => undefined} onUploadImage={() => undefined} />
     const view = render(viewFor())
-    const content = await screen.findByRole('textbox', { name: 'Record content' })
+    const content = await screen.findByRole('region', { name: 'Record content' })
     await waitFor(() => expect(content).toHaveTextContent('Original HTML body'))
     record = { ...record, title: 'A renamed' }
     view.rerender(viewFor())
@@ -103,23 +103,23 @@ describe('real rich-record editor history ownership', () => {
     record = { title: 'B', body: '<p>Source B body</p>', bodyJson: null }
     view.rerender(viewFor('record-b'))
     await waitFor(() => expect(content).toHaveTextContent('Source B body'))
-    expect(screen.getByRole('textbox', { name: 'Record content' })).toBe(content)
-    expect(content).toHaveAttribute('contenteditable', 'false')
+    expect(screen.getByRole('region', { name: 'Record content' })).toBe(content)
     record = { ...record, body: '', bodyJson: canonical }
     view.rerender(viewFor('record-b'))
     await waitFor(() => expect(content).toHaveTextContent('Empty preview'))
     view.rerender(viewFor('record-b', false, '<p>Changed preview fallback</p>'))
     await waitFor(() => expect(content).toHaveTextContent('Changed preview fallback'))
     view.rerender(viewFor('record-b', true))
-    await waitFor(() => expect(content).toHaveTextContent('Canonical JSON body'))
-    expect(content).toHaveAttribute('contenteditable', 'true')
+    const editorContent = await screen.findByRole('textbox', { name: 'Record content' })
+    await waitFor(() => expect(editorContent).toHaveTextContent('Canonical JSON body'))
+    expect(editorContent).toHaveAttribute('contenteditable', 'true')
   })
 
   it('keeps B and its emitted body isolated after A preview, B preview, B Edit and Undo', async () => {
     const workspace = renderWorkspace()
-    const preview = await screen.findByRole('textbox', { name: 'A preview' })
+    expect(await screen.findByRole('region', { name: 'A preview' })).toHaveTextContent('AAA original body')
     await workspace.user.click(screen.getByRole('button', { name: 'View B' }))
-    expect(screen.getByRole('textbox', { name: 'B preview' })).toHaveTextContent('BBB original body')
+    expect(screen.getByRole('region', { name: 'B preview' })).toHaveTextContent('BBB original body')
     await workspace.user.click(screen.getByRole('button', { name: 'Edit' }))
     const editor = await workspace.editor('B body')
     let undone = false
@@ -127,7 +127,6 @@ describe('real rich-record editor history ownership', () => {
     expect({ undone, body: editor.getHTML(), emitted: workspace.emitted }).toEqual({
       undone: false, body: '<p>BBB original body</p>', emitted: [],
     })
-    expect(editor.view.dom).toBe(preview)
     act(() => { editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' authored') })
     expect(workspace.emitted).toEqual([{ id: 'b', body: '<p>BBB original body authored</p>' }])
     act(() => { editor.commands.undo() })
@@ -138,15 +137,15 @@ describe('real rich-record editor history ownership', () => {
     ])
   })
 
-  it('discards the previous edit session history without replacing the editor DOM', async () => {
+  it('discards the previous edit session history when returning to preview and reopening Edit', async () => {
     const workspace = renderWorkspace()
-    const preview = await screen.findByRole('textbox', { name: 'A preview' })
+    expect(await screen.findByRole('region', { name: 'A preview' })).toHaveTextContent('AAA original body')
     await workspace.user.click(screen.getByRole('button', { name: 'Edit' }))
     const editor = await workspace.editor('A body')
     act(() => { editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' discarded') })
     expect(workspace.emitted).toEqual([{ id: 'a', body: '<p>AAA original body discarded</p>' }])
     await workspace.user.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(screen.getByRole('textbox', { name: 'A preview' })).toHaveTextContent('AAA original body')
+    expect(screen.getByRole('region', { name: 'A preview' })).toHaveTextContent('AAA original body')
     await workspace.user.click(screen.getByRole('button', { name: 'Edit' }))
     const reopened = await workspace.editor('A body')
     let undone = false
@@ -155,17 +154,16 @@ describe('real rich-record editor history ownership', () => {
       undone: false, body: '<p>AAA original body</p>',
       emitted: [{ id: 'a', body: '<p>AAA original body discarded</p>' }],
     })
-    expect(reopened.view.dom).toBe(preview)
   })
 
   it('starts a fresh history after Save while retaining undo and redo for new authored edits', async () => {
     const workspace = renderWorkspace()
-    const preview = await screen.findByRole('textbox', { name: 'A preview' })
+    expect(await screen.findByRole('region', { name: 'A preview' })).toHaveTextContent('AAA original body')
     await workspace.user.click(screen.getByRole('button', { name: 'Edit' }))
     const editor = await workspace.editor('A body')
     act(() => { editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' saved') })
     await workspace.user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('textbox', { name: 'A preview' })).toHaveTextContent('AAA original body saved')
+    expect(screen.getByRole('region', { name: 'A preview' })).toHaveTextContent('AAA original body saved')
     await workspace.user.click(screen.getByRole('button', { name: 'Edit' }))
     const reopened = await workspace.editor('A body')
     let undone = false
@@ -184,6 +182,5 @@ describe('real rich-record editor history ownership', () => {
       { id: 'a', body: '<p>AAA original body saved</p>' },
       { id: 'a', body: '<p>AAA original body saved next</p>' },
     ])
-    expect(reopened.view.dom).toBe(preview)
   })
 })

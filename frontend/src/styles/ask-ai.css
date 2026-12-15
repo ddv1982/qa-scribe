@@ -8,20 +8,95 @@
   container-name: session-workspace;
 }
 .center-workspace:has(> .session-context-header) > .session-content { overflow: hidden; }
-.session-document-area { flex: 1; min-width: 0; min-height: 0; overflow: auto; container: note-column / inline-size; }
-.session-document-area:has(> .collection-view) { overflow: hidden; }
-.session-document-area > .collection-view { height: 100%; min-height: 0; overflow: auto; }
+.session-document-area { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: auto; container: note-column / inline-size; }
+.session-document-area:has(> .collection-view),
+.session-document-area:has(> .narrow-pane-return) { overflow: hidden; }
+.session-document-area > .collection-view,
+.session-document-area:has(> .narrow-pane-return) > :not(.narrow-pane-return) { flex: 1; height: auto; min-height: 0; overflow: auto; }
 .session-document-area[hidden], .side-panel[hidden] { display: none; }
 /* A panel on the right of the document area: Ask AI, or the Note beside a new draft (session-content--side-panel). */
 .side-panel {
+  --side-panel-width: min(44%, 490px);
+  position: relative;
   display: flex;
-  flex: 0 0 min(44%, 490px);
+  flex: 0 0 var(--side-panel-width);
   flex-direction: column;
   min-width: 320px;
+  max-width: min(680px, 65%);
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid var(--border-subtle);
   background: var(--surface-panel);
+}
+.side-panel-resizer {
+  position: absolute;
+  inset-block: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 10;
+}
+.side-panel-resizer:hover,
+.side-panel-resizer:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.ask-ai-header .side-panel-narrow-toggle,
+.narrow-pane-return {
+  display: none;
+}
+.narrow-pane-return {
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+.chat-options-section {
+  display: grid;
+  gap: var(--space-2);
+}
+.chat-options-section + .chat-options-section {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.chat-options-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.chat-focused-case {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: 2px var(--space-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+.chat-model-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+}
+.chat-model-trigger:hover {
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
 }
 .side-panel-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .side-panel-header h2 { margin: 0; font-size: var(--font-size-lg); }
@@ -87,10 +162,14 @@
 .session-content--side-panel .collection-toolbar { display: flex; flex-wrap: wrap; }
 .session-content--side-panel .collection-search { flex: 1 1 180px; min-width: 0; }
 .session-content--side-panel .collection-toolbar > p { flex-basis: 100%; }
-/* A narrow workspace has no room beside the panel: it covers the document area until closed (CreationNotePanel measures the same width). */
+/* A narrow workspace has no room beside the panel: toggle between Document and Ask AI without closing. */
 @container (max-width: 850px) {
-  :is(.session-content--side-panel, .session-content--notes-chat) .session-document-area { display: none; }
-  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel { flex: 1; min-width: 0; border-left: 0; }
+  :is(.session-content--side-panel, .session-content--notes-chat):not([data-narrow-pane="document"]) .session-document-area { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat):not([data-narrow-pane="document"]) .side-panel { flex: 1; min-width: 0; max-width: none; border-left: 0; }
+  :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .side-panel { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel-resizer { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat) .ask-ai-header .side-panel-narrow-toggle { display: inline-flex; }
+  :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .narrow-pane-return { display: flex; }
 }
 @container session-workspace (max-height: 680px) {
   .ask-ai-header > p, .chat-context-card p:not([role="alert"]) { display: none; }
@@ -155,13 +234,14 @@
   border-radius: var(--radius-lg);
   transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
-.chat-compose-box:focus-within { border-color: var(--field-focus-border); }
+.chat-compose-box:focus-within { border-color: var(--field-focus-border); box-shadow: 0 0 0 1px var(--field-focus-border); }
 .chat-compose-box textarea,
 .chat-composer .chat-compose-box textarea { min-height: 64px; padding: var(--space-3) var(--space-3) var(--space-1); background: transparent; border: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; resize: none; }
 .chat-compose-box textarea:focus-visible,
 .chat-composer .chat-compose-box textarea:focus-visible { outline: 0; }
 /* The box carries the focus ring; a halo on the inner field would cut across Attach and Send. */
-.chat-compose-box textarea:focus { box-shadow: none; }
+.chat-compose-box textarea:focus,
+.chat-composer .chat-compose-box textarea:focus { border-color: transparent; box-shadow: none; }
 .chat-compose-box .chat-compose-actions { padding: 0 var(--space-2) var(--space-2) var(--space-3); }
 .ask-ai-panel .chat-compose-actions { align-items: center; }
 .chat-compose-box .chat-compose-actions > .chat-help { color: var(--text-tertiary); font-size: var(--font-size-xs); }

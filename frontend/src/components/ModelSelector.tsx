@@ -48,6 +48,7 @@ export function ModelCombobox({
   const restoreChoiceFocusRef = useRef(false)
   const restoringChoiceFocusRef = useRef(false)
   const listboxId = useId()
+  const inputId = useId()
   const options = models.length > 0 ? models : [defaultProviderModel()]
   const currentValue = value.trim() || 'default'
   const selected = options.find((model) => model.id === currentValue)
@@ -75,8 +76,14 @@ export function ModelCombobox({
   const disabledOptionIndexes = new Set(filteredOptions
     .map((model, index) => isModelSelectable(model) ? null : index)
     .filter((index): index is number => index !== null))
-  const activeOptionId = popoverOpen && optionCount > 0 && activeIndex >= 0
-    ? `${listboxId}-option-${Math.min(activeIndex, optionCount - 1)}`
+  const resolvedActiveIndex = (() => {
+    if (optionCount === 0 || activeIndex < 0) return -1
+    const clamped = Math.min(activeIndex, optionCount - 1)
+    if (!disabledOptionIndexes.has(clamped)) return clamped
+    return optionIndexForKey('ArrowDown', -1, optionCount, disabledOptionIndexes)
+  })()
+  const activeOptionId = popoverOpen && optionCount > 0 && resolvedActiveIndex >= 0
+    ? `${listboxId}-option-${resolvedActiveIndex}`
     : undefined
 
   const dismissPicker = useCallback(() => setOpen(false), [])
@@ -124,15 +131,20 @@ export function ModelCombobox({
       if (optionCount === 0) return
       event.preventDefault()
       setOpen(true)
-      setActiveIndex((current) => optionIndexForKey(event.key, current, optionCount, disabledOptionIndexes))
+      setActiveIndex(optionIndexForKey(event.key, resolvedActiveIndex, optionCount, disabledOptionIndexes))
       return
     }
 
     if (event.key !== 'Enter') return
     event.preventDefault()
-    const active = Math.min(activeIndex, Math.max(0, optionCount - 1))
-    if (filteredOptions[active] && isModelSelectable(filteredOptions[active])) chooseModel(filteredOptions[active].id)
-    else if (showCustomOption && active === filteredOptions.length) chooseModel(customModel)
+    const targetIndex = resolvedActiveIndex >= 0
+      ? resolvedActiveIndex
+      : query.trim()
+        ? optionIndexForKey('ArrowDown', -1, optionCount, disabledOptionIndexes)
+        : -1
+    if (targetIndex < 0) return
+    if (filteredOptions[targetIndex] && isModelSelectable(filteredOptions[targetIndex])) chooseModel(filteredOptions[targetIndex].id)
+    else if (showCustomOption && targetIndex === filteredOptions.length) chooseModel(customModel)
   }
 
   function openPicker() {
@@ -144,7 +156,7 @@ export function ModelCombobox({
 
   function updateQuery(nextQuery: string) {
     setQuery(nextQuery)
-    setActiveIndex(-1)
+    setActiveIndex(nextQuery.trim() ? 0 : -1)
     setOpen(true)
   }
 
@@ -163,7 +175,7 @@ export function ModelCombobox({
             <div
               id={`${listboxId}-option-${index}`}
               key={model.id}
-              className={`${model.id === currentValue ? 'model-option selected' : 'model-option'}${index === activeIndex ? ' active' : ''}${selectable ? '' : ' disabled'}`}
+              className={`${model.id === currentValue ? 'model-option selected' : 'model-option'}${index === resolvedActiveIndex ? ' active' : ''}${selectable ? '' : ' disabled'}`}
               role="option"
               aria-disabled={!selectable}
               aria-selected={model.id === currentValue}
@@ -187,7 +199,7 @@ export function ModelCombobox({
         {showCustomOption ? (
           <div
             id={`${listboxId}-option-${filteredOptions.length}`}
-            className={`model-option custom${activeIndex === filteredOptions.length ? ' active' : ''}`}
+            className={`model-option custom${resolvedActiveIndex === filteredOptions.length ? ' active' : ''}`}
             role="option"
             aria-selected={false}
             onMouseDown={(event) => event.preventDefault()}
@@ -214,16 +226,17 @@ export function ModelCombobox({
         setOpen(false)
         setQuery('')
       }}>
-      <label className="model-combobox-trigger">
-        <span className="model-combobox-label">
+      <div className="model-combobox-trigger">
+        <label className="model-combobox-label" htmlFor={inputId}>
           <span className="ai-choice-icon"><Cpu size={17} /></span>
           <span>
             <strong>Model</strong>
             <small>{authoritySummary ?? 'CLI default or custom override'}</small>
           </span>
-        </span>
+        </label>
         <span className="model-combobox-control">
           <input
+            id={inputId}
             ref={inputRef}
             role="combobox"
             aria-autocomplete="list"
@@ -234,7 +247,7 @@ export function ModelCombobox({
             aria-haspopup="listbox"
             aria-label="Model"
             disabled={disabled}
-            placeholder={popoverOpen ? 'Search models…' : undefined}
+            placeholder={popoverOpen ? `Search models… (${selectedLabel})` : undefined}
             value={popoverOpen ? query : selectedLabel}
             onFocus={() => { if (!restoringChoiceFocusRef.current) openPicker() }}
             onClick={() => { if (!popoverOpen) openPicker() }}
@@ -251,7 +264,7 @@ export function ModelCombobox({
             <ChevronDown size={15} />
           </button>
         </span>
-      </label>
+      </div>
       {showCustomAdvisory && customSelectionAdvisory ? (
         <p className="field-description" role="status">
           {customSelectionAdvisory}

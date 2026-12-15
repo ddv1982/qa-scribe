@@ -70,7 +70,7 @@ impl SessionService {
 
     pub fn activate_chat(&self, reference: &ChatRef) -> Result<ChatState> {
         self.database.with_immediate_tx(|tx| {
-            rows::owned_id(tx, reference)?;
+            rows::require_owned(tx, reference)?;
             rows::touch_activity(tx, &reference.draft_id)?;
             rows::read(tx, &reference.draft_id)
         })

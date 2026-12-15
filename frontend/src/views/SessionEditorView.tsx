@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ClipboardList, FileText, Loader2, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ClipboardList, FileText, Loader2, MessageSquare, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import type { ClipboardSnapshot, CopyState } from '../app/copyActions'
 import { RecordCreationActions, type RecordCreationCommands } from './RecordCreationActions'
 import { CopyControls } from './RichRecordView'
@@ -119,7 +119,7 @@ export function SessionEditorView({
         {busyAction !== 'boot' ? <p>{hasSavedSessions
           ? 'Open a Session to continue your work, or start another.'
           : 'Capture testing evidence, create a Finding or test cases, and copy useful output into your reporting tool. No AI account needed.'}</p> : null}
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
         <div className="empty-session-actions">
           <ActionButton variant="primary" type="button" disabled={!canCreateSession} onClick={onCreateSession}>
             <Plus size={17} /> Start a Session
@@ -189,7 +189,7 @@ export function SessionEditorView({
           <RichTextEditor editorId={editorId} value={noteBody} readOnly={noteReadOnly} onChange={onSetNoteBody} className="note-rich-editor" />
         </div>
         <footer className="editor-footer">
-          <StatusPill notice={notice} error={sessionTitleValidationError ?? error} busyAction={busyAction} />
+          <StatusPill notice={notice} error={sessionTitleValidationError ?? error} busyAction={busyAction} saveState={sessionSaveState} />
           <span>{noteWordCount} words</span>
         </footer>
       </section>
@@ -198,7 +198,7 @@ export function SessionEditorView({
         <div className="ai-action-buttons">
           <RecordCreationActions commands={creationCommands.finding} secondary />
           <RecordCreationActions commands={creationCommands.testware} secondary />
-          {onSetSessionMode ? <ActionButton variant="secondary" className="ask-ai-trigger" icon={Sparkles}
+          {onSetSessionMode ? <ActionButton variant="secondary" className="ask-ai-trigger" icon={MessageSquare}
             aria-expanded={sessionMode === 'chat'} aria-controls="notes-ask-ai"
             onClick={() => { onSetSessionMode('chat'); document.querySelector<HTMLTextAreaElement>('#notes-ask-ai textarea:not(:disabled)')?.focus({ preventScroll: true }) }}>Ask AI</ActionButton> : null}
           <ActionButton variant="secondary" type="button" icon={Sparkles} loading={busyAction === 'ai-summary' || summaryPending}
@@ -228,6 +228,12 @@ function SessionTitleField({ value, onChange, ...props }: Omit<ComponentProps<'t
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
     observer?.observe(node)
     return () => observer?.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    node.style.height = 'auto'
+    node.style.height = `${node.scrollHeight}px`
   }, [value])
   return <textarea {...props} ref={ref} rows={1} className="session-title-input" value={value}
     onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}

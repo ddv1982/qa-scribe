@@ -2,7 +2,7 @@ use qa_scribe_core::{
     domain::{Finding, FindingDraft, FindingLibraryItem, FindingPatch},
     services::SessionService,
 };
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::{commands::CommandError, settings::AppState};
 
@@ -26,10 +26,12 @@ pub fn list_findings(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_finding_library(
-    state: State<'_, AppState>,
-) -> Result<Vec<FindingLibraryItem>, CommandError> {
-    state.with_service(SessionService::list_finding_library)
+pub async fn list_finding_library(app: AppHandle) -> Result<Vec<FindingLibraryItem>, CommandError> {
+    super::files::attachment_task("Finding library load", move || {
+        app.state::<AppState>()
+            .with_service(SessionService::list_finding_library)
+    })
+    .await
 }
 
 #[tauri::command]

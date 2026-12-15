@@ -36,14 +36,17 @@ export function createSessionChatActions(ctx: SessionChatContext) {
     const entry = active()
     return Boolean(entry && registry.visible(entry) && entry.sessionId === sessionId && (entry.job?.jobId ?? null) === jobId)
   }
-  function publish(entry: ChatWorkspace) {
-    if (disposed || !registry.current(entry)) return
-    const snapshot = { sessionId: entry.sessionId, chat: entry.chat, composer: entry.composer, composerImages: entry.composerImages, imageFailures: entry.imageFailures,
+  function buildSnapshot(entry: ChatWorkspace): import('./sessionChat.types').ChatSnapshot {
+    return { sessionId: entry.sessionId, chat: entry.chat, composer: entry.composer, composerImages: entry.composerImages, imageFailures: entry.imageFailures,
       inputRecoveryPending: entry.pendingStart?.state === 'uncertain', responseStarting: entry.pendingStart?.intent.kind === 'composer' ? entry.composerIntent : entry.pendingStart?.intent,
       composerIntent: entry.composerIntent, mode: entry.mode, job: entry.job, loading: entry.loading, saving: Boolean(entry.save),
       permissionWorking: Boolean(entry.permissionOperation),
       permissionRecoveryPending: permissions.needsRecovery(entry),
       working: Boolean(entry.operationKind) || chatIsWorking(entry.job), error: entry.error, dirty: chatIsDirty(entry) || entry.imageFailures.length > 0 }
+  }
+  function publish(entry: ChatWorkspace) {
+    if (disposed || !registry.current(entry)) return
+    const snapshot = buildSnapshot(entry)
     snapshots.set(entry, snapshot)
     for (const listener of attentionListeners) listener()
     for (const listener of listeners.get(entry) ?? []) listener()
@@ -302,7 +305,7 @@ export function createSessionChatActions(ctx: SessionChatContext) {
     const entry = workspace(reference)
     const existing = handles.get(entry)
     if (existing) return existing
-    publish(entry)
+    if (!snapshots.has(entry)) snapshots.set(entry, buildSnapshot(entry))
     const handle = { reference: entry.reference,
       snapshot: () => snapshots.get(entry) ?? emptyChatSnapshot,
       subscribe(listener: () => void) { const set = listeners.get(entry) ?? new Set(); set.add(listener); listeners.set(entry, set); return () => { set.delete(listener) } },

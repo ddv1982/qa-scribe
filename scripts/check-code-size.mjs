@@ -21,9 +21,65 @@ const EXCLUDED_DIRECTORIES = new Set(['.git', 'build', 'dist', 'node_modules', '
 const GENERATED_FILES = new Set(['frontend/src/bindings.ts'])
 const REQUIRED_REVIEW_FIELDS = ['reason', 'splitCost', 'reviewTrigger']
 
-export function physicalLineCount(contents) {
+export function physicalLineCount(contents, repositoryPath = '') {
   if (contents.length === 0) return 0
-  return contents.endsWith('\n') ? contents.split('\n').length - 1 : contents.split('\n').length
+  const lines = contents.endsWith('\n') ? contents.slice(0, -1).split('\n') : contents.split('\n')
+  if (repositoryPath.endsWith('.rs')) {
+    return rustProductionLineCount(lines)
+  }
+  return lines.length
+}
+
+function rustProductionLineCount(lines) {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (!/^\s*mod\s+tests?\s*\{/.test(lines[index])) continue
+    const attrStart = findAttachedCfgTestStart(lines, index)
+    if (attrStart < 0) continue
+    if (isTailBlock(lines, index)) return attrStart
+  }
+  return lines.length
+}
+
+function findAttachedCfgTestStart(lines, modLineIndex) {
+  let cfgTestIndex = -1
+  let cursor = modLineIndex - 1
+  while (cursor >= 0) {
+    const trimmed = lines[cursor].trim()
+    if (trimmed === '' || trimmed.startsWith('//')) {
+      cursor -= 1
+      continue
+    }
+    if (trimmed.startsWith('#[')) {
+      if (/^#\[cfg\(test\)\]$/.test(trimmed)) cfgTestIndex = cursor
+      cursor -= 1
+      continue
+    }
+    break
+  }
+  return cfgTestIndex
+}
+
+function isTailBlock(lines, startIndex) {
+  let depth = 0
+  let started = false
+  for (let index = startIndex; index < lines.length; index += 1) {
+    const code = lines[index].replace(/\/\/.*$/, '')
+    for (const ch of code) {
+      if (ch === '{') {
+        depth += 1
+        started = true
+      } else if (ch === '}') {
+        depth -= 1
+      }
+    }
+    if (started && depth === 0) {
+      return lines.slice(index + 1).every((line) => {
+        const trimmed = line.trim()
+        return trimmed === '' || trimmed.startsWith('//')
+      })
+    }
+  }
+  return false
 }
 
 export function collectMaintainedFiles(root) {
@@ -56,7 +112,7 @@ export function inspectCodeSize(root, policy, today = new Date().toISOString().s
   const watched = []
 
   for (const repositoryPath of collectMaintainedFiles(root)) {
-    const lineCount = physicalLineCount(readFileSync(join(root, repositoryPath), 'utf8'))
+    const lineCount = physicalLineCount(readFileSync(join(root, repositoryPath), 'utf8'), repositoryPath)
     const exclusion = exclusions.get(repositoryPath)
     const exception = exceptions.get(repositoryPath)
 

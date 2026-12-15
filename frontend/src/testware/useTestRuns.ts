@@ -122,6 +122,7 @@ export function useTestRuns(sessionId: string | null) {
   const [summaries, setSummaries] = useState<TestRunSummary[]>([])
   /** The newest test run of each draft, with its cases, for the coverage line. */
   const [latestRuns, setLatestRuns] = useState<TestRun[]>([])
+  const latestRunsRef = useRef<TestRun[]>([])
   const [open, setOpen] = useState<OpenTestRun | null>(null)
   const editsBlocked = useSyncExternalStore(subscribeToBarriers, () => Boolean(open && isTestRunEditBlocked(open.runId)))
   const [starting, setStarting] = useState(false)
@@ -142,7 +143,7 @@ export function useTestRuns(sessionId: string | null) {
   const contextRef = useRef(0)
   const selectedDraftRef = useRef<string | null>(null)
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (changedRunId?: string) => {
     const session = sessionRef.current
     if (!session) return
     const request = ++summariesRequestRef.current
@@ -150,8 +151,17 @@ export function useTestRuns(sessionId: string | null) {
       const next = await listTestRuns(session)
       if (request !== summariesRequestRef.current || sessionRef.current !== session) return
       setSummaries(next)
-      const latest = await Promise.all(latestTestRunIds(next).map((runId) => getTestRun(runId)))
+      const existingById = new Map(latestRunsRef.current.map((run) => [run.id, run]))
+      const targetIds = latestTestRunIds(next)
+      const latest = await Promise.all(targetIds.map((runId) => {
+        if (changedRunId && runId !== changedRunId) {
+          const cached = existingById.get(runId)
+          if (cached) return Promise.resolve(cached)
+        }
+        return getTestRun(runId)
+      }))
       if (request !== summariesRequestRef.current || sessionRef.current !== session) return
+      latestRunsRef.current = latest
       setLatestRuns(latest)
     } catch {
       // Keep the previous values for reads that failed. Run history can load independently of coverage.
@@ -175,7 +185,8 @@ export function useTestRuns(sessionId: string | null) {
     if (next?.run) {
       const background = { failed: false }
       // Once the queue has left the screen, the drained notice refreshes the counts instead.
-      const onSaved = () => { if (queueRef.current?.queue === queue) void refresh() }
+      const savedRunId = next.run.id
+      const onSaved = () => { if (queueRef.current?.queue === queue) void refresh(savedRunId) }
       const listener = caseListener(next.run.id, setOpen, setError, onSaved, background)
       const existing = draining.get(next.runId)
       const queue = existing ?? saveQueue(next.run, listener)
@@ -225,6 +236,7 @@ export function useTestRuns(sessionId: string | null) {
     sessionRef.current = sessionId
     contextRef.current += 1
     openRef.current = null
+    latestRunsRef.current = []
     detachQueue()
     void refresh()
   }, [sessionId, refresh, detachQueue])

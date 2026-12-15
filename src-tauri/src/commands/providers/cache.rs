@@ -69,6 +69,7 @@ pub(super) fn cache_readiness(
 ) {
     let cache = READINESS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut cache) = cache.lock() {
+        cache.retain(|_, entry| entry.checked_at.elapsed() < READINESS_CACHE_TTL);
         cache.insert(
             ReadinessCacheKey {
                 provider,

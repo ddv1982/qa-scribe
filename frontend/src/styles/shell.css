@@ -65,8 +65,14 @@
   background: transparent;
 }
 
+.global-search input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
 .global-search:focus-within {
   border-color: var(--field-focus-border);
+  box-shadow: 0 0 0 1px var(--field-focus-border);
 }
 
 .sr-only {
@@ -186,9 +192,16 @@
 }
 
 .command-palette-list button:hover,
-.command-palette-list button:focus-visible {
+.command-palette-list button:focus-visible,
+.command-palette-list button[data-default-match="true"] {
   background: var(--accent-tint);
   border-color: var(--accent-border);
+}
+.command-palette-loading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 .command-palette-list button span {

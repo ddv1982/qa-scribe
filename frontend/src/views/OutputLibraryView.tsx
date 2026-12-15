@@ -3,11 +3,12 @@ import { findingCopyBody } from '../findings/copyBody'
 import { findingSeverityValue } from '../findings/severity'
 import { RecordListToggle } from '../components/RecordListToggle'
 import { recordListStorageKey, useRememberedVisible } from '../hooks/useRememberedVisible'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { ArrowUpRight, BookOpen, Flag, Loader2, Search, SearchX } from 'lucide-react'
 import { EmptyCollection, StatePanel } from '../components/Common'
+import { managedAttachmentReferencesForClipboard } from '../editor/clipboardExport'
 import { richEditorDocumentFromStoredBody, withoutRepeatedTitleHeading } from '../editor/editorDocument'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { parseFindingMetadata, findingSeverityLabel, findingStatusLabel } from '../findings/metadata'
 import { testwareGenerationSummary } from '../testware/generationPreferences'
 import type { DraftLibraryItem, FindingLibraryItem, FindingKind } from '../tauri'
@@ -39,19 +40,7 @@ const libraryKinds: Array<{ id: LibraryKind; label: string }> = [
   { id: 'findings', label: 'Findings' },
 ]
 
-export function OutputLibraryView({
-  kind,
-  onSelectKind = () => {},
-  draftItems = [],
-  findingItems = [],
-  loadState,
-  loadError,
-  onRetry,
-  onOpenRecord,
-  onCopy,
-  copyState,
-  isBusy,
-}: {
+export function OutputLibraryView(props: {
   kind: LibraryKind
   onSelectKind?: (kind: LibraryKind) => void
   draftItems?: DraftLibraryItem[]
@@ -63,6 +52,69 @@ export function OutputLibraryView({
   onCopy: (snapshot: ClipboardSnapshot) => Promise<void>
   copyState: CopyState
   isBusy: boolean
+}) {
+  const { kind, onSelectKind = () => {} } = props
+  const panelId = useId()
+  const tabIdPrefix = useId()
+  return (
+    <section className="collection-view output-library">
+      <header className="collection-header">
+        <h1>Library</h1>
+        <div className="segmented-tabs" role="tablist" aria-label="Library output type">
+          {libraryKinds.map((option) => (
+            <button
+              key={option.id}
+              id={`${tabIdPrefix}-${option.id}`}
+              type="button"
+              role="tab"
+              aria-selected={option.id === kind}
+              aria-controls={panelId}
+              tabIndex={option.id === kind ? 0 : -1}
+              className={option.id === kind ? 'active' : ''}
+              onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}
+              onKeyDown={activateAdjacentLibraryTab}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <OutputLibraryPanel
+        key={kind}
+        {...props}
+        panelId={panelId}
+        labelledBy={`${tabIdPrefix}-${kind}`}
+      />
+    </section>
+  )
+}
+
+function OutputLibraryPanel({
+  kind,
+  draftItems = [],
+  findingItems = [],
+  loadState,
+  loadError,
+  onRetry,
+  onOpenRecord,
+  onCopy,
+  copyState,
+  isBusy,
+  panelId,
+  labelledBy,
+}: {
+  kind: LibraryKind
+  draftItems?: DraftLibraryItem[]
+  findingItems?: FindingLibraryItem[]
+  loadState: LibraryLoadState
+  loadError: string | null
+  onRetry: () => void
+  onOpenRecord: (sessionId: string, recordId: string) => void
+  onCopy: (snapshot: ClipboardSnapshot) => Promise<void>
+  copyState: CopyState
+  isBusy: boolean
+  panelId: string
+  labelledBy: string
 }) {
   const [query, setQuery] = useState('')
   const [sessionFilter, setSessionFilter] = useState('all')
@@ -132,18 +184,7 @@ export function OutputLibraryView({
   const firstLoad = (loadState === 'idle' || loadState === 'loading') && records.length === 0
 
   return (
-    <section className="collection-view output-library">
-      <header className="collection-header">
-        <h1>Library</h1>
-        <div className="segmented-tabs" role="tablist" aria-label="Library output type">
-          {libraryKinds.map((option) => (
-            <button key={option.id} type="button" role="tab" aria-selected={option.id === kind}
-              className={option.id === kind ? 'active' : ''} onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}>
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div id={panelId} role="tabpanel" aria-labelledby={labelledBy}>
       {firstLoad ? (
         <StatePanel icon={Loader2} title={`Loading ${scopeLabel.toLocaleLowerCase()}`} description="Collecting Session-owned output and its provenance." />
       ) : loadState === 'error' && records.length === 0 ? (
@@ -213,7 +254,8 @@ export function OutputLibraryView({
                     <h2 className="record-title">{selected.title}</h2>
                   </div>
                   <CopyControls snapshot={{ target: { kind: selected.sourceKind, sessionId: selected.sessionId, id: selected.id, action: 'jira-text' }, title: selected.title, bodyHtml: selected.sourceKind === 'finding' ? findingCopyBody(selected.body, selected.metadataJson) : selected.body }}
-                    copyState={copyState} onCopy={onCopy} disabled={isBusy} label={selected.title} />
+                    copyState={copyState} onCopy={onCopy} disabled={isBusy} label={selected.title}
+                    screenshotCount={managedAttachmentReferencesForClipboard({ title: selected.title, bodyHtml: selected.body }).length} />
                 </div>
                 <p className="record-meta-line" title={selected.metadataDetail}>{[selected.sessionTitle, ...selected.metadata].join(' · ')}</p>
                 <div className="record-actions">
@@ -221,7 +263,7 @@ export function OutputLibraryView({
                 </div>
               </header>
               <div className="rich-record-editor-field rich-record-preview-field">
-                <RichTextEditor value={selectedDocument} ariaLabel={`${selected.title} preview`} readOnly />
+                <RichDocumentPreview value={selectedDocument} ariaLabel={`${selected.title} preview`} />
               </div>
             </article>
           ) : null}
@@ -229,7 +271,7 @@ export function OutputLibraryView({
           {records.length > 0 && visibleRecords.length === 0 ? <EmptyCollection icon={SearchX} title="No matching records" description="Change or clear the current search and filters." action={{ label: 'Clear filters', onClick: () => { setQuery(''); setSessionFilter('all'); setKindFilter('all') } }} /> : null}
         </div>
       </>}
-    </section>
+    </div>
   )
 }
 
@@ -242,4 +284,21 @@ function formatLibraryDate(value: string): string {
 
 function libraryRecordKey(record: NormalizedLibraryRecord): string {
   return JSON.stringify([record.sourceKind, record.sessionId, record.id])
+}
+
+function activateAdjacentLibraryTab(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  const tabs = Array.from(event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)') ?? [])
+  if (tabs.length === 0) return
+  const currentIndex = Math.max(0, tabs.indexOf(event.currentTarget))
+  const nextIndex = event.key === 'Home'
+    ? 0
+    : event.key === 'End'
+      ? tabs.length - 1
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + tabs.length) % tabs.length
+        : (currentIndex + 1) % tabs.length
+  event.preventDefault()
+  tabs[nextIndex]?.focus()
+  tabs[nextIndex]?.click()
 }

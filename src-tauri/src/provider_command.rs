@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::process_io::{configure_process_group, kill_child_group};
+use crate::process_io::kill_child_group;
 
 /// Cached PATH snapshots, keyed by mode. `None` means "not computed yet";
 /// the expensive login-shell probe (`Deep`) only runs lazily on first use
@@ -162,14 +162,15 @@ fn cached_or_compute(
     cache: &Mutex<Option<Option<OsString>>>,
     build: fn() -> Option<OsString>,
 ) -> Option<OsString> {
-    let Ok(mut guard) = cache.lock() else {
-        return build();
-    };
-    if let Some(cached) = guard.as_ref() {
+    if let Ok(guard) = cache.lock()
+        && let Some(cached) = guard.as_ref()
+    {
         return cached.clone();
     }
     let computed = build();
-    *guard = Some(computed.clone());
+    if let Ok(mut guard) = cache.lock() {
+        *guard = Some(computed.clone());
+    }
     computed
 }
 
@@ -201,26 +202,46 @@ fn build_lightweight_provider_path() -> Option<OsString> {
     merge_paths(paths)
 }
 
+const LOGIN_SHELL_PATH_START: &str = "__QA_SCRIBE_PATH_START__";
+const LOGIN_SHELL_PATH_END: &str = "__QA_SCRIBE_PATH_END__";
+const LOGIN_SHELL_STDOUT_LIMIT: usize = 256 * 1024;
+
 fn read_login_shell_path() -> Option<OsString> {
+    use std::io::Read;
+
     let shell = resolve_login_shell()?;
     let mut command = Command::new(shell);
     command
-        .args(["-ilc", "printf %s \"$PATH\""])
+        .args([
+            "-ilc",
+            "printf '__QA_SCRIBE_PATH_START__%s__QA_SCRIBE_PATH_END__' \"$PATH\"",
+        ])
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    configure_process_group(&mut command);
+    configure_detached_session(&mut command);
     let mut child = command.spawn().ok()?;
+    let stdout = child.stdout.take()?;
+    let reader = thread::spawn(move || {
+        let mut buffer = Vec::new();
+        let _ = stdout
+            .take(LOGIN_SHELL_STDOUT_LIMIT as u64)
+            .read_to_end(&mut buffer);
+        buffer
+    });
     let started_at = Instant::now();
 
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let output = child.wait_with_output().ok()?;
+                let bytes = reader.join().ok()?;
                 if !status.success() {
                     return None;
                 }
-
-                let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                let text = String::from_utf8_lossy(&bytes);
+                let start = text.rfind(LOGIN_SHELL_PATH_START)? + LOGIN_SHELL_PATH_START.len();
+                let end = text[start..].find(LOGIN_SHELL_PATH_END)? + start;
+                let path = text[start..end].trim();
                 return if path.is_empty() {
                     None
                 } else {
@@ -230,17 +251,36 @@ fn read_login_shell_path() -> Option<OsString> {
             Ok(None) if started_at.elapsed() < LOGIN_SHELL_PATH_TIMEOUT => {
                 thread::sleep(Duration::from_millis(25));
             }
-            Ok(None) => {
+            Ok(None) | Err(_) => {
                 kill_child_group(&mut child);
                 let _ = child.wait();
-                return None;
-            }
-            Err(_) => {
-                kill_child_group(&mut child);
-                let _ = child.wait();
+                let _ = reader.join();
                 return None;
             }
         }
+    }
+}
+
+fn configure_detached_session(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // An interactive login shell (`-ilc`) calls `tcsetpgrp` if it inherits a
+        // controlling tty while placed in a separate process group, stalling on
+        // SIGTTOU until timeout. `setsid` both detaches the controlling tty and
+        // makes the child leader of a new process group (`pgid == pid`).
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        crate::process_io::configure_process_group(command);
     }
 }
 

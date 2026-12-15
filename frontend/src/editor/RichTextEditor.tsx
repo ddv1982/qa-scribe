@@ -48,10 +48,13 @@ export function RichTextEditor({
   const [previewCache] = useState(() => createManagedAttachmentPreviewCache())
   const onChangeRef = useRef(onChange)
   const historyScopeRef = useRef(historyScope)
+  const editorIdRef = useRef(editorId)
+  const lastEmittedRef = useRef<RichEditorDocument | null>(null)
 
   useEffect(() => {
     onChangeRef.current = onChange
-  }, [onChange])
+    editorIdRef.current = editorId
+  }, [editorId, onChange])
 
   useEffect(
     () => () => {
@@ -82,12 +85,11 @@ export function RichTextEditor({
       },
       onUpdate: ({ editor: updatedEditor }) => {
         const nextValue = normalizeRichEditorDocument({ schemaVersion: 1, doc: updatedEditor.getJSON() })
+        lastEmittedRef.current = nextValue
         onChangeRef.current?.(nextValue)
         queueManagedPreviewHydration(updatedEditor, previewLoadRef, previewRetryTimerRef, previewCache)
-        notifyRichEditorRegistry()
       },
-      onSelectionUpdate: () => notifyRichEditorRegistry(),
-      onTransaction: () => notifyRichEditorRegistry(),
+      onTransaction: () => notifyRichEditorRegistry(editorIdRef.current),
     },
     // TipTap updates changed options in place when this list is empty. Recreating
     // the editor for presentation-only props leaves the previous instance briefly
@@ -103,12 +105,16 @@ export function RichTextEditor({
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
     for (const { id, dataUrl } of pendingImagePreviews ?? []) previewCache.seed(id, dataUrl)
-    const normalizedValue = normalizeRichEditorDocument(value)
-    const currentValue = normalizeRichEditorDocument({ schemaVersion: 1, doc: editor.getJSON() })
-    if (!richEditorDocumentsEqual(currentValue, normalizedValue)) {
-      editor.commands.setContent(normalizedValue.doc, { emitUpdate: false })
+    const historyChanged = historyScopeRef.current !== historyScope
+    const isSelfEmitted = value === lastEmittedRef.current
+    if (!isSelfEmitted) {
+      const normalizedValue = normalizeRichEditorDocument(value)
+      const currentValue = normalizeRichEditorDocument({ schemaVersion: 1, doc: editor.getJSON() })
+      if (!richEditorDocumentsEqual(currentValue, normalizedValue)) {
+        editor.commands.setContent(normalizedValue.doc, { emitUpdate: false })
+      }
     }
-    if (historyScopeRef.current !== historyScope) {
+    if (historyChanged) {
       const undoRedo = editor.extensionManager.extensions.find((extension): extension is Extension<UndoRedoOptions> => extension.name === 'undoRedo')
       if (undoRedo) {
         editor.unregisterPlugin('history')
@@ -116,7 +122,9 @@ export function RichTextEditor({
       }
       historyScopeRef.current = historyScope
     }
-    queueManagedPreviewHydration(editor, previewLoadRef, previewRetryTimerRef, previewCache)
+    if (!isSelfEmitted || (pendingImagePreviews?.length ?? 0) > 0) {
+      queueManagedPreviewHydration(editor, previewLoadRef, previewRetryTimerRef, previewCache)
+    }
   }, [editor, historyScope, pendingImagePreviews, previewCache, value])
 
   useEffect(() => {

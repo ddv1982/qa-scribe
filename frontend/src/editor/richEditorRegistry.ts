@@ -17,29 +17,40 @@ export type RichEditorController = {
 
 const editorRegistry = new Map<string, RichEditorController>()
 const imageUploadRequests = new Map<string, () => void>()
-const registryListeners = new Set<() => void>()
+const scopedListeners = new Map<string, Set<() => void>>()
+const activeListeners = new Set<() => void>()
 let activeRichEditorId: string | null = null
 
 export function registerRichEditor(editorId: string, controller: RichEditorController): () => void {
   editorRegistry.set(editorId, controller)
-  notifyRichEditorRegistry()
+  notifyRichEditorRegistry(editorId)
 
   return () => {
     if (editorRegistry.get(editorId)?.editor === controller.editor) {
       editorRegistry.delete(editorId)
-      if (activeRichEditorId === editorId) activeRichEditorId = null
-      notifyRichEditorRegistry()
+      const wasActive = activeRichEditorId === editorId
+      if (wasActive) activeRichEditorId = null
+      notifyRichEditorRegistry(editorId, wasActive)
     }
   }
 }
 
 export function setActiveRichEditor(editorId: string) {
+  if (activeRichEditorId === editorId) return
   activeRichEditorId = editorId
-  notifyRichEditorRegistry()
+  activeListeners.forEach((listener) => listener())
 }
 
-export function notifyRichEditorRegistry() {
-  registryListeners.forEach((listener) => listener())
+export function notifyRichEditorRegistry(editorId?: string, notifyActive = false) {
+  if (editorId) {
+    scopedListeners.get(editorId)?.forEach((listener) => listener())
+    if (notifyActive || activeRichEditorId === editorId) {
+      activeListeners.forEach((listener) => listener())
+    }
+    return
+  }
+  scopedListeners.forEach((listeners) => listeners.forEach((listener) => listener()))
+  activeListeners.forEach((listener) => listener())
 }
 
 export function useRichEditorController(editorId?: string): RichEditorController | null {
@@ -47,11 +58,23 @@ export function useRichEditorController(editorId?: string): RichEditorController
 
   useEffect(() => {
     const listener = () => setRevision((revision) => revision + 1)
-    registryListeners.add(listener)
-    return () => {
-      registryListeners.delete(listener)
+    if (editorId) {
+      let set = scopedListeners.get(editorId)
+      if (!set) {
+        set = new Set()
+        scopedListeners.set(editorId, set)
+      }
+      set.add(listener)
+      return () => {
+        set.delete(listener)
+        if (set.size === 0) scopedListeners.delete(editorId)
+      }
     }
-  }, [])
+    activeListeners.add(listener)
+    return () => {
+      activeListeners.delete(listener)
+    }
+  }, [editorId])
 
   if (editorId) return editorRegistry.get(editorId) ?? null
   return activeRichEditorId ? (editorRegistry.get(activeRichEditorId) ?? null) : null

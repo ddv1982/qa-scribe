@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { Field } from '../components/Field'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { GenerateAiActionKind, ProviderDefaultOrigin, TestwareDepth, TestwareGenerationPreferences, TestwareOutputFormat } from '../tauri'
@@ -132,6 +133,7 @@ export function GenerationSetup({
     ) : null}
     <details className="preflight-execution-details" ref={executionDetailsRef}>
       <summary tabIndex={0}>
+        <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />
         Execution details
         <span>{noteWordCount} words · {screenshots} · {activeProviderLabel} · {delegatesModel ? 'CLI default' : selectedModel}</span>
       </summary>

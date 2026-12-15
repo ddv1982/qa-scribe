@@ -67,7 +67,7 @@ export function AppRail({ c, commandById, onOpenCommands }: {
               <small className="session-picker-date">{formatSessionDate(session.updatedAt)}</small>
             </button>
           ))}
-          {sessions.length === 0 ? <p className="session-picker-empty">No matching sessions</p> : null}
+          {sessions.length === 0 ? <p className="session-picker-empty">{c.searchQuery.trim() ? 'No matching Sessions' : 'No Sessions yet'}</p> : null}
         </div>
         {!c.sessionLibraryComplete ? (
           <ActionButton variant="secondary" type="button" disabled={!loadAll?.available} onClick={() => runCommand('sessions.load-all')}>
@@ -99,11 +99,11 @@ export function AppRail({ c, commandById, onOpenCommands }: {
 
       <div className="rail-utilities">
         <button className="help-link" type="button" aria-label="Help" title="Help" onClick={() => runCommand('help.open')}>
-          <CircleHelp size={16} /> Help
+          <CircleHelp size={16} /> <span className="rail-label">Help</span>
         </button>
-        <button className={c.activeView === 'settings' ? 'settings-link active' : 'settings-link'} type="button" aria-current={c.activeView === 'settings' ? 'page' : undefined} onClick={() => runCommand('settings.open')}>
+        <button className={c.activeView === 'settings' ? 'settings-link active' : 'settings-link'} type="button" aria-label="Settings" title="Settings" aria-current={c.activeView === 'settings' ? 'page' : undefined} onClick={() => runCommand('settings.open')}>
           <Settings size={16} />
-          Settings
+          <span className="rail-label">Settings</span>
         </button>
       </div>
     </aside>

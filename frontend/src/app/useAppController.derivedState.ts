@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import type { Draft, Entry, Finding, GenerateAiActionKind, GenerationJobStatus, Session } from '../tauri'
 import {
-  richEditorDocumentToPlainText,
   serializeRichEditorDocument,
   type RichEditorDocument,
 } from '../editor/editorDocument'
+import { stripHtml } from '../editor/editorHtml'
 import { managedAttachmentReferencesForClipboard } from '../editor/clipboardExport'
 import { countWords } from '../ui/format'
 import type { BusyAction, PendingAiActions } from '../ui/types'
@@ -14,7 +14,6 @@ import type { LatestNoteGenerationUndo } from './types'
 type PresentationStateOptions = {
   drafts: Draft[]
   findings: Finding[]
-  noteBody: RichEditorDocument
   noteBodyHtml: string
   searchQuery: string
   sessionTitle: string
@@ -24,7 +23,6 @@ type PresentationStateOptions = {
 export function useAppControllerPresentationState({
   drafts,
   findings,
-  noteBody,
   noteBodyHtml,
   searchQuery,
   sessionTitle,
@@ -60,7 +58,7 @@ export function useAppControllerPresentationState({
     if (!query) return sessions
     return sessions.filter((session) => session.title.toLocaleLowerCase().includes(query))
   }, [sessions, searchQuery])
-  const noteWordCount = useMemo(() => countWords(richEditorDocumentToPlainText(noteBody)), [noteBody])
+  const noteWordCount = useMemo(() => countWords(stripHtml(noteBodyHtml)), [noteBodyHtml])
 
   return {
     draftScreenshotCounts,
@@ -102,6 +100,7 @@ type SessionSaveStateInput = {
   noteEntry: Entry | null
   sessionTitle: string
   noteBody: RichEditorDocument
+  serializedNoteBody?: string
   latestNoteGenerationUndo: LatestNoteGenerationUndo | null
   busyAction: BusyAction | null
   savedTitle: string
@@ -113,6 +112,7 @@ export function deriveSessionSaveState({
   noteEntry,
   sessionTitle,
   noteBody,
+  serializedNoteBody,
   latestNoteGenerationUndo,
   busyAction,
   savedTitle,
@@ -129,7 +129,7 @@ export function deriveSessionSaveState({
   const sessionHasPendingChanges = Boolean(
     pendingRecoveredSummaryDecision
     || (activeSession && sessionTitle !== savedTitle)
-    || (noteEntry && serializeRichEditorDocument(noteBody) !== savedBody),
+    || (noteEntry && (serializedNoteBody ?? serializeRichEditorDocument(noteBody)) !== savedBody),
   )
   const sessionSaveState = sessionTitleValidationError
     ? 'invalid' as const

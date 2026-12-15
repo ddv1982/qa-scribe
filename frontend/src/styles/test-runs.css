@@ -201,9 +201,20 @@
   padding: var(--space-3);
 }
 
-.test-run-notes-status, .test-run-notes-error {
+.test-run-notes-status {
   font-size: .8125rem;
   color: var(--text-secondary);
+}
+
+.test-run-notes-error {
+  font-size: .8125rem;
+  color: var(--danger);
+}
+
+.test-run-shortcuts {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
 }
 
 .test-run-notes-status:not(:empty) { padding-top: var(--space-1); }

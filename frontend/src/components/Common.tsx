@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Bug, Check, CheckCircle2, Loader2, Save, type LucideIcon } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, Loader2, Save, type LucideIcon } from 'lucide-react'
 import { ActionButton } from './ActionButton'
 import type { BusyAction, SettingsSaveState } from '../ui/types'
 import type { Notice } from '../app/types'
@@ -55,9 +55,9 @@ export function RailItem({
   onClick: () => void
 }) {
   return (
-    <button className={active ? 'rail-item active' : 'rail-item'} type="button" aria-current={active ? 'page' : undefined} onClick={onClick}>
+    <button className={active ? 'rail-item active' : 'rail-item'} type="button" title={label} aria-current={active ? 'page' : undefined} onClick={onClick}>
       <Icon size={18} />
-      <span>{label}</span>
+      <span className="rail-label">{label}</span>
       {typeof count === 'number' ? <strong>{count}</strong> : null}
     </button>
   )
@@ -97,20 +97,30 @@ export function SaveSettingsButton({
   )
 }
 
-export function StatusPill({ notice, error, busyAction }: { notice: Notice; error: string | null; busyAction: BusyAction | null }) {
+export function StatusPill({
+  notice,
+  error,
+  busyAction,
+  saveState,
+}: {
+  notice: Notice
+  error: string | null
+  busyAction: BusyAction | null
+  saveState?: 'saved' | 'unsaved' | 'saving' | 'invalid'
+}) {
   if (error) {
     return (
       <p className="status-pill error" role="alert">
-        <Bug size={16} />
+        <AlertCircle size={16} aria-hidden="true" />
         {error}
       </p>
     )
   }
 
-  if (busyAction === 'save-title' || busyAction === 'save-body') {
+  if (busyAction === 'save-title' || busyAction === 'save-body' || saveState === 'saving') {
     return (
       <p className="status-pill busy" role="status" aria-live="polite">
-        <Loader2 className="spin" size={16} />
+        <Loader2 className="spin" size={16} aria-hidden="true" />
         Saving note
       </p>
     )
@@ -119,15 +129,24 @@ export function StatusPill({ notice, error, busyAction }: { notice: Notice; erro
   if (typeof notice === 'object' && notice) {
     return (
       <p className="status-pill warning" role="status" aria-live="polite">
-        <AlertTriangle size={16} />
+        <AlertTriangle size={16} aria-hidden="true" />
         {notice.warning}
+      </p>
+    )
+  }
+
+  if (saveState === 'unsaved') {
+    return (
+      <p className="status-pill busy" role="status" aria-live="polite">
+        <AlertCircle size={16} aria-hidden="true" />
+        Unsaved changes
       </p>
     )
   }
 
   return (
     <p className="status-pill saved" role="status" aria-live="polite">
-      <Check size={16} />
+      <Check size={16} aria-hidden="true" />
       {notice ?? 'Note saved'}
     </p>
   )

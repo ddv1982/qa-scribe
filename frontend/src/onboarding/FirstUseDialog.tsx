@@ -16,7 +16,7 @@ export function FirstUseDialog({ kind, onClose, onExploreExample, onStartSession
   onStartSession: () => void
   canCreateSession: boolean
 }) {
-  const dialogRef = useModalDialog(onClose)
+  const dialogRef = useModalDialog(onClose, { dismissOnBackdrop: true })
   const [feedbackState, setFeedbackState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle')
 
   const feedbackUrlId = useId()

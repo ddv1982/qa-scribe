@@ -119,6 +119,14 @@
   background: var(--surface-sunken);
 }
 
+.toolbar-button--destructive:not(:disabled) {
+  color: var(--danger);
+}
+
+.toolbar-button--destructive:hover:not(:disabled) {
+  background: var(--danger-tint);
+}
+
 .toolbar-button[aria-pressed="true"] {
   color: var(--text-primary);
   background: var(--surface-tint);

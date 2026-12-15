@@ -347,7 +347,7 @@ describe('SettingsView AI defaults', () => {
 
     const textarea = screen.getByRole('textbox', { name: 'Global AI instructions' })
 
-    expect(textarea).toHaveAccessibleDescription(/Shared instructions for summaries, Findings, and Testware/i)
+    expect(textarea).toHaveAccessibleDescription(/Shared instructions for summaries, Findings, and Test cases/i)
   })
 })
 

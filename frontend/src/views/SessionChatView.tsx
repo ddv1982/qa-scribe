@@ -1,7 +1,8 @@
 import { ChatLogActivity } from './ChatLogActivity'
 import { ActionButton } from '../components/ActionButton'
+import { primaryShortcutLabel } from '../app/platformShortcuts'
 import { Paperclip } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { occupiedChoiceReason } from '../app/sessionChat.questions'
 import type { ChatContextPresentation } from '../app/sessionChat.context'
 import type { ChatComposerIntent, ChatSendIntent, ConversationOwner } from '../bindings'
@@ -54,6 +55,7 @@ export type SharedChatViewProps = {
   onRetry: () => Promise<void>
   onCancel: () => Promise<void>
   onConfigureAi: () => void
+  onOpenOptions?: () => void
   onDecidePermission?: (requestId: string, decision: ChatPermissionDecision, additionalRequestIds?: string[]) => Promise<void>
   onRecheck?: () => Promise<void>
 }
@@ -73,7 +75,8 @@ const permissionProviderLabels: Record<AiProvider, string> = {
   codex_cli: 'Codex',
   copilot_cli: 'GitHub Copilot',
 }
-const byteLength = (text: string) => new TextEncoder().encode(text).length
+const utf8Encoder = new TextEncoder()
+const byteLength = (text: string) => utf8Encoder.encode(text).length
 
 export function SessionChatView(props: SessionChatViewProps) {
   const {
@@ -104,7 +107,8 @@ export function SessionChatView(props: SessionChatViewProps) {
   const attentionRef = useRef<HTMLElement>(null)
   const permissionContextRef = useRef<HTMLDivElement>(null)
   const permissionHeadingRef = useRef<HTMLHeadingElement>(null)
-  const messages = chat?.messages ?? []
+  const chatMessages = chat?.messages
+  const messages = chatMessages ?? []
   const latest = messages.at(-1)
   const submitted = Boolean(chat?.submission || chat?.archived)
   const recovering = recoveryPending
@@ -133,6 +137,13 @@ export function SessionChatView(props: SessionChatViewProps) {
     userTurnId: latest?.role === 'user' ? latest.turnId : null, messageId: latest?.id ?? null,
     partialText: structuredOutput ? null : job?.partialText ?? null, activeOutput: activeJob || running || hydrationPending,
     paused: Boolean(props.hidden) || permissionAttention || inputRecoveryPending })
+  useLayoutEffect(() => {
+    const node = composerInput.current
+    if (!node) return
+    node.style.height = 'auto'
+    node.style.height = `${Math.min(160, Math.max(64, node.scrollHeight))}px`
+  }, [composer, props.hidden])
+
   const needsProviderRecovery = inputRecoveryPending || permissionRecoveryPending || !providerAvailable || Boolean(error || job?.errorMessage)
   const locked = !chat || busy || submitted || recovering
   const attachmentsLocked = locked || inputRecoveryPending || composerImages.length >= 4 || !onAttachImages
@@ -142,11 +153,17 @@ export function SessionChatView(props: SessionChatViewProps) {
     && unresolved.length === 1
   const mixedHistory = unresolved.length > 0 && !retryable && !running && !activeJob
   const composerBytes = byteLength(composer)
-  const transcriptBytes = messages.reduce((total, message) => total + byteLength(message.text), 0)
+  const transcriptBytes = useMemo(
+    () => (chatMessages ?? []).reduce((total, message) => total + byteLength(message.text), 0),
+    [chatMessages],
+  )
   const atLimit = messages.length + 2 > maxMessages || transcriptBytes + composerBytes > transcriptLimit
   const responseLabel = job?.state === 'completed' ? 'Final response pending save' : 'Partial response'
   const activeSource = record?.source ?? notes?.legacySource
   const sourceReason = activeSource && activeSource.kind !== 'available' ? activeSource.kind === 'loading' ? 'Loading source…' : activeSource.kind === 'error' ? 'Reload the source before sending a new message.' : 'The source is unavailable. Saved messages and snapshot Retry remain available.' : ''
+  const restartInstruction = record && !testRun
+    ? 'Close and reopen Ask AI to start a new conversation.'
+    : 'Start a new conversation to continue.'
   const sendReason = sourceReason || (modelSelectionPending ? 'Wait for the model preference to finish saving.' : !chat ? 'Conversation is not ready.'
     : loading ? 'Loading conversation…'
     : saving ? 'Saving conversation…'
@@ -154,12 +171,12 @@ export function SessionChatView(props: SessionChatViewProps) {
     : recovering ? 'Recover the Session Note before starting a new conversation.'
     : submitted ? 'Start a new conversation to send another message.'
     : inputRecoveryPending ? 'Recheck status to recover the previous send before continuing.'
-    : mixedHistory ? 'An earlier turn is unresolved. Start a new conversation to continue.'
+    : mixedHistory ? `An earlier turn is unresolved. ${restartInstruction}`
     : retryable ? 'Retry the previous response before sending another message.'
     : !providerAvailable ? providerReason || 'Configure an available AI provider to send.'
     : imageFailures.length ? 'Retry or remove failed images before sending.'
     : composerBytes > messageLimit ? 'Message exceeds the 16 KiB limit. Shorten it before sending.'
-    : atLimit ? 'Conversation limit reached. Submit completed messages or start a new conversation.'
+    : atLimit ? (record && !testRun ? 'Conversation limit reached. Close and reopen Ask AI to start a new conversation.' : 'Conversation limit reached. Submit completed messages or start a new conversation.')
     : !composer.trim() && !composerImages.length ? 'Write a message or attach an image to send.' : '')
   const retryReason = modelSelectionPending ? 'Wait for the model preference to finish saving.' : locked ? 'Wait until the conversation is ready.'
     : !providerAvailable ? providerReason || 'Configure an available AI provider to retry.'
@@ -349,7 +366,13 @@ export function SessionChatView(props: SessionChatViewProps) {
         {addedToNote && notes ? <ChatHandoff state={notes} onOpenNote={notes.onOpenNote} onSubmit={notes.onSubmit} /> : <>
         <div className="chat-composer-label">
           <label htmlFor={`${id}-message`}>Message</label>
-          <span className="chat-help">Next turn · {props.providerLabel} · {props.modelLabel}</span>
+          {props.onOpenOptions ? (
+            <button type="button" className="chat-model-trigger" onClick={props.onOpenOptions}>
+              Next turn · {props.providerLabel} · {props.modelLabel}
+            </button>
+          ) : (
+            <span className="chat-help">Next turn · {props.providerLabel} · {props.modelLabel}</span>
+          )}
         </div>
         <ChatImages images={composerImages} disabled={locked || inputRecoveryPending} onRemove={onRemoveImage}
           unverifiedIds={imageFailures.flatMap(failure => failure.recovery?.images.map(image => image.attachmentId) ?? [])} />
@@ -386,9 +409,10 @@ export function SessionChatView(props: SessionChatViewProps) {
             if (!attachmentsLocked && files.length) void onAttachImages?.(files)
           }} />
         <div className="chat-compose-actions">
-          <span id={`${id}-shortcut`} className="chat-help">Paste or attach images · Ctrl/Cmd + Enter to send</span>
+          <span id={`${id}-shortcut`} className="chat-help">Paste or attach images · {primaryShortcutLabel('Enter')} to send</span>
           <div className="chat-buttons">
             {permissionAttention ? <ActionButton variant="secondary" type="button" onClick={() => { revealPermission(); permissionHeadingRef.current?.focus({ preventScroll: true }) }}>Review permission</ActionButton> : activeJob ? <ActionButton variant="secondary" type="button" disabled={job?.state === 'cancelling'} onClick={() => void onCancel()}>{record ? 'Stop' : 'Cancel response'}</ActionButton> : null}
+            {retryable && !submitted && composer.trim() && !composerImages.length && !locked ? <ActionButton variant="quiet" type="button" onClick={() => onSetComposer('')}>Clear draft</ActionButton> : null}
             {retryable && !submitted ? <ActionButton variant="secondary" type="button" disabled={Boolean(retryReason)} aria-describedby={`${id}-retry-reason`} onClick={() => { if (!retryReason) void onRetry() }}>Retry response</ActionButton> : null}
             <div className="chat-send-buttons">
             <ActionButton variant="secondary" type="button" iconOnly icon={Paperclip} aria-label="Attach images"

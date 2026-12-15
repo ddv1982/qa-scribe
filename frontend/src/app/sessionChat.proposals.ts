@@ -242,7 +242,7 @@ export function useRefinementController(context: Context) {
       await context.conversations.bind(captured.reference).refresh()
     }
     void kind; void recordId
-  }), [context.persistence, context.chat, context.conversations])
+  }), [context.persistence, context.conversations])
   const preparedOnly = new Set((context.chat.chat?.proposals ?? []).filter(item => item.state.kind === 'staged' && item.target.kind !== 'session' && context.persistence.coordination.proposalStages.get(`${item.target.kind === 'finding' ? 'finding' : 'draft'}:${item.target.snapshot.recordId}`)?.id !== (item.state.kind === 'staged' ? item.state.stage.id : undefined)).map(item => item.id))
   const controls: ProposalControls = { errors, pending, onAction, onUpdate, preparedOnly }
   const recordWritesPending = context.persistence.coordination.hasPendingRecordCompensations()

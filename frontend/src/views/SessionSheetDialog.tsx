@@ -36,30 +36,32 @@ function hasSessionSheet(session: Session): boolean {
     || typeof session.timeboxMinutes === 'number' || hasDebrief(session)
 }
 
+type SheetErrorField = 'criteria' | 'timebox' | 'split'
+
 /** Turns the form into a patch, or explains the first problem. Blank fields clear. */
-function sheetPatch(values: SheetValues): { patch: SessionSheetPatch } | { error: string } {
+function sheetPatch(values: SheetValues): { patch: SessionSheetPatch } | { error: string; field: SheetErrorField } {
   const acceptanceCriteria = normalizeCriteria(values.criteria)
   if ([...acceptanceCriteria].length > ACCEPTANCE_CRITERIA_MAX_LENGTH) {
-    return { error: `Acceptance criteria must be at most ${ACCEPTANCE_CRITERIA_MAX_LENGTH} characters.` }
+    return { error: `Acceptance criteria must be at most ${ACCEPTANCE_CRITERIA_MAX_LENGTH} characters.`, field: 'criteria' }
   }
   let timeboxMinutes: number | null = null
   if (values.timebox.trim()) {
     timeboxMinutes = wholeNumber(values.timebox)
     if (timeboxMinutes === null || timeboxMinutes < 1 || timeboxMinutes > 1440) {
-      return { error: 'Timebox must be a whole number of minutes from 1 to 1440.' }
+      return { error: 'Timebox must be a whole number of minutes from 1 to 1440.', field: 'timebox' }
     }
   }
   const split = [values.testing, values.bug, values.setup]
   const filled = split.filter((value) => value.trim()).length
   let percents: (number | null)[] = [null, null, null]
   if (filled > 0) {
-    if (filled < 3) return { error: 'Fill in all three percentages, or leave all three empty.' }
+    if (filled < 3) return { error: 'Fill in all three percentages, or leave all three empty.', field: 'split' }
     percents = split.map(wholeNumber)
     if (percents.some((percent) => percent === null || percent > 100)) {
-      return { error: 'Each percentage must be a whole number from 0 to 100.' }
+      return { error: 'Each percentage must be a whole number from 0 to 100.', field: 'split' }
     }
     if (percents.reduce<number>((sum, percent) => sum + (percent ?? 0), 0) !== 100) {
-      return { error: 'The three percentages must add up to 100.' }
+      return { error: 'The three percentages must add up to 100.', field: 'split' }
     }
   }
   const [testingPercent, bugPercent, setupPercent] = percents
@@ -94,9 +96,10 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
     bug: number(session.bugPercent),
     setup: number(session.setupPercent),
   }))
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ message: string; field?: SheetErrorField } | null>(null)
   const [saving, setSaving] = useState(false)
   const charterRef = useRef<HTMLTextAreaElement>(null)
+  const formId = useId()
   const splitHintId = useId()
   const bind = (key: keyof SheetValues) => ({
     value: values[key],
@@ -105,13 +108,13 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
     onChange: (event: { target: { value: string } }) => setValues((current) => ({ ...current, [key]: event.target.value })),
   })
   const percentInput = (key: 'testing' | 'bug' | 'setup') => (
-    <input type="number" inputMode="numeric" min={0} max={100} aria-describedby={splitHintId} {...bind(key)} />
+    <input type="number" inputMode="numeric" min={0} max={100} aria-describedby={splitHintId} aria-invalid={error?.field === 'split' ? true : undefined} {...bind(key)} />
   )
 
   async function save() {
     const result = sheetPatch(values)
     if ('error' in result) {
-      setError(result.error)
+      setError({ message: result.error, field: result.field })
       return
     }
     setError(null)
@@ -119,7 +122,7 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
     try {
       await onSave(result.patch)
     } catch (cause) {
-      setError(formatError(cause))
+      setError({ message: formatError(cause) })
       setSaving(false)
     }
   }
@@ -133,10 +136,10 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
       onCancel={onCancel}
       actions={<>
         <ActionButton variant="secondary" disabled={saving} onClick={onCancel}>Cancel</ActionButton>
-        <ActionButton variant="primary" disabled={saving} onClick={() => void save()}>{saving ? 'Saving' : 'Save'}</ActionButton>
+        <ActionButton variant="primary" type="submit" form={formId} disabled={saving}>{saving ? 'Saving' : 'Save'}</ActionButton>
       </>}
     >
-      <div className="session-sheet-body">
+      <form id={formId} className="session-sheet-body" noValidate onSubmit={(event) => { event.preventDefault(); void save() }}>
         {/* Field's label wraps its hint too, so the charter names its control explicitly. */}
         <Field label="Charter" hint="What this Session sets out to explore.">
           <textarea ref={charterRef} aria-label="Charter" rows={2} placeholder="Explore … to find …" {...bind('charter')} />
@@ -145,10 +148,10 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
           <input type="text" placeholder="Issue ID or URL" {...bind('reference')} />
         </Field>
         <Field label="Acceptance criteria" hint="One per line. Lines without an id are numbered AC-1, AC-2, … when you save.">
-          <textarea aria-label="Acceptance criteria" rows={3} placeholder="AC-1 Empty street shows an error" {...bind('criteria')} />
+          <textarea aria-label="Acceptance criteria" aria-invalid={error?.field === 'criteria' ? true : undefined} rows={3} placeholder="AC-1 Empty street shows an error" {...bind('criteria')} />
         </Field>
         <Field label="Timebox (minutes)">
-          <input type="number" inputMode="numeric" min={1} max={1440} placeholder="45" {...bind('timebox')} />
+          <input type="number" inputMode="numeric" min={1} max={1440} aria-invalid={error?.field === 'timebox' ? true : undefined} placeholder="45" {...bind('timebox')} />
         </Field>
         <fieldset className="session-sheet-debrief">
           <legend>Debrief</legend>
@@ -164,8 +167,8 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
             <p className="field-description" id={splitHintId}>The three add up to 100. Leave all empty to skip.</p>
           </div>
         </fieldset>
-        {error ? <p className="field-error" role="alert">{error}</p> : null}
-      </div>
+      </form>
+      {error ? <p className="field-error" role="alert">{error.message}</p> : null}
     </Dialog>
   )
 }

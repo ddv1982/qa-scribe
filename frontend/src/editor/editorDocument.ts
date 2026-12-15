@@ -224,18 +224,18 @@ export function preserveManagedImageNodes(base: RichEditorDocument, generated: R
   })
 }
 
+const visualLeafNodeTypes = new Set(['horizontalRule', 'image', 'taskItem', 'table', 'panel'])
+
 function isVisuallyEmptyRichEditorDocument(document: RichEditorDocument): boolean {
-  const html = richEditorDocumentToHtmlUnsafe(document)
-  if (!html.trim()) return true
-  return normalizeEditorHtml(html) === emptyEditorHtml
+  return !jsonContentHasVisibleContent(document.doc)
 }
 
-function richEditorDocumentToHtmlUnsafe(document: RichEditorDocument): string {
-  try {
-    return generateHTML(document.doc, richTextEditorExtensions())
-  } catch {
-    return emptyEditorHtml
+function jsonContentHasVisibleContent(node: JSONContent): boolean {
+  if (node.type && visualLeafNodeTypes.has(node.type)) return true
+  if (node.type === 'text') {
+    return Boolean((node.text ?? '').replace(/\u00a0/g, ' ').trim())
   }
+  return Boolean(node.content?.some(jsonContentHasVisibleContent))
 }
 
 function isJsonContent(value: unknown): value is JSONContent {

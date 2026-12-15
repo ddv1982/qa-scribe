@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getProviderStatus,
   refreshProviderStatus as refreshProviderStatusCommand,
@@ -56,7 +56,9 @@ export function useSettingsController({
   // discovery snapshot instead of letting the CLI resolve its own settings.
   const selectedReasoningEffort = settings ? executionReasoningOverride(settings, activeProvider) : null
   const effectiveAiSelection = settings ? effectiveSelection(settings, activeProvider) : null
-  const settingsDirty = Boolean(settings && settingsDraft && settingsFingerprint(settings) !== settingsFingerprint(settingsDraft))
+  const savedSettingsFingerprint = useMemo(() => (settings ? settingsFingerprint(settings) : null), [settings])
+  const draftSettingsFingerprint = useMemo(() => (settingsDraft ? settingsFingerprint(settingsDraft) : null), [settingsDraft])
+  const settingsDirty = Boolean(savedSettingsFingerprint && draftSettingsFingerprint && savedSettingsFingerprint !== draftSettingsFingerprint)
   const resolvedTheme = resolveThemePreference(theme, systemTheme)
 
   useEffect(() => {

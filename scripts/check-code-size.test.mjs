@@ -11,6 +11,22 @@ test('physicalLineCount handles final newlines without inventing a line', () => 
   assert.equal(physicalLineCount('one\ntwo\n'), 2)
   assert.equal(physicalLineCount('one\ntwo'), 2)
   assert.equal(physicalLineCount(''), 0)
+  assert.equal(physicalLineCount('fn a() {}\n#[cfg(test)]\nmod tests {\n  fn t() {}\n}\n', 'src/lib.rs'), 1)
+  assert.equal(physicalLineCount('fn a() {}\n#[cfg(test)]\nmod tests;\n', 'src/lib.rs'), 3)
+  assert.equal(
+    physicalLineCount(
+      '#[cfg(test)]\nuse std::cell::RefCell;\nfn a() {}\nfn b() {}\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nmod tests {\n  fn t() {}\n}\n',
+      'src/lib.rs',
+    ),
+    4,
+  )
+  assert.equal(
+    physicalLineCount(
+      'fn a() {}\n#[cfg(test)]\nmod tests {\n  fn t() {}\n}\nfn after() {}\n',
+      'src/lib.rs',
+    ),
+    6,
+  )
 })
 
 test('inspectCodeSize reports watch files and fails unapproved oversized files', () => {
