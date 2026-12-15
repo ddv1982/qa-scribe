@@ -55,6 +55,7 @@ export type SharedChatViewProps = {
   onRetry: () => Promise<void>
   onCancel: () => Promise<void>
   onConfigureAi: () => void
+  onOpenOptions?: () => void
   onDecidePermission?: (requestId: string, decision: ChatPermissionDecision, additionalRequestIds?: string[]) => Promise<void>
   onRecheck?: () => Promise<void>
 }
@@ -136,6 +137,13 @@ export function SessionChatView(props: SessionChatViewProps) {
     userTurnId: latest?.role === 'user' ? latest.turnId : null, messageId: latest?.id ?? null,
     partialText: structuredOutput ? null : job?.partialText ?? null, activeOutput: activeJob || running || hydrationPending,
     paused: Boolean(props.hidden) || permissionAttention || inputRecoveryPending })
+  useLayoutEffect(() => {
+    const node = composerInput.current
+    if (!node) return
+    node.style.height = 'auto'
+    node.style.height = `${Math.min(160, Math.max(64, node.scrollHeight))}px`
+  }, [composer, props.hidden])
+
   const needsProviderRecovery = inputRecoveryPending || permissionRecoveryPending || !providerAvailable || Boolean(error || job?.errorMessage)
   const locked = !chat || busy || submitted || recovering
   const attachmentsLocked = locked || inputRecoveryPending || composerImages.length >= 4 || !onAttachImages
@@ -358,7 +366,13 @@ export function SessionChatView(props: SessionChatViewProps) {
         {addedToNote && notes ? <ChatHandoff state={notes} onOpenNote={notes.onOpenNote} onSubmit={notes.onSubmit} /> : <>
         <div className="chat-composer-label">
           <label htmlFor={`${id}-message`}>Message</label>
-          <span className="chat-help">Next turn · {props.providerLabel} · {props.modelLabel}</span>
+          {props.onOpenOptions ? (
+            <button type="button" className="chat-model-trigger" onClick={props.onOpenOptions}>
+              Next turn · {props.providerLabel} · {props.modelLabel}
+            </button>
+          ) : (
+            <span className="chat-help">Next turn · {props.providerLabel} · {props.modelLabel}</span>
+          )}
         </div>
         <ChatImages images={composerImages} disabled={locked || inputRecoveryPending} onRemove={onRemoveImage}
           unverifiedIds={imageFailures.flatMap(failure => failure.recovery?.images.map(image => image.attachmentId) ?? [])} />

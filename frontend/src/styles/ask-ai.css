@@ -14,14 +14,86 @@
 .session-document-area[hidden], .side-panel[hidden] { display: none; }
 /* A panel on the right of the document area: Ask AI, or the Note beside a new draft (session-content--side-panel). */
 .side-panel {
+  --side-panel-width: min(44%, 490px);
+  position: relative;
   display: flex;
-  flex: 0 0 min(44%, 490px);
+  flex: 0 0 var(--side-panel-width);
   flex-direction: column;
   min-width: 320px;
+  max-width: min(680px, 65%);
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid var(--border-subtle);
   background: var(--surface-panel);
+}
+.side-panel-resizer {
+  position: absolute;
+  inset-block: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 10;
+}
+.side-panel-resizer:hover,
+.side-panel-resizer:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.side-panel-narrow-toggle,
+.narrow-pane-return {
+  display: none;
+}
+.narrow-pane-return {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+.chat-options-section {
+  display: grid;
+  gap: var(--space-2);
+}
+.chat-options-section + .chat-options-section {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.chat-options-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.chat-focused-case {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: 2px var(--space-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+.chat-model-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+}
+.chat-model-trigger:hover {
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
 }
 .side-panel-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .side-panel-header h2 { margin: 0; font-size: var(--font-size-lg); }
@@ -87,10 +159,14 @@
 .session-content--side-panel .collection-toolbar { display: flex; flex-wrap: wrap; }
 .session-content--side-panel .collection-search { flex: 1 1 180px; min-width: 0; }
 .session-content--side-panel .collection-toolbar > p { flex-basis: 100%; }
-/* A narrow workspace has no room beside the panel: it covers the document area until closed (CreationNotePanel measures the same width). */
+/* A narrow workspace has no room beside the panel: toggle between Document and Ask AI without closing. */
 @container (max-width: 850px) {
-  :is(.session-content--side-panel, .session-content--notes-chat) .session-document-area { display: none; }
-  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel { flex: 1; min-width: 0; border-left: 0; }
+  :is(.session-content--side-panel, .session-content--notes-chat):not([data-narrow-pane="document"]) .session-document-area { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat):not([data-narrow-pane="document"]) .side-panel { flex: 1; min-width: 0; max-width: none; border-left: 0; }
+  :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .side-panel { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel-resizer { display: none; }
+  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel-narrow-toggle { display: inline-flex; }
+  :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .narrow-pane-return { display: flex; }
 }
 @container session-workspace (max-height: 680px) {
   .ask-ai-header > p, .chat-context-card p:not([role="alert"]) { display: none; }

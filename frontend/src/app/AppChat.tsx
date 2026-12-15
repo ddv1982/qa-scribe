@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { PanelLeft, SlidersHorizontal, X } from 'lucide-react'
 import { ActionButton } from '../components/ActionButton'
 import { NextModelSelection } from '../components/NextModelSelection'
 import { ProviderSelect } from '../components/ProviderSelect'
+import { useSidePanelWidth } from '../hooks/useSidePanelWidth'
 import { catalogSelectorEnabled } from '../settings/catalog'
 import { SessionChatView } from '../views/SessionChatView'
 import { ChatImagePreviewCacheProvider } from '../views/ChatImages'
@@ -15,16 +16,18 @@ import '../styles/ask-ai.css'
 
 const utf8Encoder = new TextEncoder()
 
-export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
+export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi, onShowDocument }: {
   c: AppController
   /** Whether a record's Ask AI shows: never beside a new draft, where the Note takes its place. */
   recordVisible?: boolean
   onConfigureAi: () => void
+  onShowDocument?: () => void
 }) {
   const notesVisible = Boolean(c.activeSession && c.activeView === 'sessions' && c.sessionMode === 'chat')
   const notesAddedToNote = c.sessionChat.handoff.kind === 'added'
   const notesRef = useRef<HTMLElement>(null)
   const restoreNotesFocus = useRef(false)
+  const panelResize = useSidePanelWidth()
   const notesDraftId = c.sessionChat.chat?.draftId
   const notesSessionId = c.sessionChat.chat?.sessionId
   const engine = c.conversations
@@ -53,6 +56,7 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
   }
   return <ChatImagePreviewCacheProvider>
     <AskAiPanel panelRef={notesRef} id="notes-ask-ai" kind="notes" visible={notesVisible} label="Notes AI chat" eyebrow="Session note"
+      resize={panelResize} onShowDocument={onShowDocument}
       actions={<ConversationOptions>
           {notesVisible ? <ChatExecutionControls c={c} /> : null}
           <div className="chat-buttons"><ActionButton variant="secondary" type="button" onClick={onConfigureAi}>Configure AI</ActionButton>
@@ -64,33 +68,54 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
         c.setSessionMode('write_note')
       }}>
       <SessionChatView {...c.sessionChat} {...common} kind="notes" hidden={!notesVisible} proposalControls={noteControls}
+        onOpenOptions={() => openOptionsForPanel(notesRef.current)}
         onOpenNote={() => { restoreNotesFocus.current = true; c.setSessionMode('write_note'); c.setActiveView('sessions') }} />
     </AskAiPanel>
-    {c.askAi.panel ? <RecordConversation key={c.activeSession?.id} c={c} visible={recordVisible} common={common} /> : null}
+    {c.askAi.panel ? <RecordConversation key={c.activeSession?.id} c={c} visible={recordVisible} common={common} resize={panelResize} onShowDocument={onShowDocument} /> : null}
   </ChatImagePreviewCacheProvider>
 }
 
-function RecordConversation({ c, visible, common }: {
-  c: AppController; visible: boolean; common: Pick<SessionChatViewProps, 'providerLabel' | 'modelLabel' | 'modelSelectionPending' | 'providerAvailable' | 'providerReason' | 'onConfigureAi'>
+function openOptionsForPanel(panel: HTMLElement | null) {
+  const details = panel?.querySelector<HTMLDetailsElement>('.chat-options')
+  if (!details) return
+  details.open = true
+  details.querySelector<HTMLElement>('select, input, button')?.focus({ preventScroll: true })
+}
+
+function RecordConversation({ c, visible, common, resize, onShowDocument }: {
+  c: AppController
+  visible: boolean
+  common: Pick<SessionChatViewProps, 'providerLabel' | 'modelLabel' | 'modelSelectionPending' | 'providerAvailable' | 'providerReason' | 'onConfigureAi'>
+  resize: ReturnType<typeof useSidePanelWidth>
+  onShowDocument?: () => void
 }) {
   const ref = useRef<HTMLElement>(null)
+  const restoreRecordFocus = useRef(false)
   const panel = c.askAi.panel!
   const reference = c.askAi.reference
   const handle = reference ? c.conversations.bind(reference) : null
   const state = c.recordChat
   useLayoutEffect(() => {
-    if (!visible || !reference) return
-    const input = ref.current?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)')
-    input?.focus({ preventScroll: true })
+    if (visible && reference) {
+      const input = ref.current?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)')
+      input?.focus({ preventScroll: true })
+    } else if (!visible && restoreRecordFocus.current) {
+      restoreRecordFocus.current = false
+      document.querySelector<HTMLButtonElement>('.session-document-area .ask-ai-trigger')?.focus()
+    }
   }, [visible, c.askAi.focusRequest, state.chat?.draftId, reference])
   const source = c.askAi.source!
   const owner = panel.owner
+  const focusedCase = owner.kind === 'test_run' && c.askAi.focusedRunCaseId
+    ? c.askAi.shownTestRun?.cases?.find(item => item.id === c.askAi.focusedRunCaseId) ?? null
+    : null
   const controls = handle && owner.kind === 'record' ? { ...c.proposalControls, applyUnavailable: source.kind === 'available' ? undefined : 'The original source must be available before Update.',
     onUpdate: (id: string, _reference?: import('../bindings').ChatRef, visual?: import('./sessionChat.proposals').VisualUpdate) => c.proposalControls.onUpdate?.(id, reference!, visual) ?? Promise.resolve(),
     onAction: (id: string, action: import('../bindings').RefinementAction) => c.proposalControls.onAction(id, action, reference!) } : undefined
   const noun = owner.kind === 'test_run' ? { eyebrow: 'Test run', missing: 'test run is' }
     : owner.record.kind === 'finding' ? { eyebrow: 'Finding', missing: 'finding is' } : { eyebrow: 'Test cases draft', missing: 'Test cases draft is' }
   return <AskAiPanel panelRef={ref} kind="record" visible={visible} label="Ask AI" eyebrow={noun.eyebrow}
+    resize={resize} onShowDocument={onShowDocument}
     actions={visible ? <ConversationOptions>
       <ChatExecutionControls c={c} />
       <div className="chat-buttons">
@@ -98,9 +123,16 @@ function RecordConversation({ c, visible, common }: {
         {owner.kind === 'test_run' ? <StartNewConversation state={{ ...state, onRestart: c.askAi.newTestRunConversation }} retainHistory /> : null}
       </div>
     </ConversationOptions> : null}
-    onClose={() => void c.askAi.close()} source={<>
+    onClose={() => {
+      restoreRecordFocus.current = true
+      void c.askAi.close()
+    }} source={<>
       {source.kind === 'available' ? <strong title={source.title}>{source.title}</strong>
         : <p role={source.kind === 'error' ? 'alert' : 'status'}>{source.kind === 'loading' ? 'Loading source…' : source.kind === 'error' ? source.message : `This ${noun.missing} no longer available.`}</p>}
+      {focusedCase ? <div className="chat-focused-case" role="status">
+        <span>Focused case: {focusedCase.title}</span>
+        <ActionButton variant="quiet" iconOnly icon={X} aria-label="Clear focused test case" tooltip="Ask about the whole test run" onClick={c.askAi.clearFocusedRunCase} />
+      </div> : null}
       {source.kind === 'error' ? <ActionButton variant="secondary" onClick={c.askAi.retrySource}>Try again</ActionButton> : null}
     </>}>
     {panel.phase === 'preparing' ? <p role="status">Preparing conversation…</p> : null}
@@ -109,6 +141,7 @@ function RecordConversation({ c, visible, common }: {
     {panel.recoveryReason && c.askAi.recovery.some(item => item.reference.draftId === reference?.draftId) ? <p className="chat-recovery-reason" role="status">{panel.recoveryReason}</p> : null}
     {handle && reference ? <div className="conversation-presentation" key={reference.draftId}>
       {panel.legacyOrigin ? <BoundNotes c={c} common={common} hidden={!visible} /> : <SessionChatView {...state} {...common} kind="record" owner={owner} source={source} hidden={!visible}
+        onOpenOptions={() => openOptionsForPanel(ref.current)}
         proposalControls={controls} shownTestRun={c.askAi.shownTestRun} activeTarget={c.askAi.context}
         onSetComposer={handle.setComposer} onSend={handle.send} onSuggestEdit={handle.suggestEdit} onAnswerQuestion={handle.answer} onRetry={handle.retry} onCancel={handle.cancel}
         onAttachImages={handle.attachImages} onPasteNativeImage={handle.pasteImage} onRemoveImage={handle.removeImage} onRetryImage={handle.retryImage} onDismissImageFailure={handle.dismissImage}
@@ -118,12 +151,32 @@ function RecordConversation({ c, visible, common }: {
 }
 
 /** The one Ask AI shell (R6): header, source line, then the conversation. Notes and records differ only in their body. */
-function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actions, onClose, children }: {
+function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actions, resize, onShowDocument, onClose, children }: {
   panelRef: Ref<HTMLElement>; id?: string; kind: 'notes' | 'record'; visible: boolean; label: string
-  eyebrow: string; source: ReactNode; actions?: ReactNode; onClose: () => void; children: ReactNode
+  eyebrow: string; source: ReactNode; actions?: ReactNode; resize: ReturnType<typeof useSidePanelWidth>
+  onShowDocument?: () => void; onClose: () => void; children: ReactNode
 }) {
-  return <aside ref={panelRef} id={id} className={`side-panel ask-ai-panel ask-ai-panel--${kind}`} hidden={!visible} inert={!visible} aria-label={label}>
-    <header className="side-panel-header ask-ai-header"><h2>Ask AI</h2><div className="ask-ai-header-actions">{actions}<ActionButton variant="secondary" iconOnly icon={X} aria-label="Close Ask AI" onClick={onClose} /></div></header>
+  const style: CSSProperties | undefined = resize.width ? { '--side-panel-width': `${resize.width}px` } as CSSProperties : undefined
+  return <aside ref={panelRef} id={id} style={style} className={`side-panel ask-ai-panel ask-ai-panel--${kind}`} hidden={!visible} inert={!visible} aria-label={label}>
+    <div
+      className="side-panel-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize Ask AI panel"
+      aria-valuemin={resize.minWidth}
+      aria-valuemax={resize.maxWidth}
+      aria-valuenow={resize.width ?? undefined}
+      tabIndex={0}
+      title="Drag to resize · Double-click to reset"
+      onPointerDown={resize.onPointerDown}
+      onKeyDown={resize.onKeyDown}
+      onDoubleClick={resize.resetWidth}
+    />
+    <header className="side-panel-header ask-ai-header"><h2>Ask AI</h2><div className="ask-ai-header-actions">
+      {onShowDocument ? <ActionButton variant="quiet" className="side-panel-narrow-toggle" icon={PanelLeft} onClick={onShowDocument}>Document</ActionButton> : null}
+      {actions}
+      <ActionButton variant="secondary" iconOnly icon={X} aria-label="Close Ask AI" onClick={onClose} />
+    </div></header>
     <section className="chat-context-card" aria-label="Chat source"><div><span className="eyebrow">{eyebrow}</span>{source}</div></section>
     {children}
   </aside>
@@ -147,14 +200,23 @@ function BoundNotes({ c, common, hidden }: {
 function ChatExecutionControls({ c }: { c: AppController }) {
   const { provider, providerChoice, setProviderChoice, selection } = c.chatExecution
   return <>
-    <ProviderSelect providers={c.providerStatus?.providers ?? []} value={providerChoice}
-      settingsDefault={c.activeProvider?.label ?? c.selectedProvider}
-      disabled={!c.modelSelectionReady || c.settingsWritePending} onChange={setProviderChoice} />
-    <p className="chat-help">Applies to Ask AI until you change it or close QA Scribe.</p>
-    <NextModelSelection key={selection.selectedProvider} provider={provider} value={selection.selectedModel}
-      pending={c.settingsWritePending} disabled={!c.modelSelectionReady || !provider?.available}
-      catalogEnabled={catalogSelectorEnabled(provider, c.providerStatus?.catalogRollout ?? null)}
-      onChange={(model) => { void c.persistModelChoice(selection.selectedProvider, model) }} />
+    <div className="chat-options-section">
+      <div className="chat-options-section-heading">
+        <span className="eyebrow">Ask AI only</span>
+        {providerChoice ? <ActionButton variant="quiet" onClick={() => setProviderChoice('')}>Use default</ActionButton> : null}
+      </div>
+      <ProviderSelect providers={c.providerStatus?.providers ?? []} value={providerChoice}
+        settingsDefault={c.activeProvider?.label ?? c.selectedProvider}
+        disabled={!c.modelSelectionReady || c.settingsWritePending} onChange={setProviderChoice} />
+      <p className="chat-help">Applies to Ask AI until you change it or close QA Scribe.</p>
+    </div>
+    <div className="chat-options-section">
+      <span className="eyebrow">Saved preference</span>
+      <NextModelSelection key={selection.selectedProvider} provider={provider} value={selection.selectedModel}
+        pending={c.settingsWritePending} disabled={!c.modelSelectionReady || !provider?.available}
+        catalogEnabled={catalogSelectorEnabled(provider, c.providerStatus?.catalogRollout ?? null)}
+        onChange={(model) => { void c.persistModelChoice(selection.selectedProvider, model) }} />
+    </div>
   </>
 }
 

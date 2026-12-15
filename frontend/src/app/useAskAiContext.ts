@@ -253,11 +253,18 @@ export function useAskAiContext(sessionId: string | null, view: MainView, record
     return launchOwner({ kind: 'record', sessionId, record: { kind: target.kind, recordId: target.recordId } })
   }
   const runFocus = useRef<{ runId: string; caseId: string } | null>(null)
+  const [focusedRunCaseState, setFocusedRunCaseState] = useState<{ runId: string; caseId: string } | null>(null)
   function focusedRunCase(runId: string) {
     return runFocus.current?.runId === runId ? runFocus.current.caseId : undefined
   }
+  function clearFocusedRunCase() {
+    runFocus.current = null
+    setFocusedRunCaseState(null)
+  }
   function onAskAiRun(runId: string, caseId?: string) {
-    runFocus.current = caseId ? { runId, caseId } : null
+    const nextFocus = caseId ? { runId, caseId } : null
+    runFocus.current = nextFocus
+    setFocusedRunCaseState(nextFocus)
     if (!sessionId) return Promise.resolve()
     return launchOwner({ kind: 'test_run', sessionId, runId })
   }
@@ -265,6 +272,7 @@ export function useAskAiContext(sessionId: string | null, view: MainView, record
     const owner = panelRef.current?.owner
     if (owner?.kind !== 'test_run') return
     runFocus.current = null
+    setFocusedRunCaseState(null)
     await launchOwner(owner, true)
   }
   function launchOwner(owner: AskAiOwner, forceNew = false) {
@@ -339,7 +347,9 @@ export function useAskAiContext(sessionId: string | null, view: MainView, record
     openRunId: visible && owner?.kind === 'test_run' ? owner.runId : null,
     focusRequest: current?.focusRequest ?? 0, panel: current, reference: current?.reference ?? null, source,
     context, contextError: source?.kind === 'unavailable' ? 'This record is no longer available in this Session.' : source?.kind === 'error' ? source.message : null,
-    capture, captureNotesContext, onAskAi, onAskAiRun, focusedRunCase, onShowRun, onSelectRecord, close, openConversation, openStage: (origin: StageOrigin) => openConversation(origin.reference, origin), revealRequest, acknowledgeReveal,
+    capture, captureNotesContext, onAskAi, onAskAiRun, focusedRunCase,
+    focusedRunCaseId: owner?.kind === 'test_run' && focusedRunCaseState?.runId === owner.runId ? focusedRunCaseState.caseId : null,
+    clearFocusedRunCase, onShowRun, onSelectRecord, close, openConversation, openStage: (origin: StageOrigin) => openConversation(origin.reference, origin), revealRequest, acknowledgeReveal,
     retrySource: () => { if (owner?.kind === 'record') ctx.retrySource(owner.record); else shownRun?.retry() },
     // An existing run's conversation is recovered through Ask AI on its run; a deleted run's from here.
     recovery: unfinishedConversations(recoveryRows.filter(row => row.reference.sessionId === sessionId), attention).filter(item => item.owner.kind === 'record' || runGone(item.owner, runIds)), recoveryError,

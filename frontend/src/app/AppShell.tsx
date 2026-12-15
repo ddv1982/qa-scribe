@@ -32,6 +32,7 @@ export function AppShell(c: AppController) {
   const chatState: SessionChatViewState = c.sessionChat
   const [overlay, setOverlay] = useState<'commands' | 'help' | 'example' | 'session-sheet' | null>(null)
   const [noteActionsTarget, setNoteActionsTarget] = useState<HTMLDivElement | null>(null)
+  const [narrowPeekKey, setNarrowPeekKey] = useState<string | null>(null)
   const commands = createCommandRegistry(c, () => setOverlay('help'), () => setOverlay('session-sheet'))
   const commandById = (id: AppCommandId) => commands.find((command) => command.id === id)
   const runCommand = (id: AppCommandId) => commandById(id)?.run()
@@ -48,6 +49,13 @@ export function AppShell(c: AppController) {
   const [reference, setReference] = useCreationReference(shownDraft?.id ?? null)
   const referenceRecords = { testware: c.testwareDrafts, finding: c.findings }
   const askAiVisible = c.askAi.visible && !shownDraft
+  const notesChatVisible = c.activeView === 'sessions' && c.sessionMode === 'chat'
+  const activeChatKey = askAiVisible
+    ? `record:${c.askAi.reference?.draftId ?? ''}`
+    : notesChatVisible
+      ? `notes:${c.activeSession?.id ?? ''}`
+      : null
+  const showNarrowDocument = activeChatKey !== null && narrowPeekKey === activeChatKey
   // Under Generate the panel shows only the Note, the source Generate uses; the choice of record comes back under Write.
   const generatingFromNote = shownDraft ? shownCreationMode(shownDraft, creationAiActive(c)) === 'generate' : false
   const composer = c.creationIntent && !creationResultReady ? <CreationWorkspace c={c}
@@ -128,8 +136,14 @@ export function AppShell(c: AppController) {
         {c.askAi.recoveryError ? <p className="chat-error" role="alert">{c.askAi.recoveryError}</p> : null}
           </header>
         ) : null}
-        <div ref={contentRef} className={`session-content${askAiVisible || (shownDraft && noteVisible) ? ' session-content--side-panel' : ''}${c.activeView === 'sessions' && c.sessionMode === 'chat' ? ' session-content--notes-chat' : ''}`}>
+        <div ref={contentRef} data-narrow-pane={showNarrowDocument ? 'document' : 'panel'} className={`session-content${askAiVisible || (shownDraft && noteVisible) ? ' session-content--side-panel' : ''}${c.activeView === 'sessions' && c.sessionMode === 'chat' ? ' session-content--notes-chat' : ''}`}>
         <div className="session-document-area">
+        {showNarrowDocument ? (
+          <div className="narrow-pane-return">
+            <span>Ask AI is open</span>
+            <ActionButton variant="secondary" onClick={() => setNarrowPeekKey(null)}>Return to Ask AI</ActionButton>
+          </div>
+        ) : null}
         {c.activeView === 'sessions' ? (
           <SessionEditorView
             creationCommands={{ testware: creationCommands('testware'), finding: creationCommands('finding') }}
@@ -284,7 +298,7 @@ export function AppShell(c: AppController) {
         ) : null}
         </div>
         {shownDraft && noteVisible ? <CreationNotePanel intent={shownDraft} records={referenceRecords} reference={reference} onReferenceChange={setReference} generating={generatingFromNote} noteReadOnly={c.noteReadOnly} onReadNote={() => void c.creation.reviewSource()} onClose={toggleNote} /> : null}
-        <AppChat c={c} recordVisible={askAiVisible} onConfigureAi={() => runCommand('ai.configure')} />
+        <AppChat c={c} recordVisible={askAiVisible} onConfigureAi={() => runCommand('ai.configure')} onShowDocument={() => setNarrowPeekKey(activeChatKey)} />
         </div>
       </section>
 
