@@ -128,7 +128,7 @@ test('malformed job and steps paths fail closed instead of being skipped', () =>
 test('tool pins require stable exact versions and preserve existing tool pins', () => {
   assert.deepEqual(readWorkflowToolVersions(), { actionlint: '1.7.12', zizmor: '1.30.1' })
   const data = JSON.parse(readFileSync(new URL('./tool-versions.json', import.meta.url), 'utf8'))
-  assert.equal(data.tauriCli, '2.11.4')
+  assert.equal(data.tauriCli, '2.12.6')
   assert.equal(data.cargoAudit, '0.22.2')
   for (const name of ['actionlint', 'zizmor']) {
     for (const value of [undefined, null, 1, '^1.7.12', '1.7.12-beta.1', '01.7.12', '1.7']) {

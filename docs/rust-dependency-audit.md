@@ -1,6 +1,6 @@
 # Rust Dependency Audit
 
-Last reviewed: 2026-11-19 against the locked v0.14.0 graph during the security audit fixes. Next scheduled review: 2026-12-19, or earlier when a removal trigger below occurs.
+Last reviewed: 2026-12-15 after upgrading the workspace lockfile to `tauri 2.12.7` (`tauri-cli 2.12.6`). Next scheduled review: 2027-03-15, or earlier when a removal trigger below occurs.
 
 ## Gate
 
@@ -19,7 +19,9 @@ Every ignore must record:
 
 ## Current Registry
 
-A raw `cargo audit --json` run on 2026-11-19 reports 9 reviewed advisories: 0 vulnerabilities, 1 unsoundness warning, and 8 unmaintained warnings.
+A raw `cargo audit --json` run on 2026-12-15 reports 4 reviewed advisories: 0 vulnerabilities, 1 unsoundness warning, and 3 unmaintained warnings.
+
+On 2026-12-15, running `cargo update` upgraded `tauri` to `2.12.7` (`urlpattern` `0.3.0 -> 0.6.0`), `tauri-plugin-wdio` to `1.5.1`, and `tauri-cli` to `2.12.6`, which removed all five unmaintained `unic-* 0.9.0` crates (`RUSTSEC-2025-0075`, `RUSTSEC-2025-0080`, `RUSTSEC-2025-0081`, `RUSTSEC-2025-0098`, `RUSTSEC-2025-0100`). The remaining four advisories (`glib 0.18.5`, `proc-macro-error 1.0.4`, `paste 1.0.15`, and `chrono 0.4.46`) were re-reviewed with unchanged blockers and renewed through 2027-03-15.
 
 Registry reconciliation on 2026-10-04 removed ten GTK3 unmaintained advisory entries no longer reported by the current advisory database. The 2026-10-14 raw audit (database commit `6aed84668c23d7f535077a9fe918bf1fa0f6a5bc`) still reports the same ten IDs and classifications. Linux inverse dependency trees for quick-xml, glib, proc-macro-error, paste and unic-char-range confirm the locked paths and exposures below. No new advisory exceptions were added.
 
@@ -53,10 +55,9 @@ Removal trigger: upgrade the upstream Tauri/Linux webview stack away from the un
 
 | Advisories | Packages | Exposure and blocker | Removal trigger |
 | --- | --- | --- | --- |
-| `RUSTSEC-2026-0543` | `chrono 0.4.45` | Direct dependency (clock and serde features) for timestamps. Unmaintained, no known vulnerability, no patched release. | Remove when timestamps migrate to `jiff` or `time`. |
+| `RUSTSEC-2026-0543` | `chrono 0.4.46` | Direct dependency (clock and serde features) for timestamps. Unmaintained, no known vulnerability, no patched release. | Remove when timestamps migrate to `jiff` or `time`. |
 | `RUSTSEC-2024-0370` | `proc-macro-error 1.0.4` | Transitive build/procedural-macro dependency; no maintained release in the same package line. | Remove when the owning upstream dependency migrates to a maintained diagnostic crate. |
 | `RUSTSEC-2024-0436` | `paste 1.0.15` | Transitive macro dependency; the crate is unmaintained and has no patched release. | Remove when upstream stops depending on `paste` or adopts maintained equivalent code. |
-| `RUSTSEC-2025-0075`, `RUSTSEC-2025-0080`, `RUSTSEC-2025-0081`, `RUSTSEC-2025-0098`, `RUSTSEC-2025-0100` | `unic-char-range`, `unic-common`, `unic-char-property`, `unic-ucd-version`, `unic-ucd-ident` 0.9.0 | Transitive Unicode stack with no maintained release in the same package family. | Remove when the upstream dependency migrates to maintained Unicode/ICU crates. |
 
 The exact advisory-by-advisory inverse paths, target reachability, blockers, patched versions, and review triggers are enforced in `scripts/rust-audit-exceptions.json`; the tables above are the human-readable grouping.
 
