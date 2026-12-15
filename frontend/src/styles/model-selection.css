@@ -125,6 +125,8 @@
 
 .model-options {
   display: grid;
+  /* The list scrolls. Its rows must still fit wrapped labels and descriptions. */
+  grid-auto-rows: max-content;
   gap: 1px;
   max-height: 228px;
   overflow: auto;

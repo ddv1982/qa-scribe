@@ -164,8 +164,9 @@ export function useChatModelMenu({ open, placement, query, activeOptionId, input
     if (!list || !row) return
     const port = list.getBoundingClientRect()
     const bounds = row.getBoundingClientRect()
-    if (bounds.top < port.top) list.scrollTop += bounds.top - port.top
-    else if (bounds.bottom > port.bottom) list.scrollTop += bounds.bottom - port.bottom
+    // WebKit can round scroll offsets to integer pixels while wrapped rows have fractional heights.
+    if (bounds.top < port.top) list.scrollTop -= Math.ceil(port.top - bounds.top)
+    else if (bounds.bottom > port.bottom) list.scrollTop += Math.ceil(bounds.bottom - port.bottom)
   }, [open, activeOptionId, box, inputRef])
 
   const popupStyle: CSSProperties | undefined = boundary ? { ...box, visibility: box ? undefined : 'hidden' } : undefined
