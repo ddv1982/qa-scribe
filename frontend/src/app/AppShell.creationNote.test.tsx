@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('../editor/RichTextEditor', () => import('../test/askAiRichEditorMock'))
 import { creationNoteStorageKey } from '../hooks/useRememberedVisible'
 import { draftFixture, entryFixture, findingFixture } from '../test/fixtures'
 import { creationMode } from '../test/creationModes'

@@ -1,7 +1,7 @@
 import { stageOrigin } from './proposalStage.testSupport'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
-import { cleanupControllerTest, deferred, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, setupControllerTest } from './controllerMock.testHarness'
 import { createOwnerBoundary } from './recordSaveGuards.boundary.testSupport'
 import { editorValue, recordWriteGuard } from './recordWriteGuards'
 import type { RecordPatch } from './recordSaveGuards.storage.testSupport'

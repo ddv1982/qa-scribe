@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
 import { richEditorDocumentFromPlainText, richEditorDocumentToStoredBody } from '../editor/editorDocument'
 import { recordWriteGuard, RecordWriteConflict } from './recordWriteGuards'
-import { cleanupControllerTest, getTauriMock, setupControllerTest, deferred } from './useAppController.testHarness'
+import { cleanupControllerTest, getTauriMock, setupControllerTest, deferred } from './controllerMock.testHarness'
 import { kinds, current, edit, discard, saveCurrent, open, heldSave, heldCompensation } from './recordActions.compensationGuards.testSupport'
 import type { WritePatch } from './recordActions.compensationGuards.testSupport'
 

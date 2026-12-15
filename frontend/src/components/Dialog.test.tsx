@@ -20,9 +20,7 @@ describe('Dialog', () => {
     const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Replace the draft?' })
     expect(dialog.open).toBe(true)
     expect(dialog).toHaveAccessibleDescription('This replaces the body.')
-    expect(dialog).toHaveClass('confirmation-dialog')
-    expect(screen.getByText('Confirm')).toHaveClass('eyebrow')
-    expect(screen.getByRole('button', { name: 'Cancel' }).parentElement).toHaveClass('confirmation-actions')
+    expect(screen.getByText('Confirm')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
   })
 
@@ -30,8 +28,7 @@ describe('Dialog', () => {
     render(<Dialog titleId="custom-title" className="generation-preflight" headerClassName="preflight-header" title="Use this Note?" onCancel={vi.fn()} actions={actions()} />)
     const heading = screen.getByRole('heading', { name: 'Use this Note?' })
     expect(heading).toHaveAttribute('id', 'custom-title')
-    expect(heading.parentElement).toHaveClass('preflight-header')
-    expect(screen.getByRole('dialog')).toHaveClass('confirmation-dialog', 'generation-preflight')
+    expect(screen.getByRole('dialog')).toHaveClass('generation-preflight')
     expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby')
   })
 

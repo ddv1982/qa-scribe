@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { RecordWriteConflict, recordWriteGuard } from './recordWriteGuards'
-import { cleanupControllerTest, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, setupControllerTest } from './controllerMock.testHarness'
 import { currentRecord, editCurrentRecord, holdFirstRecordSave, holdLatestRecordResult, recordKinds, richBody, saveCurrentRecord } from './foreignSessionConflict.testSupport'
 
 beforeEach(setupControllerTest)

@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
 import { richEditorDocumentFromHtml, richEditorDocumentToStoredBody } from '../editor/editorDocument'
-import { cleanupControllerTest, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, setupControllerTest } from './controllerMock.testHarness'
 import { openSaveGuardSubject, recordKinds, saveAcceptedRecord } from './recordSaveGuards.testSupport'
 import type { RecordPatch } from './recordSaveGuards.storage.testSupport'
 

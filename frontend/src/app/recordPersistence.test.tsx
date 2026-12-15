@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { draftFixture } from '../test/fixtures'
 import { richEditorDocumentFromStoredBody } from '../editor/editorDocument'
-import { cleanupControllerTest, getTauriMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
 import { useImportedAttachments } from './importedAttachments'
 import { useRecordPersistence, type RecordPersistenceContext } from './recordPersistence'
 

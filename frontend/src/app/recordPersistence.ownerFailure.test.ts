@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { richEditorDocumentFromStoredBody } from '../editor/editorDocument'
-import { cleanupControllerTest, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, setupControllerTest } from './controllerMock.testHarness'
 import { createOwnerBoundary } from './recordSaveGuards.boundary.testSupport'
 
 beforeEach(setupControllerTest)
