@@ -147,7 +147,7 @@ jobs:
           failure_artifact_prefix: qa-scribe-quality-failure-shard-${{ matrix.shard }}
           runner_class: ubuntu-26.04-github-x64
           use_xvfb: 'true'
-          run_startup_benchmark: ${{ matrix.shard == 1 && 'true' || 'false' }}
+          run_startup_benchmark: ${{ matrix.shard == 2 && 'true' || 'false' }}
           shard: ${{ matrix.shard }}/2
 
   rust-macos:

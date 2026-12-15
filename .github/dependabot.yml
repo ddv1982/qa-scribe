@@ -15,3 +15,99 @@ updates:
       - ci
     commit-message:
       prefix: chore(ci)
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+
+  - package-ecosystem: bun
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Amsterdam
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - frontend
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(deps-dev)
+    groups:
+      frontend-production:
+        dependency-type: production
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+      frontend-development:
+        dependency-type: development
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Native compiler and linter versions are pinned in scripts/native-tooling-policy.mjs.
+      - dependency-name: tsc-rs
+      - dependency-name: oxlint
+      - dependency-name: oxlint-tsgolint
+      # Coupled to Rust tauri-plugin-wdio* crates in Cargo.lock.
+      - dependency-name: '@wdio/tauri-plugin'
+      - dependency-name: '@wdio/tauri-service'
+      # @wdio/tauri-service peer-requires WebdriverIO v9.
+      - dependency-name: '@wdio/*'
+        update-types:
+          - version-update:semver-major
+      # Major Vite/Vitest/jsdom upgrades require coordinated toolchain updates.
+      - dependency-name: vite
+        update-types:
+          - version-update:semver-major
+      - dependency-name: vitest
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@vitejs/plugin-react'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: jsdom
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Amsterdam
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - rust
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      rust-dependencies:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Coupled to scripts/tool-versions.json (tauriCli) and scripts/rust-audit-exceptions.json.
+      - dependency-name: tauri
+      - dependency-name: tauri-build
+      # Exact version is pinned in scripts/rust-audit-exceptions.json (RUSTSEC-2020-0071).
+      - dependency-name: chrono
+      # Coupled to frontend @wdio/tauri-plugin and @wdio/tauri-service versions.
+      - dependency-name: tauri-plugin-wdio
+      - dependency-name: tauri-plugin-wdio-webdriver
+      # Release-candidate bindings generator coupled to src-tauri/src/specta_bindings.rs.
+      - dependency-name: specta
+      - dependency-name: tauri-specta

@@ -128,7 +128,7 @@ test('malformed job and steps paths fail closed instead of being skipped', () =>
 test('tool pins require stable exact versions and preserve existing tool pins', () => {
   assert.deepEqual(readWorkflowToolVersions(), { actionlint: '1.7.12', zizmor: '1.30.1' })
   const data = JSON.parse(readFileSync(new URL('./tool-versions.json', import.meta.url), 'utf8'))
-  assert.equal(data.tauriCli, '2.11.4')
+  assert.equal(data.tauriCli, '2.12.6')
   assert.equal(data.cargoAudit, '0.22.2')
   for (const name of ['actionlint', 'zizmor']) {
     for (const value of [undefined, null, 1, '^1.7.12', '1.7.12-beta.1', '01.7.12', '1.7']) {
@@ -385,4 +385,38 @@ test('audit executable cache is exact and always passes through version verifica
   const install = runs.steps[index + 1]
   assert.equal(install.run, 'node scripts/install-cargo-audit.mjs')
   assert.equal(install.if, undefined, 'Cache hits must still verify the executable pin')
+})
+
+test('dependabot covers actions, frontend bun, and cargo with cooldowns, groups, and coupled-pin ignores', () => {
+  const config = parse(readFileSync(resolve(root, '.github/dependabot.yml'), 'utf8'))
+  assert.equal(config.version, 2)
+  const byEcosystem = new Map(config.updates.map(entry => [entry['package-ecosystem'], entry]))
+  assert.deepEqual([...byEcosystem.keys()], ['github-actions', 'bun', 'cargo'])
+
+  assert.equal(byEcosystem.get('github-actions').directory, '/')
+  assert.equal(byEcosystem.get('bun').directory, '/frontend')
+  assert.equal(byEcosystem.get('cargo').directory, '/')
+
+  for (const [ecosystem, entry] of byEcosystem) {
+    assert.equal(entry.schedule?.interval, 'weekly', `${ecosystem} must run weekly`)
+    assert.ok((entry.cooldown?.['default-days'] ?? 0) >= 7, `${ecosystem} must enforce >=7 day cooldown`)
+    assert.ok(Object.keys(entry.groups ?? {}).length >= 1, `${ecosystem} must group routine updates`)
+  }
+
+  assert.equal(byEcosystem.get('github-actions')['commit-message']?.prefix, 'chore(ci)')
+  assert.equal(byEcosystem.get('bun')['commit-message']?.prefix, 'chore(deps)')
+  assert.equal(byEcosystem.get('bun')['commit-message']?.['prefix-development'], 'chore(deps-dev)')
+  assert.equal(byEcosystem.get('cargo')['commit-message']?.prefix, 'chore(deps)')
+  assert.equal(byEcosystem.get('cargo')['commit-message']?.['prefix-development'], undefined)
+
+  const bunIgnores = new Set((byEcosystem.get('bun').ignore ?? []).map(rule => rule['dependency-name']))
+  for (const pin of ['tsc-rs', 'oxlint', 'oxlint-tsgolint', '@wdio/tauri-plugin', '@wdio/tauri-service']) {
+    assert.ok(bunIgnores.has(pin), `bun dependabot config must ignore coupled pin ${pin}`)
+  }
+
+  const cargoIgnoreRules = new Map((byEcosystem.get('cargo').ignore ?? []).map(rule => [rule['dependency-name'], rule]))
+  for (const pin of ['tauri', 'tauri-build', 'chrono', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
+    assert.ok(cargoIgnoreRules.has(pin), `cargo dependabot config must ignore coupled pin ${pin}`)
+    assert.equal(cargoIgnoreRules.get(pin)['update-types'], undefined, `${pin} must ignore all update types`)
+  }
 })

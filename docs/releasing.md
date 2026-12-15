@@ -11,7 +11,7 @@ Every merge to `main` automatically creates and publishes a release via `.github
 
 - If the merged commit bumped `package.json` explicitly (via `bun run bump`), the workflow uses that exact version and its `CHANGELOG.md` notes.
 - Otherwise, `scripts/auto-release.mjs` computes the next stable SemVer version from the latest `vX.Y.Z` tag and the conventional commits since that tag (`feat:` bumps minor; `fix:`/`perf:`/`refactor:`/other bumps patch; breaking changes bump major on `>=1.0.0` or minor on `0.x`), tags the merge commit, stages all release metadata files in the workflow checkout, builds and verifies every desktop artifact, and publishes the release.
-- Include `[skip release]` in a merge commit message to skip automatic release publication for a non-shipping change.
+- Include `[skip release]` in a merge commit message to skip automatic release publication for a non-shipping change. Non-shipping `chore(ci):` and `chore(deps-dev):` merges (such as GitHub Actions or dev-only Dependabot updates) also skip automatic release publication automatically, while runtime `chore(deps):` updates still trigger a patch release.
 
 ## 1.0 Criteria
 
