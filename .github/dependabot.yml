@@ -92,17 +92,8 @@ updates:
       - rust
     commit-message:
       prefix: chore(deps)
-      prefix-development: chore(deps-dev)
     groups:
-      rust-production:
-        dependency-type: production
-        patterns:
-          - '*'
-        update-types:
-          - minor
-          - patch
-      rust-development:
-        dependency-type: development
+      rust-dependencies:
         patterns:
           - '*'
         update-types:
@@ -112,12 +103,11 @@ updates:
       # Coupled to scripts/tool-versions.json (tauriCli) and scripts/rust-audit-exceptions.json.
       - dependency-name: tauri
       - dependency-name: tauri-build
+      # Exact version is pinned in scripts/rust-audit-exceptions.json (RUSTSEC-2020-0071).
+      - dependency-name: chrono
       # Coupled to frontend @wdio/tauri-plugin and @wdio/tauri-service versions.
       - dependency-name: tauri-plugin-wdio
       - dependency-name: tauri-plugin-wdio-webdriver
       # Release-candidate bindings generator coupled to src-tauri/src/specta_bindings.rs.
       - dependency-name: specta
       - dependency-name: tauri-specta
-      - dependency-name: chrono
-        update-types:
-          - version-update:semver-major

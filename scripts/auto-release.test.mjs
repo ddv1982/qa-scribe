@@ -83,8 +83,8 @@ test('resolveReleasePlan preserves explicit manual bumps and skips [skip release
     packageVersion: '0.21.4',
     stableTags: ['v0.21.4'],
     tagSha: tag => (tag === 'v0.21.4' ? 'bbbbbbb' : null),
-    commitsSince: () => [{ subject: 'chore(deps): bump the rust-production group with 2 updates (#202)', body: '' }],
-    headMessage: 'chore(deps): bump the rust-production group with 2 updates (#202)',
+    commitsSince: () => [{ subject: 'chore(deps): bump the rust-dependencies group with 2 updates (#202)', body: '' }],
+    headMessage: 'chore(deps): bump the rust-dependencies group with 2 updates (#202)',
     commitDate: '2026-12-15',
   })
   assert.equal(runtimeDeps.shouldRelease, true)

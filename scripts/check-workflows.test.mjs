@@ -404,19 +404,19 @@ test('dependabot covers actions, frontend bun, and cargo with cooldowns, groups,
   }
 
   assert.equal(byEcosystem.get('github-actions')['commit-message']?.prefix, 'chore(ci)')
-  for (const ecosystem of ['bun', 'cargo']) {
-    const commitMessage = byEcosystem.get(ecosystem)['commit-message']
-    assert.equal(commitMessage?.prefix, 'chore(deps)')
-    assert.equal(commitMessage?.['prefix-development'], 'chore(deps-dev)')
-  }
+  assert.equal(byEcosystem.get('bun')['commit-message']?.prefix, 'chore(deps)')
+  assert.equal(byEcosystem.get('bun')['commit-message']?.['prefix-development'], 'chore(deps-dev)')
+  assert.equal(byEcosystem.get('cargo')['commit-message']?.prefix, 'chore(deps)')
+  assert.equal(byEcosystem.get('cargo')['commit-message']?.['prefix-development'], undefined)
 
   const bunIgnores = new Set((byEcosystem.get('bun').ignore ?? []).map(rule => rule['dependency-name']))
   for (const pin of ['tsc-rs', 'oxlint', 'oxlint-tsgolint', '@wdio/tauri-plugin', '@wdio/tauri-service']) {
     assert.ok(bunIgnores.has(pin), `bun dependabot config must ignore coupled pin ${pin}`)
   }
 
-  const cargoIgnores = new Set((byEcosystem.get('cargo').ignore ?? []).map(rule => rule['dependency-name']))
-  for (const pin of ['tauri', 'tauri-build', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
-    assert.ok(cargoIgnores.has(pin), `cargo dependabot config must ignore coupled pin ${pin}`)
+  const cargoIgnoreRules = new Map((byEcosystem.get('cargo').ignore ?? []).map(rule => [rule['dependency-name'], rule]))
+  for (const pin of ['tauri', 'tauri-build', 'chrono', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
+    assert.ok(cargoIgnoreRules.has(pin), `cargo dependabot config must ignore coupled pin ${pin}`)
+    assert.equal(cargoIgnoreRules.get(pin)['update-types'], undefined, `${pin} must ignore all update types`)
   }
 })
