@@ -198,7 +198,8 @@ test('changed paths select the applicable CI and native tooling jobs from workfl
     ['scripts/normalize-ci-rust-toolchains.sh', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success']],
     ['scripts/prepare-rust-typescript-sdk.mjs', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
     ['scripts/rust-typescript-sdk.mjs', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['.github/actions/setup-project/action.yml', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
+    ['.github/actions/setup-project/action.yml', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success']],
+    ['.github/workflows/native-tooling-validation.yml', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
     ['frontend/vite.config.ts', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
     ['frontend/src/main.tsx', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success']],
     ['frontend/.oxlintrc.json', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
@@ -206,14 +207,12 @@ test('changed paths select the applicable CI and native tooling jobs from workfl
     ['frontend/scripts/check-contrast.mjs', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
     ['scripts/package-tauri-linux.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success']],
     ['scripts/check-native-tooling-installations.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['scripts/check-e2e-isolation.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['scripts/run-e2e.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['scripts/check-release-metadata.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['scripts/command-utils.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
-    ['scripts/release-constants.json', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
+    ['scripts/run-e2e.mjs', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'package-linux', 'ci-success']],
     ['package.json', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success', 'native-tooling']],
     ['crates/qa-scribe-core/src/lib.rs', ['changes', 'quality-linux', 'e2e-linux', 'rust-macos', 'e2e-macos', 'package-linux', 'ci-success']],
-    ['docs/ci.md', ['changes', 'quality-linux', 'e2e-linux', 'e2e-macos', 'ci-success']],
+    ['LICENSE', ['changes', 'quality-linux', 'package-linux', 'ci-success']],
+    ['README.md', ['changes', 'quality-linux', 'ci-success']],
+    ['docs/ci.md', ['changes', 'quality-linux', 'ci-success']],
   ]
   for (const [path, expected] of cases) {
     await t.test(path, () => {
@@ -248,17 +247,18 @@ test('quality and release validation retain the full frontend behavior suite', (
   }
 })
 
-test('Linux quality and E2E stay unconditional, macOS E2E observational, and CI success propagates failures', () => {
+test('Linux quality stays unconditional, E2E and platform jobs gate on changes, and CI success propagates failures', () => {
   const { jobs, on } = parse(readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8'))
   assert.deepEqual(on, { push: { branches: ['main'] }, pull_request: { branches: ['main'] }, merge_group: { types: ['checks_requested'] } })
-  for (const id of ['quality-linux', 'e2e-linux']) {
-    assert.equal(jobs[id].if, undefined)
-    assert.equal(jobs[id].needs, undefined)
-  }
+  assert.equal(jobs['quality-linux'].if, undefined)
+  assert.equal(jobs['quality-linux'].needs, undefined)
   for (const id of ['quality-linux', 'e2e-linux', 'rust-macos', 'package-linux', 'ci-success']) {
     assert.equal(jobs[id]['continue-on-error'], undefined)
   }
-  assert.equal(jobs['e2e-macos'].if, undefined)
+  assert.equal(jobs['e2e-linux'].needs, 'changes')
+  assert.equal(jobs['e2e-linux'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
+  assert.equal(jobs['e2e-macos'].needs, 'changes')
+  assert.equal(jobs['e2e-macos'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
   assert.equal(jobs['e2e-macos']['continue-on-error'], true)
   assert.equal(jobs['rust-macos'].if, "needs.changes.outputs.run_macos_ci == 'true'")
   assert.equal(jobs['package-linux'].needs, 'changes')
@@ -278,7 +278,7 @@ test('Linux quality and E2E stay unconditional, macOS E2E observational, and CI 
   const passed = { CHANGES_RESULT: 'success', QUALITY_RESULT: 'success', E2E_LINUX_RESULT: 'success', MACOS_RESULT: 'success', PACKAGE_RESULT: 'success' }
   for (const [results, expected] of [
     [passed, 0],
-    [{ ...passed, MACOS_RESULT: 'skipped', PACKAGE_RESULT: 'skipped' }, 0],
+    [{ ...passed, E2E_LINUX_RESULT: 'skipped', MACOS_RESULT: 'skipped', PACKAGE_RESULT: 'skipped' }, 0],
     ...Object.keys(passed).flatMap(key => ['failure', 'cancelled'].map(result => [{ ...passed, [key]: result }, 1])),
   ]) {
     const result = spawnSync('bash', ['-e', '-c', gate.run], { cwd: root, encoding: 'utf8', env: { ...process.env, ...results } })
