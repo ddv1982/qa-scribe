@@ -6,6 +6,7 @@ import { recordListStorageKey, useRememberedVisible } from '../hooks/useRemember
 import { useId, useMemo, useState } from 'react'
 import { ArrowUpRight, BookOpen, Flag, Loader2, Search, SearchX } from 'lucide-react'
 import { EmptyCollection, StatePanel } from '../components/Common'
+import { managedAttachmentReferencesForClipboard } from '../editor/clipboardExport'
 import { richEditorDocumentFromStoredBody, withoutRepeatedTitleHeading } from '../editor/editorDocument'
 import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { parseFindingMetadata, findingSeverityLabel, findingStatusLabel } from '../findings/metadata'
@@ -213,7 +214,8 @@ export function OutputLibraryView({
                     <h2 className="record-title">{selected.title}</h2>
                   </div>
                   <CopyControls snapshot={{ target: { kind: selected.sourceKind, sessionId: selected.sessionId, id: selected.id, action: 'jira-text' }, title: selected.title, bodyHtml: selected.sourceKind === 'finding' ? findingCopyBody(selected.body, selected.metadataJson) : selected.body }}
-                    copyState={copyState} onCopy={onCopy} disabled={isBusy} label={selected.title} />
+                    copyState={copyState} onCopy={onCopy} disabled={isBusy} label={selected.title}
+                    screenshotCount={managedAttachmentReferencesForClipboard({ title: selected.title, bodyHtml: selected.body }).length} />
                 </div>
                 <p className="record-meta-line" title={selected.metadataDetail}>{[selected.sessionTitle, ...selected.metadata].join(' · ')}</p>
                 <div className="record-actions">

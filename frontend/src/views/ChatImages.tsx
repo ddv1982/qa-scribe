@@ -132,7 +132,7 @@ function ChatImage({ image, disabled, onRemove, unverified }: {
 }
 
 export function ImageDialog({ filename, preview, onClose }: { filename: string; preview: string; onClose: () => void }) {
-  const ref = useModalDialog(onClose)
+  const ref = useModalDialog(onClose, { dismissOnBackdrop: true })
   const id = useId()
   return <dialog ref={ref} className="chat-image-dialog" aria-labelledby={id}>
     <header><h2 id={id}>{filename}</h2><ActionButton iconOnly icon={X} aria-label="Close image preview" onClick={onClose} /></header>

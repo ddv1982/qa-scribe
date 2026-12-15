@@ -328,6 +328,7 @@ export function SettingsView({
 
         <section id="appearance-settings">
           <h2>Appearance</h2>
+          <p className="settings-note">Applies immediately.</p>
           <ThemeToggle theme={theme} onThemeChange={setTheme} />
         </section>
 

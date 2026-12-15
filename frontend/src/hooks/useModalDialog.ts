@@ -16,14 +16,20 @@ import { useEffect, useRef } from 'react'
  *
  * Attach the returned ref to the `<dialog>` element.
  */
-export function useModalDialog<T extends HTMLDialogElement = HTMLDialogElement>(onCancel: () => void) {
+export function useModalDialog<T extends HTMLDialogElement = HTMLDialogElement>(
+  onCancel: () => void,
+  options: { dismissOnBackdrop?: boolean } = {},
+) {
+  const { dismissOnBackdrop = false } = options
   const dialogRef = useRef<T | null>(null)
   // Read `onCancel` through a ref so the open effect does not re-run (and
   // re-open/re-steal focus) when the caller passes a fresh closure each render.
   const onCancelRef = useRef(onCancel)
+  const dismissOnBackdropRef = useRef(dismissOnBackdrop)
   useEffect(() => {
     onCancelRef.current = onCancel
-  }, [onCancel])
+    dismissOnBackdropRef.current = dismissOnBackdrop
+  }, [dismissOnBackdrop, onCancel])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -33,14 +39,29 @@ export function useModalDialog<T extends HTMLDialogElement = HTMLDialogElement>(
 
     if (!dialog.open) dialog.showModal()
 
+    let pointerStartedOnBackdrop = false
     function handleCancel(event: Event) {
       event.preventDefault()
       onCancelRef.current()
     }
+    function handlePointerDown(event: PointerEvent) {
+      pointerStartedOnBackdrop = event.target === dialog
+    }
+    function handleClick(event: MouseEvent) {
+      if (!dismissOnBackdropRef.current) return
+      if (event.target === dialog && pointerStartedOnBackdrop) {
+        onCancelRef.current()
+      }
+      pointerStartedOnBackdrop = false
+    }
 
     dialog.addEventListener('cancel', handleCancel)
+    dialog.addEventListener('pointerdown', handlePointerDown)
+    dialog.addEventListener('click', handleClick)
     return () => {
       dialog.removeEventListener('cancel', handleCancel)
+      dialog.removeEventListener('pointerdown', handlePointerDown)
+      dialog.removeEventListener('click', handleClick)
       // Return focus to the trigger that opened the dialog, if it still exists.
       if (previouslyFocused && previouslyFocused.isConnected) previouslyFocused.focus()
     }

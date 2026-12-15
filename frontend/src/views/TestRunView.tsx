@@ -121,6 +121,7 @@ export function TestRunView({ open, draftRuns, error, askAi, editsBlocked = fals
         <StatePanel icon={Loader2} title="Opening test run" description="Reading its test cases and results." />
       ) : (
         <div className="test-run-cases">
+          <p className="test-run-shortcuts">Shortcuts: <kbd>P</kbd> Pass · <kbd>F</kbd> Fail · <kbd>B</kbd> Block · <kbd>↑</kbd><kbd>↓</kbd> Navigate cases</p>
           {cases.map((testCase, index) => (
             <TestRunCaseRow key={testCase.id} testCase={testCase} editsBlocked={editsBlocked}
               finding={<CaseFinding testCase={testCase} onCreateFinding={onCreateFinding} onOpenFinding={onOpenFinding} />}

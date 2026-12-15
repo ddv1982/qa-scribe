@@ -1,4 +1,5 @@
 import type { RecordChatActions } from '../app/sessionChat.context'
+import { primaryModifierPressed } from '../app/platformShortcuts'
 import { ActionButton } from '../components/ActionButton'
 import { RecordCreationActions, type RecordCreationCommands } from './RecordCreationActions'
 import { RecordListToggle } from '../components/RecordListToggle'
@@ -237,6 +238,22 @@ export function RecordCollectionView<T extends CollectionRecord>({
     })
   }
 
+  useEffect(() => {
+    if (!selectedEditing || !selectedRecord || composer) return
+    const record = selectedRecord
+    function handleSaveShortcut(event: globalThis.KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
+      if (!primaryModifierPressed(event) || event.key.toLocaleLowerCase() !== 's') return
+      event.preventDefault()
+      if (isBusy) return
+      void onSaveRecord(record).then((saved) => {
+        if (saved) finishEditing(record.id)
+      })
+    }
+    window.addEventListener('keydown', handleSaveShortcut)
+    return () => window.removeEventListener('keydown', handleSaveShortcut)
+  }, [composer, isBusy, onSaveRecord, selectedEditing, selectedRecord])
+
   function discardEditing(record: T) {
     const original = editingOriginals[record.id]
     if (original) onDiscardRecord(original)
@@ -277,6 +294,7 @@ export function RecordCollectionView<T extends CollectionRecord>({
                 </select>
               </label>
             ) : null}
+            {selectedEditing ? <span className="collection-edit-lock-hint" role="status">Save or discard edits to switch records</span> : null}
             <p role="status" aria-live="polite" className={filtered ? undefined : 'sr-only'}>{visibleRecords.length} of {records.length} {labels.recordNounLower} record{records.length === 1 ? '' : 's'}</p>
           </div>
         ) : null}
@@ -317,6 +335,7 @@ export function RecordCollectionView<T extends CollectionRecord>({
                 className={selectedRecord?.id === record.id ? 'active' : ''}
                 aria-current={selectedRecord?.id === record.id ? 'true' : undefined}
                 disabled={selectedEditing && selectedRecord?.id !== record.id}
+                title={selectedEditing && selectedRecord?.id !== record.id ? 'Save or discard edits to switch records' : undefined}
                 onClick={() => setSelectedRecordId(record.id)}
               >
                 <strong>{record.title.trim() || `Untitled ${labels.recordNounLower}`}</strong>
@@ -402,9 +421,10 @@ export function RecordCollectionView<T extends CollectionRecord>({
             icon={emptyIcon}
             title={labels.emptyTitle}
             description={labels.emptyDescription}
+            action={creationCommands.create.available ? { label: creationCommands.create.label, onClick: creationCommands.create.run } : undefined}
           />
         ) : null}
-        {records.length > 0 && visibleRecords.length === 0 && !selectedEditing ? (
+        {records.length > 0 && visibleRecords.length === 0 && !selectedEditing && !composer ? (
           <EmptyCollection
             icon={SearchX}
             title="No matching records"

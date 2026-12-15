@@ -1,3 +1,4 @@
+import { primaryShortcutLabel } from '../app/platformShortcuts'
 import { ActionButton } from '../components/ActionButton'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from 'react'
 import type { Editor } from '@tiptap/react'
@@ -9,7 +10,6 @@ import {
   BetweenVerticalStart,
   Bold,
   Code,
-  Columns2,
   Grid2x2X,
   ImageIcon,
   Italic,
@@ -17,10 +17,11 @@ import {
   List,
   ListChecks,
   ListOrdered,
-  Rows2,
   SeparatorHorizontal,
+  SquareMinus,
   Strikethrough,
   Table,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react'
 import { blockStyles, currentBlockStyle, setBlockStyle } from './blockStyles'
@@ -39,6 +40,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const uploadInserterRef = useRef<RichEditorImageInserter | null>(null)
   const linkInputRef = useRef<HTMLInputElement | null>(null)
+  const linkPopoverRef = useRef<HTMLFormElement | null>(null)
   const savedSelectionRef = useRef<EditorSelection | null>(null)
   const controller = useRichEditorController(editorId)
   const editor = controller?.editor ?? null
@@ -111,7 +113,15 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
   }
 
   useEffect(() => {
-    if (linkPopover) linkInputRef.current?.focus()
+    if (!linkPopover) return
+    linkInputRef.current?.focus()
+    function handleOutsidePointer(event: PointerEvent) {
+      if (event.target instanceof Node && linkPopoverRef.current?.contains(event.target)) return
+      savedSelectionRef.current = null
+      setLinkPopover(null)
+    }
+    document.addEventListener('pointerdown', handleOutsidePointer, true)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer, true)
   }, [linkPopover])
 
   function requestImageUpload() {
@@ -160,8 +170,8 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         ))}
       </select>
       <span className="toolbar-divider" aria-hidden="true" />
-      <ToolbarButton label="Bold" icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
-      <ToolbarButton label="Italic" icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
+      <ToolbarButton label="Bold" shortcut={primaryShortcutLabel('B')} icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
+      <ToolbarButton label="Italic" shortcut={primaryShortcutLabel('I')} icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
       <ToolbarButton
         label="Strikethrough"
         icon={Strikethrough}
@@ -170,7 +180,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         controlsId={editorId}
         command={() => editor?.chain().focus().toggleStrike().run()}
       />
-      <ToolbarButton label="Inline code" icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
+      <ToolbarButton label="Inline code" shortcut={primaryShortcutLabel('E')} icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
       <ToolbarButton
         label="Bulleted list"
         icon={List}
@@ -216,7 +226,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
       {editor && !disabled && editor.isActive('table') ? <TableControls editor={editor} controlsId={editorId} /> : null}
       <input ref={fileInputRef} className="toolbar-file-input" type="file" accept="image/*" aria-label="Upload image file" onChange={handleImageSelected} />
       {linkPopover ? (
-        <form className="link-editor-popover" aria-label="Edit link" onSubmit={submitLinkEditor}>
+        <form ref={linkPopoverRef} className="link-editor-popover" aria-label="Edit link" onSubmit={submitLinkEditor}>
           <input
             ref={linkInputRef}
             className="link-editor-input"
@@ -238,6 +248,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
           <ActionButton variant="secondary" className="link-editor-apply" type="submit" aria-label="Apply link">
             Apply
           </ActionButton>
+          <ActionButton variant="quiet" type="button" onClick={closeLinkEditor}>
+            Cancel
+          </ActionButton>
           {linkPopover.error ? (
             <p id={linkErrorId} className="link-editor-error" role="alert">
               {linkPopover.error}
@@ -251,14 +264,14 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
 
 type TableCommand = 'addRowBefore' | 'addRowAfter' | 'addColumnBefore' | 'addColumnAfter' | 'deleteRow' | 'deleteColumn' | 'deleteTable'
 
-const tableControls: { label: string; icon: LucideIcon; command: TableCommand }[] = [
+const tableControls: { label: string; icon: LucideIcon; command: TableCommand; destructive?: boolean }[] = [
   { label: 'Add row above', icon: BetweenHorizontalStart, command: 'addRowBefore' },
   { label: 'Add row below', icon: BetweenHorizontalEnd, command: 'addRowAfter' },
   { label: 'Add column left', icon: BetweenVerticalStart, command: 'addColumnBefore' },
   { label: 'Add column right', icon: BetweenVerticalEnd, command: 'addColumnAfter' },
-  { label: 'Delete row', icon: Rows2, command: 'deleteRow' },
-  { label: 'Delete column', icon: Columns2, command: 'deleteColumn' },
-  { label: 'Delete table', icon: Grid2x2X, command: 'deleteTable' },
+  { label: 'Delete row', icon: SquareMinus, command: 'deleteRow', destructive: true },
+  { label: 'Delete column', icon: Trash2, command: 'deleteColumn', destructive: true },
+  { label: 'Delete table', icon: Grid2x2X, command: 'deleteTable', destructive: true },
 ]
 
 /**
@@ -274,8 +287,8 @@ function TableControls({ editor, controlsId }: { editor: Editor; controlsId?: st
   return (
     <div className="toolbar-group" role="group" aria-label="Table">
       <span className="toolbar-divider" aria-hidden="true" />
-      {tableControls.map(({ label, icon, command }) => (
-        <ToolbarButton key={command} label={label} icon={icon} controlsId={controlsId} disabled={unavailable[command]} command={() => editor.chain().focus()[command]().run()} />
+      {tableControls.map(({ label, icon, command, destructive }) => (
+        <ToolbarButton key={command} label={label} icon={icon} destructive={destructive} controlsId={controlsId} disabled={unavailable[command]} command={() => editor.chain().focus()[command]().run()} />
       ))}
     </div>
   )
@@ -283,17 +296,21 @@ function TableControls({ editor, controlsId }: { editor: Editor; controlsId?: st
 
 function ToolbarButton({
   label,
+  shortcut,
   icon: Icon,
   command,
   active = false,
   disabled = false,
+  destructive = false,
   controlsId,
 }: {
   label: string
+  shortcut?: string
   icon: LucideIcon
   command: () => void
   active?: boolean
   disabled?: boolean
+  destructive?: boolean
   controlsId?: string
 }) {
   function preserveEditorSelection(event: MouseEvent<HTMLButtonElement>) {
@@ -302,10 +319,10 @@ function ToolbarButton({
 
   return (
     <button
-      className="toolbar-button"
+      className={destructive ? 'toolbar-button toolbar-button--destructive' : 'toolbar-button'}
       type="button"
       aria-label={label}
-      title={label}
+      title={shortcut ? `${label} (${shortcut})` : label}
       disabled={disabled}
       aria-pressed={active}
       aria-controls={controlsId}

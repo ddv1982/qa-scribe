@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionButton } from '../components/ActionButton'
 import { Dialog } from '../components/Dialog'
+import { Field } from '../components/Field'
 import { commands, type ApplicationInsightsComponent, type ApplicationLogSource, type AzureSubscription, type LogEvidenceSummary } from '../bindings'
 import { pendingMessages, SIGN_IN_COMMAND, useAzureLogDiscovery } from '../hooks/useAzureLogDiscovery'
 import { formatError, toCommandError } from '../ui/format'
@@ -134,11 +135,17 @@ export function TestRunLogQueryDialog({ caseId, onCapture, onClose }: {
     }
   }
 
+  function applyWindowPreset(minutes: number) {
+    const now = Math.ceil(Date.now() / SECOND_MS) * SECOND_MS
+    setStart(dateField(new Date(now - minutes * 60 * SECOND_MS)))
+    setEnd(dateField(new Date(now)))
+  }
+
   return <Dialog portal title="Add log evidence" onCancel={() => void cancel()}
     onKeyDown={(event) => event.stopPropagation()}
     actions={<>
       <ActionButton disabled={cancelling} onClick={() => void cancel()}>{pending ? 'Cancel query' : 'Cancel'}</ActionButton>
-      <ActionButton loading={pending} disabled={signingIn || !targetId || !kql.trim() || !start || !end}
+      <ActionButton variant="primary" loading={pending} disabled={signingIn || !targetId || !kql.trim() || !start || !end}
         onClick={() => void capture()}>Run query and attach</ActionButton>
     </>}>
     {sources?.length === 0 && !subscription ? <p>Save an Azure subscription or an Application Insights source in Settings first.</p> : null}
@@ -157,25 +164,33 @@ export function TestRunLogQueryDialog({ caseId, onCapture, onClose }: {
     </div> : null}
     {copyStatus ? <p role="status">{copyStatus}</p> : null}
     {options.length ? <>
-      <label className="field"><span>Application Insights query target</span>
+      <Field label="Application Insights query target">
         <select value={targetId} disabled={pending || signingIn} onChange={(event) => setSelectedId(event.target.value)}>
           <option value="" disabled>Choose a target</option>
           {options.map((source) => <option key={source.resourceId} value={source.resourceId}>{source.label}</option>)}
         </select>
-      </label>
+      </Field>
       <p>Queries use your Azure CLI sign-in. KQL can reference other resources your Azure account can access.</p>
-      <label className="field"><span>Start (UTC)</span><input type="datetime-local" step="1" value={start} disabled={pending}
-        onChange={(event) => setStart(event.target.value)} /></label>
-      <label className="field"><span>End (UTC)</span><input type="datetime-local" step="1" value={end} disabled={pending}
-        onChange={(event) => setEnd(event.target.value)} /></label>
-      {recent.length ? <label className="field"><span>Recent queries for this target</span>
+      <div className="read-source-options" role="group" aria-label="Quick UTC time range">
+        <ActionButton variant="quiet" disabled={pending} onClick={() => applyWindowPreset(15)}>Last 15m</ActionButton>
+        <ActionButton variant="quiet" disabled={pending} onClick={() => applyWindowPreset(60)}>Last 1h</ActionButton>
+        <ActionButton variant="quiet" disabled={pending} onClick={() => applyWindowPreset(24 * 60)}>Last 24h</ActionButton>
+      </div>
+      <Field label="Start (UTC)">
+        <input type="datetime-local" step="1" value={start} disabled={pending} onChange={(event) => setStart(event.target.value)} />
+      </Field>
+      <Field label="End (UTC)">
+        <input type="datetime-local" step="1" value={end} disabled={pending} onChange={(event) => setEnd(event.target.value)} />
+      </Field>
+      {recent.length ? <Field label="Recent queries for this target">
         <select value="" disabled={pending} onChange={(event) => setKql(recent[Number(event.target.value)] ?? '')}>
           <option value="" disabled>Choose a query</option>
           {recent.map((query, index) => <option key={query} value={index}>{query.slice(0, 100)}</option>)}
         </select>
-      </label> : null}
-      <label className="field"><span>KQL query</span><textarea rows={5} value={kql} disabled={pending}
-        onChange={(event) => setKql(event.target.value)} /></label>
+      </Field> : null}
+      <Field label="KQL query">
+        <textarea rows={5} value={kql} disabled={pending} onChange={(event) => setKql(event.target.value)} />
+      </Field>
     </> : null}
     {error ? <p className="field-error" role="alert">{error}</p> : null}
   </Dialog>

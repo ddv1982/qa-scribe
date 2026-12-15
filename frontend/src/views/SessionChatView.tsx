@@ -1,5 +1,6 @@
 import { ChatLogActivity } from './ChatLogActivity'
 import { ActionButton } from '../components/ActionButton'
+import { primaryShortcutLabel } from '../app/platformShortcuts'
 import { Paperclip } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { occupiedChoiceReason } from '../app/sessionChat.questions'
@@ -152,6 +153,9 @@ export function SessionChatView(props: SessionChatViewProps) {
   const responseLabel = job?.state === 'completed' ? 'Final response pending save' : 'Partial response'
   const activeSource = record?.source ?? notes?.legacySource
   const sourceReason = activeSource && activeSource.kind !== 'available' ? activeSource.kind === 'loading' ? 'Loading source…' : activeSource.kind === 'error' ? 'Reload the source before sending a new message.' : 'The source is unavailable. Saved messages and snapshot Retry remain available.' : ''
+  const restartInstruction = record && !testRun
+    ? 'Close and reopen Ask AI to start a new conversation.'
+    : 'Start a new conversation to continue.'
   const sendReason = sourceReason || (modelSelectionPending ? 'Wait for the model preference to finish saving.' : !chat ? 'Conversation is not ready.'
     : loading ? 'Loading conversation…'
     : saving ? 'Saving conversation…'
@@ -159,12 +163,12 @@ export function SessionChatView(props: SessionChatViewProps) {
     : recovering ? 'Recover the Session Note before starting a new conversation.'
     : submitted ? 'Start a new conversation to send another message.'
     : inputRecoveryPending ? 'Recheck status to recover the previous send before continuing.'
-    : mixedHistory ? 'An earlier turn is unresolved. Start a new conversation to continue.'
+    : mixedHistory ? `An earlier turn is unresolved. ${restartInstruction}`
     : retryable ? 'Retry the previous response before sending another message.'
     : !providerAvailable ? providerReason || 'Configure an available AI provider to send.'
     : imageFailures.length ? 'Retry or remove failed images before sending.'
     : composerBytes > messageLimit ? 'Message exceeds the 16 KiB limit. Shorten it before sending.'
-    : atLimit ? 'Conversation limit reached. Submit completed messages or start a new conversation.'
+    : atLimit ? (record && !testRun ? 'Conversation limit reached. Close and reopen Ask AI to start a new conversation.' : 'Conversation limit reached. Submit completed messages or start a new conversation.')
     : !composer.trim() && !composerImages.length ? 'Write a message or attach an image to send.' : '')
   const retryReason = modelSelectionPending ? 'Wait for the model preference to finish saving.' : locked ? 'Wait until the conversation is ready.'
     : !providerAvailable ? providerReason || 'Configure an available AI provider to retry.'
@@ -391,9 +395,10 @@ export function SessionChatView(props: SessionChatViewProps) {
             if (!attachmentsLocked && files.length) void onAttachImages?.(files)
           }} />
         <div className="chat-compose-actions">
-          <span id={`${id}-shortcut`} className="chat-help">Paste or attach images · Ctrl/Cmd + Enter to send</span>
+          <span id={`${id}-shortcut`} className="chat-help">Paste or attach images · {primaryShortcutLabel('Enter')} to send</span>
           <div className="chat-buttons">
             {permissionAttention ? <ActionButton variant="secondary" type="button" onClick={() => { revealPermission(); permissionHeadingRef.current?.focus({ preventScroll: true }) }}>Review permission</ActionButton> : activeJob ? <ActionButton variant="secondary" type="button" disabled={job?.state === 'cancelling'} onClick={() => void onCancel()}>{record ? 'Stop' : 'Cancel response'}</ActionButton> : null}
+            {retryable && !submitted && composer.trim() && !composerImages.length && !locked ? <ActionButton variant="quiet" type="button" onClick={() => onSetComposer('')}>Clear draft</ActionButton> : null}
             {retryable && !submitted ? <ActionButton variant="secondary" type="button" disabled={Boolean(retryReason)} aria-describedby={`${id}-retry-reason`} onClick={() => { if (!retryReason) void onRetry() }}>Retry response</ActionButton> : null}
             <div className="chat-send-buttons">
             <ActionButton variant="secondary" type="button" iconOnly icon={Paperclip} aria-label="Attach images"
