@@ -81,13 +81,22 @@ export function useSidePanelWidth() {
   }, [syncVisiblePanels])
 
   const observePanel = useCallback((panel: HTMLElement | null) => {
-    if (!panel) return
+    if (!panel) return () => {}
+    const parent = panel.parentElement
     if (!observedPanelsRef.current.has(panel)) {
       observedPanelsRef.current.add(panel)
       observerRef.current?.observe(panel)
-      if (panel.parentElement) observerRef.current?.observe(panel.parentElement)
+      if (parent) observerRef.current?.observe(parent)
     }
     syncFromPanel(panel)
+    return () => {
+      observedPanelsRef.current.delete(panel)
+      observerRef.current?.unobserve(panel)
+      if (parent) {
+        const parentStillObserved = Array.from(observedPanelsRef.current).some((other) => other.parentElement === parent)
+        if (!parentStillObserved) observerRef.current?.unobserve(parent)
+      }
+    }
   }, [syncFromPanel])
 
   const onFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {

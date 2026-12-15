@@ -162,7 +162,9 @@ function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actio
   const { observePanel } = resize
   const style: CSSProperties | undefined = resize.width ? { '--side-panel-width': `${resize.width}px` } as CSSProperties : undefined
   useLayoutEffect(() => {
-    if (visible && resizerRef.current?.parentElement) observePanel(resizerRef.current.parentElement)
+    const panel = resizerRef.current?.parentElement ?? null
+    if (!visible || !panel) return
+    return observePanel(panel)
   }, [visible, observePanel])
   return <aside ref={panelRef} id={id} style={style} className={`side-panel ask-ai-panel ask-ai-panel--${kind}`} hidden={!visible} inert={!visible} aria-label={label}>
     <div
