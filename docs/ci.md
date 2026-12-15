@@ -13,9 +13,10 @@ The CI workflow is deliberately divided by responsibility:
   and smoke harness. This job always runs so changes cannot accidentally fall
   outside a path filter.
 - **Built application E2E (Linux)** runs the built-application WebdriverIO
-  suite sharded across two parallel runners (keeping restart pairs together and
-  running the deterministic large-fixture startup budget on shard 1) through the
-  shared `run-built-app-e2e` action when app, E2E, workflow, or script inputs
+  suite sharded across two parallel runners (keeping restart pairs together,
+  balancing heavy specs across shards, and running the deterministic
+  large-fixture startup budget on shard 2) through the shared
+  `run-built-app-e2e` action when app, E2E, workflow, or script inputs
   change. It runs in parallel with the quality gate and is required through
   `CI success`.
 - **Platform tests (macOS)** run native Rust tests and an Intel cross-compile
@@ -224,7 +225,7 @@ completed invocations even if a later command fails. It continues later workflow
 invocations and returns the first failure's exit code, or 1 for a signal, spawn
 error, timeout, or missing execution evidence.
 
-E2E caps frontend build at 180 seconds, native build at 600 seconds, fixture
+E2E caps frontend build at 180 seconds, native build at 900 seconds, fixture
 seeding at 30 seconds, and WDIO at 180 seconds per invocation. UI polish has 420 seconds to cover its
 existing 60-, 180-, and 120-second tests plus startup and teardown. Startup caps
 fixture preparation and production build at 180 seconds each. A startup launch

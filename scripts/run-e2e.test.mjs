@@ -416,6 +416,8 @@ test('sharding partitions the Linux plan completely while keeping every restart 
       assert.ok(parentIndex >= 0 && parentIndex < childIndex, `${invocation.id} must stay after ${invocation.restartOf} in the same shard`)
     }
   }
+  const shard1Ids = new Set(shard1.map(({ id }) => id))
+  assert.notEqual(shard1Ids.has('ui-polish'), shard1Ids.has('ask-ai-isolation-initial'), 'heaviest E2E specs should balance across opposite shards')
   for (const invalid of ['0/2', '3/2', '1/0', 'first', '1/2/3']) {
     assert.throws(() => shardWdioInvocationPlan(full, invalid), /Invalid QA_SCRIBE_E2E_SHARD/)
   }

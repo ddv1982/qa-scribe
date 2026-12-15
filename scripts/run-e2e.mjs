@@ -41,6 +41,17 @@ function editorRichContentInvocations(temporaryRoot, artifacts) {
   }))
 }
 
+const HEAVY_UNIT_WEIGHTS = Object.freeze({
+  'ui-polish': 5,
+  'ask-ai-isolation-initial': 4,
+  'model-selection': 3,
+  'model-evidence': 3,
+  'editor-rich-content': 2,
+  'test-run-log-evidence': 2,
+  'chat-images': 2,
+  'session-lifecycle': 2,
+})
+
 export function shardWdioInvocationPlan(plan, shardSpec) {
   const trimmed = shardSpec?.trim()
   if (!trimmed) return plan
@@ -57,13 +68,27 @@ export function shardWdioInvocationPlan(plan, shardSpec) {
     const rootId = invocation.restartOf ?? invocation.id
     let unit = unitByRootId.get(rootId)
     if (!unit) {
-      unit = []
+      unit = { rootId, order: units.length, invocations: [] }
       unitByRootId.set(rootId, unit)
       units.push(unit)
     }
-    unit.push(invocation)
+    unit.invocations.push(invocation)
   }
-  return units.filter((_, unitIndex) => unitIndex % total === index - 1).flat()
+  const buckets = Array.from({ length: total }, () => ({ weight: 0, units: [] }))
+  const weighted = units
+    .map((unit) => ({ ...unit, weight: HEAVY_UNIT_WEIGHTS[unit.rootId] ?? unit.invocations.length }))
+    .sort((left, right) => right.weight - left.weight || left.order - right.order)
+  for (const unit of weighted) {
+    let target = buckets[0]
+    for (let i = 1; i < buckets.length; i += 1) {
+      if (buckets[i].weight < target.weight) target = buckets[i]
+    }
+    target.units.push(unit)
+    target.weight += unit.weight
+  }
+  return buckets[index - 1].units
+    .sort((left, right) => left.order - right.order)
+    .flatMap((unit) => unit.invocations)
 }
 
 export function createWdioInvocationPlan(environment, temporaryRoot, artifacts, platform = process.platform) {
@@ -375,7 +400,7 @@ export function runE2e(environment = process.env, { spawnSyncImpl = spawnSync } 
         { ...isolatedEnvironment, VITE_QA_SCRIBE_E2E: '1' },
         180_000,
       )
-      run('native-build', 'cargo', ['build', '--package', 'qa-scribe-tauri', '--features', 'e2e'], isolatedEnvironment, 600_000)
+      run('native-build', 'cargo', ['build', '--package', 'qa-scribe-tauri', '--features', 'e2e'], isolatedEnvironment, 900_000)
     }
 
     const wdio = join(root, 'frontend', 'node_modules', '.bin', process.platform === 'win32' ? 'wdio.cmd' : 'wdio')

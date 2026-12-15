@@ -78,7 +78,7 @@ test('E2E retains running and completed build receipts and the first actual exit
         assert.equal(receipt.status, 'running')
         assert.equal(receipt.commands.at(-1).status, 'running')
         assert.equal(options.killSignal, 'SIGKILL')
-        assert.equal(options.timeout, command === 'bun' ? 180_000 : 600_000)
+        assert.equal(options.timeout, command === 'bun' ? 180_000 : 900_000)
         return command === 'bun' ? { status: 0 } : { status: 17, signal: null }
       },
     })
