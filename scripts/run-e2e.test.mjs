@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { once } from 'node:events'
 
-import { createWdioInvocationPlan, criticalScenarios, executeWdioInvocations, readExecutionEvidence, readModelLaneEvidence, readQualificationEvidence, runE2e } from './run-e2e.mjs'
+import { createWdioInvocationPlan, criticalScenarios, executeWdioInvocations, readExecutionEvidence, readModelLaneEvidence, readQualificationEvidence, runE2e, shardWdioInvocationPlan } from './run-e2e.mjs'
 
 test('critical workflows use separate WDIO processes, app data, fixtures, and artifacts', () => {
   const plan = createWdioInvocationPlan({}, '/tmp/e2e-root', '/tmp/e2e-artifacts')
@@ -395,6 +395,30 @@ test('default execution preserves migrated pair state through restart and isolat
     ])
     assert.equal(seeds.length, process.platform === 'linux' ? 2 : 0)
   } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
+test('sharding partitions the Linux plan completely while keeping every restart pair together', () => {
+  const full = createWdioInvocationPlan({}, '/tmp/root', '/tmp/artifacts', 'linux')
+  const shard1 = createWdioInvocationPlan({ QA_SCRIBE_E2E_SHARD: '1/2' }, '/tmp/root', '/tmp/artifacts', 'linux')
+  const shard2 = createWdioInvocationPlan({ QA_SCRIBE_E2E_SHARD: '2/2' }, '/tmp/root', '/tmp/artifacts', 'linux')
+  assert.ok(shard1.length > 0 && shard2.length > 0)
+  assert.equal(shard1.length + shard2.length, full.length)
+  assert.deepEqual(
+    [...shard1, ...shard2].map(({ id }) => id).sort(),
+    full.map(({ id }) => id).sort(),
+  )
+  for (const shard of [shard1, shard2]) {
+    const ids = shard.map(({ id }) => id)
+    for (const invocation of shard) {
+      if (!invocation.restartOf) continue
+      const parentIndex = ids.indexOf(invocation.restartOf)
+      const childIndex = ids.indexOf(invocation.id)
+      assert.ok(parentIndex >= 0 && parentIndex < childIndex, `${invocation.id} must stay after ${invocation.restartOf} in the same shard`)
+    }
+  }
+  for (const invalid of ['0/2', '3/2', '1/0', 'first', '1/2/3']) {
+    assert.throws(() => shardWdioInvocationPlan(full, invalid), /Invalid QA_SCRIBE_E2E_SHARD/)
+  }
 })
 
 test('shared and standalone callers build production assets independently when needed', () => {

@@ -90,3 +90,19 @@ test('artifact discovery pages until the requested platform has enough evidence'
   assert.equal(artifacts.length, 120)
   assert.equal(requested.length, 2)
 })
+
+test('aggregates sharded Linux markers per run and fails if any shard fails or reruns', () => {
+  const sharded = Array.from({ length: 20 }, (_, index) => [1, 2].map((shard) => ({
+    name: `qa-scribe-e2e-shard-${shard}-passed-${2_000 + index}-1`,
+    created_at: new Date(Date.UTC(2026, 7, index + 1)).toISOString(),
+    expired: false,
+  }))).flat()
+  assert.equal(assessReliability(sharded).ready, true)
+  const failingShard = [
+    ...sharded.filter((item) => item.name !== 'qa-scribe-e2e-shard-2-passed-2019-1'),
+    { name: 'qa-scribe-e2e-shard-2-failed-2019-1', created_at: new Date(Date.UTC(2026, 7, 20)).toISOString(), expired: false },
+  ]
+  const assessment = assessReliability(failingShard)
+  assert.equal(assessment.ready, false)
+  assert.ok(assessment.failures.some((failure) => failure.includes('2019 failed')))
+})

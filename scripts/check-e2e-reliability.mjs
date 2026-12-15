@@ -2,7 +2,7 @@
 
 import { pathToFileURL } from 'node:url'
 
-const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?-(passed|failed)-(\d+)-(\d+)$/
+const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?(?:-shard-(\d+))?-(passed|failed)-(\d+)-(\d+)$/
 const SUPPORTED_PLATFORMS = new Set(['linux', 'macos'])
 
 function parseEvidence(artifact) {
@@ -10,9 +10,10 @@ function parseEvidence(artifact) {
   if (!match) return null
   return {
     platform: match[1] ?? 'linux',
-    status: match[2],
-    runId: match[3],
-    runAttempt: Number(match[4]),
+    shard: match[2] ?? 'all',
+    status: match[3],
+    runId: match[4],
+    runAttempt: Number(match[5]),
     createdAt: artifact.created_at,
     expired: artifact.expired,
   }
@@ -20,19 +21,31 @@ function parseEvidence(artifact) {
 
 export function assessReliability(artifacts, requiredRuns = 20, platform = 'linux') {
   if (!SUPPORTED_PLATFORMS.has(platform)) throw new Error(`Unsupported E2E platform: ${platform}`)
-  const newestByRun = new Map()
+  const newestByRunShard = new Map()
   const records = artifacts
     .map(parseEvidence)
     .filter((record) => record && !record.expired && record.platform === platform)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 
   for (const record of records) {
-    const existing = newestByRun.get(record.runId)
+    const key = `${record.runId}:${record.shard}`
+    const existing = newestByRunShard.get(key)
     if (!existing || record.runAttempt > existing.runAttempt || record.createdAt > existing.createdAt) {
-      newestByRun.set(record.runId, record)
+      newestByRunShard.set(key, record)
     }
   }
-  const executions = [...newestByRun.values()]
+  const byRun = new Map()
+  for (const record of newestByRunShard.values()) {
+    const existing = byRun.get(record.runId)
+    if (!existing) {
+      byRun.set(record.runId, { ...record })
+      continue
+    }
+    if (record.status !== 'passed') existing.status = 'failed'
+    if (record.runAttempt > existing.runAttempt) existing.runAttempt = record.runAttempt
+    if (record.createdAt > existing.createdAt) existing.createdAt = record.createdAt
+  }
+  const executions = [...byRun.values()]
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .slice(0, requiredRuns)
   const failures = []

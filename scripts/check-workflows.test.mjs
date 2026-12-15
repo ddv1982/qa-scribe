@@ -257,6 +257,7 @@ test('Linux quality stays unconditional, E2E and platform jobs gate on changes, 
   }
   assert.equal(jobs['e2e-linux'].needs, 'changes')
   assert.equal(jobs['e2e-linux'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
+  assert.deepEqual(jobs['e2e-linux'].strategy, { 'fail-fast': false, matrix: { shard: [1, 2] } })
   assert.equal(jobs['e2e-macos'].needs, 'changes')
   assert.equal(jobs['e2e-macos'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
   assert.equal(jobs['e2e-macos']['continue-on-error'], true)
@@ -295,6 +296,7 @@ test('release validation uses the protected Linux quality environment and budget
   const gate = job => job.steps.find(step => step.uses === '$/.github/actions/validate-build')
   assert.equal(gate(release).with['runner-class'], gate(ci).with['runner-class'])
   assert.equal(gate(release).with['expected-tag'], '${{ needs.release-context.outputs.tag }}')
+  assert.equal(gate(release).with['built-app-e2e'], 'false')
   const dependencies = job => job.steps.find(step => step.name === 'Install Linux Tauri desktop dependencies')
   assert.equal(dependencies(ci).uses, '$/.github/actions/install-linux-validation-deps')
   assert.deepEqual(dependencies(release), dependencies(ci))

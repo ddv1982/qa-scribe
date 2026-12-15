@@ -41,6 +41,31 @@ function editorRichContentInvocations(temporaryRoot, artifacts) {
   }))
 }
 
+export function shardWdioInvocationPlan(plan, shardSpec) {
+  const trimmed = shardSpec?.trim()
+  if (!trimmed) return plan
+  const match = /^(\d+)\/(\d+)$/.exec(trimmed)
+  if (!match) throw new Error(`Invalid QA_SCRIBE_E2E_SHARD value "${trimmed}": expected "<index>/<total>" (for example "1/2")`)
+  const index = Number(match[1])
+  const total = Number(match[2])
+  if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || index < 1 || index > total) {
+    throw new Error(`Invalid QA_SCRIBE_E2E_SHARD value "${trimmed}": expected 1 <= index <= total`)
+  }
+  const units = []
+  const unitByRootId = new Map()
+  for (const invocation of plan) {
+    const rootId = invocation.restartOf ?? invocation.id
+    let unit = unitByRootId.get(rootId)
+    if (!unit) {
+      unit = []
+      unitByRootId.set(rootId, unit)
+      units.push(unit)
+    }
+    unit.push(invocation)
+  }
+  return units.filter((_, unitIndex) => unitIndex % total === index - 1).flat()
+}
+
 export function createWdioInvocationPlan(environment, temporaryRoot, artifacts, platform = process.platform) {
   const requestedSpec = environment.QA_SCRIBE_E2E_SPEC?.trim()
   const requestedScenario = environment.QA_SCRIBE_E2E_SCENARIO?.trim()
@@ -180,7 +205,7 @@ export function createWdioInvocationPlan(environment, temporaryRoot, artifacts, 
       }
     }
   }
-  return plan
+  return shardWdioInvocationPlan(plan, environment.QA_SCRIBE_E2E_SHARD)
 }
 
 // Written only by the WDIO Mocha lifecycle hook, never inferred from console output.
@@ -274,6 +299,7 @@ export function runE2e(environment = process.env, { spawnSyncImpl = spawnSync } 
       runnerClass: environment.QA_SCRIBE_STARTUP_RUNNER_CLASS || `${process.platform}-${process.arch}`,
       runId: environment.GITHUB_RUN_ID ?? null,
       runAttempt: Number(environment.GITHUB_RUN_ATTEMPT || 1),
+      shard: environment.QA_SCRIBE_E2E_SHARD?.trim() || null,
       status, exitCode: status === 'running' ? null : result.status, signal: result.signal,
       plannedInvocations: invocations.map(({ id }) => id),
       invocations: result.results.map(({ id, status, signal }) => ({ id, status, signal })),
