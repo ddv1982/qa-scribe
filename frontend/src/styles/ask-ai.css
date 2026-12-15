@@ -8,9 +8,11 @@
   container-name: session-workspace;
 }
 .center-workspace:has(> .session-context-header) > .session-content { overflow: hidden; }
-.session-document-area { flex: 1; min-width: 0; min-height: 0; overflow: auto; container: note-column / inline-size; }
-.session-document-area:has(> .collection-view) { display: flex; flex-direction: column; overflow: hidden; }
-.session-document-area > .collection-view { flex: 1; min-height: 0; overflow: auto; }
+.session-document-area { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: auto; container: note-column / inline-size; }
+.session-document-area:has(> .collection-view),
+.session-document-area:has(> .narrow-pane-return) { overflow: hidden; }
+.session-document-area > .collection-view,
+.session-document-area:has(> .narrow-pane-return) > :not(.narrow-pane-return) { flex: 1; height: auto; min-height: 0; overflow: auto; }
 .session-document-area[hidden], .side-panel[hidden] { display: none; }
 /* A panel on the right of the document area: Ask AI, or the Note beside a new draft (session-content--side-panel). */
 .side-panel {
@@ -44,9 +46,6 @@
   display: none;
 }
 .narrow-pane-return {
-  position: sticky;
-  top: 0;
-  z-index: 4;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
