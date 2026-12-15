@@ -104,6 +104,9 @@ async function main() {
       process.kill(-record.pgid, signal)
       return true
     } catch (error) {
+      // Darwin can return EPERM for a group between successful termination and reaping.
+      // Keep probing until ESRCH or the cleanup deadline. Real signal failures still fail.
+      if (process.platform === 'darwin' && signal === 0 && error.code === 'EPERM') return true
       if (error.code === 'ESRCH') record.gone = true
       else {
         cleanupFailed = true

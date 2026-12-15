@@ -18,7 +18,7 @@ test('cleanup verification refuses a live debug listener', async () => {
 })
 
 test('disposable setup copies linked installation bytes before owning its SDK link', () => {
-  const root = mkdtempSync(join(tmpdir(), 'native-editor-setup-'))
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'native-editor-setup-'))
   try {
     const source = join(root, 'source'); const project = join(root, 'project'); const store = join(root, 'store')
     const modules = join(source, 'frontend/node_modules'); const native = join(modules, `@tsc-rs/${process.platform}-${process.arch}`)
