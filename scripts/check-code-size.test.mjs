@@ -11,6 +11,8 @@ test('physicalLineCount handles final newlines without inventing a line', () => 
   assert.equal(physicalLineCount('one\ntwo\n'), 2)
   assert.equal(physicalLineCount('one\ntwo'), 2)
   assert.equal(physicalLineCount(''), 0)
+  assert.equal(physicalLineCount('fn a() {}\n#[cfg(test)]\nmod tests {\n  fn t() {}\n}\n', 'src/lib.rs'), 1)
+  assert.equal(physicalLineCount('fn a() {}\n#[cfg(test)]\nmod tests;\n', 'src/lib.rs'), 3)
 })
 
 test('inspectCodeSize reports watch files and fails unapproved oversized files', () => {

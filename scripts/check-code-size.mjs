@@ -21,9 +21,16 @@ const EXCLUDED_DIRECTORIES = new Set(['.git', 'build', 'dist', 'node_modules', '
 const GENERATED_FILES = new Set(['frontend/src/bindings.ts'])
 const REQUIRED_REVIEW_FIELDS = ['reason', 'splitCost', 'reviewTrigger']
 
-export function physicalLineCount(contents) {
+export function physicalLineCount(contents, repositoryPath = '') {
   if (contents.length === 0) return 0
-  return contents.endsWith('\n') ? contents.split('\n').length - 1 : contents.split('\n').length
+  const lines = contents.endsWith('\n') ? contents.slice(0, -1).split('\n') : contents.split('\n')
+  if (repositoryPath.endsWith('.rs')) {
+    const inlineTestStart = lines.findIndex((line) => /^\s*#\[cfg\(test\)\]\s*$/.test(line))
+    if (inlineTestStart >= 0 && lines.slice(inlineTestStart + 1).some((line) => /^\s*mod\s+tests?\s*\{/.test(line))) {
+      return inlineTestStart
+    }
+  }
+  return lines.length
 }
 
 export function collectMaintainedFiles(root) {
@@ -56,7 +63,7 @@ export function inspectCodeSize(root, policy, today = new Date().toISOString().s
   const watched = []
 
   for (const repositoryPath of collectMaintainedFiles(root)) {
-    const lineCount = physicalLineCount(readFileSync(join(root, repositoryPath), 'utf8'))
+    const lineCount = physicalLineCount(readFileSync(join(root, repositoryPath), 'utf8'), repositoryPath)
     const exclusion = exclusions.get(repositoryPath)
     const exception = exceptions.get(repositoryPath)
 

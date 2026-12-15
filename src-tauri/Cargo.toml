@@ -15,7 +15,7 @@ chrono.workspace = true
 flate2 = "1.1.9"
 percent-encoding = "2.3.2"
 tempfile = "3.27.0"
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+image.workspace = true
 json5 = "0.4"
 qa-scribe-core.workspace = true
 serde.workspace = true

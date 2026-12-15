@@ -17,6 +17,7 @@ build/macos/*
 !build/macos/AppIcon.iconset/*.png
 !build/entitlements.mac.plist
 artifacts/
+logs/
 .DS_Store
 *.log
 *.tsbuildinfo
