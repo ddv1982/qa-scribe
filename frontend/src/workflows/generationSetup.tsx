@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { Field } from '../components/Field'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { GenerateAiActionKind, ProviderDefaultOrigin, TestwareDepth, TestwareGenerationPreferences, TestwareOutputFormat } from '../tauri'
@@ -102,7 +102,7 @@ export function GenerationSetup({
                 title={preset.description}
                 onClick={() => update({ technique: preset.id })}
               >
-                <span>{preset.shortLabel}</span>
+                <span>{testwarePreferences.technique === preset.id ? <Check size={14} aria-hidden="true" /> : null}{preset.shortLabel}</span>
                 <strong>{preset.bestFor}</strong>
               </button>
             ))}

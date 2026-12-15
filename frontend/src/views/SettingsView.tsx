@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ActionButton } from '../components/ActionButton'
 import { SaveSettingsButton } from '../components/Common'
 import { ModelCombobox, ProviderGlyph } from '../components/ModelSelector'
+import { Field } from '../components/Field'
 import { ThemeToggle } from '../components/ThemeToggle'
 import {
   effectiveSelection,
@@ -166,22 +167,23 @@ export function SettingsView({
                 <p className="eyebrow">AI</p>
                 <h2>Generation defaults</h2>
               </div>
-              <ActionButton variant="secondary" type="button" aria-label="Refresh CLI configuration" title="Refresh CLI configuration" disabled={busyAction !== null} onClick={() => void onRefreshProviderStatus()}>
+              <ActionButton variant="secondary" type="button" aria-label="Refresh CLI configuration" disabled={busyAction !== null} onClick={() => void onRefreshProviderStatus()}>
                 {providerDiscoveryState === 'refreshing' ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
                 Refresh
               </ActionButton>
             </div>
 
             <div className="ai-execution-grid" role="group" aria-label="AI execution choices">
-              <div className="ai-choice-card ai-provider-field">
-                <div className="ai-choice-heading">
-                  <span className="ai-choice-icon"><ProviderGlyph provider={defaultProvider} /></span>
-                  <span>
-                    <strong>Provider</strong>
-                    <small>CLI runtime</small>
+              <div className="ai-choice-card">
+                <Field className="ai-choice-control" label={(
+                  <span className="ai-choice-heading">
+                    <span className="ai-choice-icon"><ProviderGlyph provider={defaultProvider} /></span>
+                    <span>
+                      <strong>Provider</strong>
+                      <small>CLI runtime</small>
+                    </span>
                   </span>
-                </div>
-                <label className="select-shell ai-choice-control">
+                )}>
                   <select
                     aria-label="Default AI provider"
                     value={defaultProvider}
@@ -200,14 +202,14 @@ export function SettingsView({
                       </option>
                     ))}
                   </select>
-                </label>
+                </Field>
                 <p className="ai-choice-note">
                   <span className={`status-dot ${providerStateClass(defaultProviderStatus?.status)}`} />
                   {defaultProviderStatus ? providerStateLabel(defaultProviderStatus.status) : 'Checking availability'}
                 </p>
               </div>
 
-              <div className="ai-execution-field ai-choice-card">
+              <div className="ai-choice-card">
                 <ModelCombobox
                   models={modelOptions}
                   value={defaultModel}
@@ -230,15 +232,16 @@ export function SettingsView({
                 ) : null}
               </div>
 
-              <div className="ai-execution-field ai-choice-card">
-                <div className="ai-choice-heading">
-                  <span className="ai-choice-icon"><BrainCircuit size={17} /></span>
-                  <span>
-                    <strong>Reasoning</strong>
-                    <small>Thinking depth</small>
+              <div className="ai-choice-card">
+                <Field className="ai-choice-control" label={(
+                  <span className="ai-choice-heading">
+                    <span className="ai-choice-icon"><BrainCircuit size={17} /></span>
+                    <span>
+                      <strong>Reasoning</strong>
+                      <small>Thinking depth</small>
+                    </span>
                   </span>
-                </div>
-                <label className="select-shell ai-choice-control">
+                )}>
                   <select
                     aria-label="Reasoning"
                     aria-describedby="reasoning-default-description"
@@ -248,15 +251,15 @@ export function SettingsView({
                   >
                     <option value="">{snapshot?.reasoningEffort.value
                       ? `CLI default · ${snapshot.reasoningEffort.value}`
-                      : 'Use model/CLI default'}</option>
-                    <option value="model-recommended">Use model recommendation</option>
+                      : 'CLI default'}</option>
+                    <option value="model-recommended">Model recommendation</option>
                     {reasoningOptions.map((effort) => (
                       <option key={effort} value={effort}>
                         {reasoningLabel(effort)}
                       </option>
                     ))}
                   </select>
-                </label>
+                </Field>
                 <p className="field-description" id="reasoning-default-description">
                   {defaultValueDescription('reasoning', Boolean(reasoningEffort), snapshot, providerDiscoveryState)}
                 </p>

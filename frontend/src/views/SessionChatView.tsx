@@ -415,7 +415,7 @@ export function SessionChatView(props: SessionChatViewProps) {
             {retryable && !submitted && composer.trim() && !composerImages.length && !locked ? <ActionButton variant="quiet" type="button" onClick={() => onSetComposer('')}>Clear draft</ActionButton> : null}
             {retryable && !submitted ? <ActionButton variant="secondary" type="button" disabled={Boolean(retryReason)} aria-describedby={`${id}-retry-reason`} onClick={() => { if (!retryReason) void onRetry() }}>Retry response</ActionButton> : null}
             <div className="chat-send-buttons">
-            <ActionButton variant="secondary" type="button" iconOnly icon={Paperclip} aria-label="Attach images"
+            <ActionButton variant="quiet" type="button" iconOnly icon={Paperclip} aria-label="Attach images"
               title="Attach up to 4 images, 10 MiB each" disabled={attachmentsLocked} onClick={() => fileInput.current?.click()} />
             {!testRun && !submitted && props.onSuggestEdit ? <ActionButton variant="secondary" type="button" disabled={Boolean(sendReason)}
               onClick={() => { if (!sendReason) void props.onSuggestEdit?.(null) }}>Suggest edit</ActionButton> : null}

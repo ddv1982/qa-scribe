@@ -15,7 +15,8 @@
   --font-size-lg: 15px; /* editor body */
   --font-size-xl: 17px;
   --font-size-2xl: 20px;
-  --font-size-3xl: 24px; /* page + Session titles */
+  --font-size-3xl: 24px;
+  --font-size-title: 30px;
   --leading-tight: 1.25;
   --leading-normal: 1.45;
   --leading-relaxed: 1.6;
@@ -43,6 +44,7 @@
   --control-sm: 28px;
   --control-md: 32px;
   --control-lg: 36px;
+  --control-touch: 44px;
 
   /* ---- motion ---- */
   --duration-fast: 150ms;
@@ -51,11 +53,12 @@
   --delay-tooltip: 400ms; /* a hover message waits this long, so passing over a button shows nothing */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
-  /* ---- light theme: paper sheet on a desk, ink actions, highlighter for "you are here" ---- */
-  --surface-base: #eceeea;
-  --surface-panel: #f5f6f2;
+  /* Light theme */
+  --surface-base: #eeeee9;
+  --surface-panel: #f6f6f2;
   --surface-raised: #fcfcf9;
-  --surface-sunken: #f1f2ee;
+  --surface-sunken: #f2f2ed;
+  --surface-control: #edede8;
   --surface-overlay: #ffffff;
 
   --text-primary: #1a201d;
@@ -68,10 +71,14 @@
   --border-default: rgba(26, 32, 29, 0.14);
   --border-strong: rgba(26, 32, 29, 0.26);
 
-  /* The one accent: where you are, the main action, links and keyboard focus. */
+  /* Teal marks navigation and actions. Lavender identifies AI tools. */
   --accent: #0f6e5c;
+  --ai: #705397;
+  --ai-tint: #f0ebf7;
+  --field-focus-border: #65696f;
+  --field-focus-surface: var(--surface-overlay);
+  --focus-ring: #3f444b;
   --accent-tint: color-mix(in oklab, var(--accent) 7%, var(--surface-raised));
-  --accent-border: color-mix(in oklab, var(--accent) 30%, var(--border-default));
   --on-accent: #ffffff;
 
   --mark: #fff1ad;
@@ -79,14 +86,9 @@
   --brand-highlight: #ffe15c;
   --on-mark: #1a201d;
   --surface-tint: color-mix(in oklab, var(--text-primary) 7%, transparent);
-  /* The one selection colour: a quiet tint, so the highlighter stays the only yellow. */
-  --surface-selected: color-mix(in oklab, var(--text-primary) 11%, transparent);
-  /* A focused text field turns its own border the accent colour. No outline and no halo. */
-  --field-focus-border: var(--accent);
-  /* The one keyboard focus ring colour. */
-  --focus-ring: var(--accent);
+  --surface-selected: color-mix(in oklab, var(--text-primary) 10%, transparent);
 
-  --success: #17693a;
+  --success: #29653f;
   --success-hover: color-mix(in oklab, var(--success) 88%, #000);
   --success-tint: color-mix(in oklab, var(--success) 10%, var(--surface-raised));
   --warning: #92570a;
@@ -104,21 +106,16 @@
   --action-danger-hover: #931c15;
   --action-danger-tint: #f8e9e6;
 
-  /* Panels in a document: a tinted block, a coloured edge and a label per kind. */
+  /* Panels in a document: a tint and a label per kind. */
   --panel-note-surface: #f0f1ed;
-  --panel-note-border: #7d8781;
   --panel-note-label: var(--text-secondary);
   --panel-info-surface: #e9f2ef;
-  --panel-info-border: var(--accent);
   --panel-info-label: var(--accent);
   --panel-success-surface: #e9f2ec;
-  --panel-success-border: var(--success);
   --panel-success-label: var(--success);
   --panel-warning-surface: #f7f0e4;
-  --panel-warning-border: var(--warning);
   --panel-warning-label: var(--warning);
   --panel-error-surface: #f9eceb;
-  --panel-error-border: var(--danger);
   --panel-error-label: var(--danger);
 
   --backdrop: rgba(9, 13, 20, 0.4);
@@ -141,11 +138,12 @@
 }
 
 :root[data-theme="dark"] {
-  --surface-base: #141715;
-  --surface-panel: #191c1a;
-  --surface-raised: #1c201e;
-  --surface-sunken: #171a18;
-  --surface-overlay: #242927;
+  --surface-base: #171716;
+  --surface-panel: #1c1c1b;
+  --surface-raised: #212120;
+  --surface-sunken: #1b1b1a;
+  --surface-control: #2e2e2d;
+  --surface-overlay: #2a2a29;
 
   --text-primary: #e9ede9;
   --text-secondary: #b3bcb6;
@@ -157,31 +155,34 @@
   --border-strong: rgba(255, 255, 255, 0.2);
 
   --accent: #5fd0b4;
+  --ai: #c7afea;
+  --ai-tint: #302939;
+  --field-focus-border: #93979d;
+  --field-focus-surface: #323231;
+  --focus-ring: #d2d5da;
   --accent-tint: color-mix(in oklab, var(--accent) 10%, var(--surface-raised));
-  --accent-border: color-mix(in oklab, var(--accent) 30%, var(--border-default));
   --on-accent: #111412;
 
   /* A soft amber wash: dark mode keeps light text instead of a saturated yellow block. */
   --mark: #45401f;
   --on-mark: #f6efc6;
 
-  --success: #5fcf8d;
+  --success: #8dcea2;
   --success-hover: color-mix(in oklab, var(--success) 88%, #fff);
   --success-tint: color-mix(in oklab, var(--success) 14%, var(--surface-panel));
-  --warning: #f0b24a;
+  --warning: #edb866;
   --warning-tint: color-mix(in oklab, var(--warning) 14%, var(--surface-panel));
-  --danger: #ff8a7a;
+  --danger: #ff9386;
   --danger-hover: color-mix(in oklab, var(--danger) 88%, #fff);
   --danger-tint: color-mix(in oklab, var(--danger) 12%, var(--surface-panel));
 
   --action-primary-hover: #7adcc3;
   --brand-ink: #e9ede9;
-  --brand-paper: #141715;
+  --brand-paper: #171716;
   --action-danger-hover: #ffa698;
   --action-danger-tint: #3a2622;
 
   --panel-note-surface: #222725;
-  --panel-note-border: #7a847e;
   --panel-info-surface: #1b2b27;
   --panel-success-surface: #1c2b22;
   --panel-warning-surface: #2d281d;
@@ -190,7 +191,7 @@
   --backdrop: rgba(2, 4, 8, 0.6);
 
   --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-sheet: none;
   --shadow-md:
     0 4px 12px -2px rgba(0, 0, 0, 0.4),
     0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -258,7 +259,7 @@ button:disabled {
   transition: opacity 0s linear 200ms;
 }
 
-/* One keyboard focus ring for every control. Text fields use the halo below instead. */
+/* Keyboard focus for actions. Fields use their own border. */
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -271,34 +272,17 @@ button:disabled {
   outline: none;
 }
 
-button,
-select {
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+/* Switch theme colours together so text stays legible throughout the change. */
+button:enabled:hover {
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-input,
-textarea {
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-
-/* Text fields show focus persistently (not only keyboard-driven). `:root` lifts this above
-   component field styles such as `.editable-record input`, which reset the border. Checkboxes and
-   radios keep the shared keyboard ring instead, and an invalid field keeps its error border. */
+/* A native field never adds an outline inside its frame. Borderless editors keep the caret. */
 :root :where(input:not([type="checkbox"], [type="radio"]), textarea, select):focus {
   outline: none;
-}
-:root :where(input:not([type="checkbox"], [type="radio"]), textarea, select):focus:where(:not([aria-invalid="true"])) {
   border-color: var(--field-focus-border);
-  box-shadow: 0 0 0 1px var(--field-focus-border);
 }
-:root :where(input:not([type="checkbox"], [type="radio"]), textarea, select)[aria-invalid="true"]:focus {
+
+:root :is(input, textarea, select)[aria-invalid="true"] {
   border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
 }

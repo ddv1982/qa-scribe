@@ -3,7 +3,6 @@ import { useId } from 'react'
 import { ModelCombobox } from './ModelSelector'
 import type { ProviderDescriptor } from '../tauri'
 import { originSummary } from '../settings/defaults'
-import '../styles/model-selection.css'
 
 export function NextModelSelection({ provider, value, pending, disabled, catalogEnabled, onChange }: {
   provider: ProviderDescriptor | null

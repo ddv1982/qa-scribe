@@ -1,6 +1,6 @@
 # ADR 0011: One accent colour and a shared component set
 
-**Status:** Accepted
+**Status:** Accepted. The colour and focus guidance was revised on 2026-12-16.
 
 **Date:** 2026-11-12
 
@@ -15,9 +15,11 @@ screen, across 4,000 lines of CSS and about 240 one-off class names.
 ## Decision
 
 1. **Accent.** The accent is teal-green: `#0f6e5c` in light mode and `#5fd0b4`
-   in dark mode. It marks the main action, links, keyboard focus and the
-   focused border of a text field. Green, amber and red stay reserved for
-   results and severity. The app mark keeps its ink square.
+   in dark mode. It marks the main action, links and navigation. Lavender
+   identifies AI tools. Green, amber and red communicate results and severity.
+   Focus uses a neutral border on fields and a neutral keyboard ring on actions.
+   This distinguishes focus from selection and avoids nested rings when a field
+   contains multiple controls. The app mark keeps its ink square.
 2. **Shared components.** Screens are built from the components listed in
    [the UI standard](../design/ui-standard.md). They live in
    `frontend/src/components`, and their styles live in `frontend/src/styles`,

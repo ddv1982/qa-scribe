@@ -148,7 +148,7 @@ export function defaultValueDescription(
   if (detected) return source ? `CLI default from ${source}.` : 'CLI default detected.'
   if (snapshot?.state === 'providerManaged') return 'The CLI chooses this when generation starts.'
   if (snapshot?.state === 'unavailable') return 'Provider unavailable · CLI-default intent preserved.'
-  return 'The CLI chooses this at run time; the current value could not be inspected.'
+  return 'The CLI decides at run time. Its current default is unknown.'
 }
 
 export function discoveryStatusIcon(state: ProviderDiscoveryUiState) {

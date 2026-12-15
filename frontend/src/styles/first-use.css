@@ -11,7 +11,7 @@
   padding: 0 var(--space-2);
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -30,7 +30,7 @@
 .first-use-dialog p, .first-use-dialog li { line-height: var(--leading-relaxed); }
 .first-use-dialog p { margin: var(--space-2) 0; }
 .first-use-dialog ol, .first-use-dialog ul { padding-left: var(--space-5); }
-.first-use-dialog details { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
+.first-use-dialog details { padding-block: var(--space-1); }
 .first-use-dialog summary { font-weight: 600; cursor: pointer; }
 .first-use-dialog code, .feedback-url input { overflow-wrap: anywhere; }
 .first-use-dialog figure { margin: var(--space-3) 0; }
@@ -48,8 +48,8 @@
   padding: var(--space-2);
   padding-right: calc(var(--control-lg) + var(--space-2));
   color: var(--text-primary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
+  background: var(--surface-control);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
 @media (max-width: 760px) {

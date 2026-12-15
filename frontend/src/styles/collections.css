@@ -52,36 +52,6 @@
   margin-left: auto;
 }
 
-.segmented-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--surface-sunken);
-  border-radius: var(--radius-md);
-}
-
-.segmented-tabs button {
-  min-height: var(--control-sm);
-  padding: 0 var(--space-3);
-  color: var(--text-secondary);
-  font-weight: 500;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.segmented-tabs button.active {
-  color: var(--text-primary);
-  font-weight: 600;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
-}
-
-.segmented-tabs button:hover:not(.active) {
-  color: var(--text-primary);
-}
-
 .record-meta-line {
   margin: 0;
   color: var(--text-secondary);
@@ -158,65 +128,35 @@
 }
 
 .collection-search {
-  display: flex;
   flex: 1 1 180px;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
   height: var(--control-lg);
-  padding: 0 var(--space-3);
-  color: var(--text-tertiary);
-  background: var(--surface-sunken);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-}
-
-.collection-search:focus-within {
-  border-color: var(--field-focus-border);
-  box-shadow: 0 0 0 1px var(--field-focus-border);
-}
-
-.collection-search input {
-  width: 100%;
-  min-width: 0;
-  color: var(--text-primary);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  outline: 0;
-}
-
-.collection-search input:focus {
-  border: 0;
-  box-shadow: none;
 }
 
 .collection-sort {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--control-lg);
-  padding: 0 var(--space-3);
+  padding-left: var(--space-3);
   color: var(--text-secondary);
-  border: 1px solid var(--border-default);
+  font-size: var(--font-size-sm);
+  background: var(--surface-control);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
 
-/* WebKitGTK paints native select chrome for a transparent background, so give it the sheet colour. */
-.collection-sort:focus-within {
-  border-color: var(--field-focus-border);
-  box-shadow: 0 0 0 1px var(--field-focus-border);
-}
-
 .collection-sort select {
+  flex: auto;
+  min-width: 0;
+  height: calc(var(--control-lg) - 2px);
   color: var(--text-primary);
-  background-color: var(--surface-raised);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  background-color: var(--surface-control);
   border: 0;
-}
-
-.collection-sort select:focus {
-  border: 0;
-  box-shadow: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
 .collection-toolbar > p {
@@ -258,7 +198,7 @@
 .record-master-list {
   display: grid;
   align-content: start;
-  gap: 1px;
+  gap: var(--space-1);
   max-height: min(66vh, 720px);
   /* Room for the focus ring inside the scroll container. */
   padding: 2px;
@@ -287,7 +227,10 @@
   background: var(--surface-selected);
 }
 
+.record-master-list > button.active strong { font-weight: 650; }
+
 .record-master-list strong {
+  font-weight: 500;
   overflow: hidden;
   font-size: var(--font-size-md);
   text-overflow: ellipsis;
@@ -319,14 +262,6 @@
   border: 0;
 }
 
-.editable-record,
-.template-field,
-.settings-grid section {
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-}
-
 .editable-record {
   display: grid;
   align-content: start;
@@ -338,9 +273,9 @@
 .record-title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 23px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  font-size: var(--font-size-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
 }
 
 /* Focus moves here to announce a newly generated record; it is not a control. */
@@ -366,7 +301,8 @@
 .rich-record-editor-field {
   display: grid;
   min-height: 260px;
-  border: 1px solid var(--border-default);
+  background: var(--surface-panel);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -375,7 +311,7 @@
   min-height: 44px;
   margin-left: 0;
   padding: var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
 }
 
 .rich-record-editor-field .rich-editor {
@@ -384,6 +320,7 @@
 }
 
 .rich-record-preview-field {
+  background: transparent;
   min-height: 180px;
   border: 0;
   border-radius: 0;
@@ -467,8 +404,8 @@
   min-width: 0;
 }
 .record-title-row > * { grid-column: 1; }
-/* Centred on the first title line (23px at 1.2) without making that line taller; beside the edit-mode input it sits level. */
-.record-title-row > .copy-controls { grid-column: 2; grid-row: 1; margin-block: calc((23px * 1.2 - var(--control-lg)) / 2); }
+/* Centre the copy icons on the first title line without making that line taller. */
+.record-title-row > .copy-controls { grid-column: 2; grid-row: 1; margin-block: calc((var(--font-size-2xl) * var(--leading-tight) - var(--control-lg)) / 2); }
 .record-title-row:has(> input) > .copy-controls { margin-block: 0; }
 .record-title-row > .copy-error { grid-column: 1 / -1; }
 
@@ -492,57 +429,44 @@
   font-weight: 600;
 }
 
-.template-grid,
 .settings-grid {
   display: grid;
+  gap: var(--space-8);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+}
+
+.settings-grid > section {
+  display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  scroll-margin-top: calc(2 * var(--control-lg) + var(--space-6));
+}
+
+.settings-grid h2 {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
 }
 
 .template-grid {
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
 }
 
 .template-field {
   display: grid;
+  min-width: 0;
   gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.template-field span,
-.settings-grid h2 {
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
   font-weight: 600;
-}
-
-.template-field textarea {
-  min-height: 260px;
-  padding: var(--space-3);
-  resize: vertical;
-  line-height: var(--leading-normal);
-}
-
-.settings-grid {
-  grid-template-columns: minmax(240px, 0.8fr) minmax(320px, 1.2fr);
-  align-items: start;
-}
-
-.settings-view .settings-grid section {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-}
-
-.settings-view .settings-grid h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--font-size-lg);
-  font-weight: 650;
-  line-height: var(--leading-tight);
 }
 
 .settings-section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -559,6 +483,7 @@
 
 .settings-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -571,12 +496,13 @@
 .settings-note {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }
 
 .read-source-fieldset {
   display: grid;
+  min-width: 0;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -635,118 +561,35 @@
   padding: 2px 0 0;
 }
 
-.settings-view .settings-grid textarea {
+.settings-grid textarea {
   min-height: 150px;
   padding: var(--space-3);
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: var(--leading-normal);
   resize: vertical;
 }
 
-.settings-view .wide-setting textarea {
-  font-family: inherit;
-}
+.template-grid textarea { min-height: 230px; }
 
-.provider-lines {
-  display: grid;
-  gap: 0;
-  overflow: hidden;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-}
-
-.ai-execution-settings {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.settings-view .ai-execution-settings {
-  gap: var(--space-4);
-}
+.provider-lines { display: grid; }
 
 .ai-execution-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 0;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-}
-
-.ai-execution-field {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.ai-provider-field {
-  align-self: start;
+  align-items: start;
+  gap: var(--space-5);
 }
 
 .ai-choice-card {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  align-self: stretch;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  background: transparent;
-  border: 0;
-  border-right: 1px solid var(--border-default);
-  border-radius: 0;
-}
-
-.ai-choice-card:last-child {
-  border-right: 0;
-}
-
-.ai-choice-heading {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
-}
-
-.ai-choice-heading > span:last-child {
-  display: grid;
-  gap: 2px;
   min-width: 0;
 }
 
-.ai-choice-heading strong {
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
-  font-weight: 650;
-  line-height: var(--leading-tight);
-}
-
-.ai-choice-heading small {
-  color: var(--text-secondary);
+.ai-choice-card > .action-button {
+  justify-self: start;
+  padding-inline: var(--space-2);
   font-size: var(--font-size-sm);
-  line-height: var(--leading-tight);
-}
-
-.ai-choice-icon {
-  display: grid;
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  color: var(--text-secondary);
-}
-
-.ai-choice-control {
-  width: 100%;
-  height: 42px;
-  padding-inline: var(--space-3);
-  background: var(--surface-raised);
-}
-
-.ai-choice-control select {
-  min-width: 0;
-  width: 100%;
-  font-weight: 650;
 }
 
 .ai-choice-note,
@@ -764,14 +607,13 @@
 }
 
 .ai-choice-note .status-dot {
-  margin-top: 5px;
+  margin: var(--space-1) 0 0;
 }
 
 .execution-overview {
   display: grid;
   overflow: hidden;
   background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
 }
 
@@ -781,35 +623,25 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--surface-raised);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--surface-panel);
 }
 
 .execution-status-icon {
   display: grid;
-  width: 32px;
-  height: 32px;
   place-items: center;
   color: var(--text-secondary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
 }
 
 .execution-overview.ready .execution-status-icon {
   color: var(--success);
-  background: var(--success-tint);
-  border-color: color-mix(in oklab, var(--success) 28%, var(--border-default));
 }
 
 .execution-overview.stale .execution-status-icon {
   color: var(--warning);
-  background: var(--warning-tint);
 }
 
 .execution-overview.error .execution-status-icon {
   color: var(--danger);
-  background: var(--danger-tint);
 }
 
 .execution-status-row > div {
@@ -848,7 +680,7 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-4);
-  background: var(--accent-tint);
+  background: var(--surface-panel);
 }
 
 .execution-run-heading {
@@ -871,11 +703,7 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--accent);
-  background: color-mix(in oklab, var(--surface-raised) 82%, transparent);
-  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--border-default));
-  border-radius: var(--radius-md);
+  color: var(--text-secondary);
 }
 
 .execution-value > span {
@@ -914,9 +742,9 @@
   background: var(--danger-tint);
 }
 
-.cli-details {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border-subtle);
+.cli-details summary {
+  width: fit-content;
+  min-height: var(--control-md);
 }
 
 .cli-details summary,
@@ -958,61 +786,11 @@
   white-space: normal;
 }
 
-.settings-view .select-shell {
-  height: var(--control-lg);
-  background: var(--surface-raised);
-}
-
-.settings-view .ai-choice-control {
-  height: 42px;
-}
-
-.settings-view .select-shell span {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--leading-tight);
-}
-
-.settings-view .select-shell select {
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-}
-
-.settings-view .model-combobox-control {
-  background: var(--surface-raised);
-}
-
-.settings-view .template-field {
-  gap: var(--space-2);
-  padding: var(--space-3);
-}
-
-.settings-view .template-field span {
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-}
-
-.settings-view .template-field textarea {
-  min-height: 230px;
-  background: var(--surface-sunken);
-}
-
 .provider-lines article {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border-default);
-  border-radius: 0;
-}
-
-.provider-lines article:last-child {
-  border-bottom: 0;
+  padding: var(--space-2) 0;
 }
 
 .provider-lines article > div {
@@ -1076,10 +854,7 @@
   margin-top: 6px;
 }
 
-.ai-execution-settings:focus {
-  outline: 0;
-  box-shadow: 0 0 0 2px var(--accent-tint), var(--shadow-sm);
-}
+.ai-execution-settings:focus-visible { outline-offset: var(--space-1); }
 
 .status-dot.ready {
   background: var(--success);
@@ -1142,7 +917,7 @@
 
 /* The toggle for the panel beside the draft sits right of Copy, level with it. */
 .creation-composer > .record-title-row:has(> .creation-note-toggle) { grid-template-columns: minmax(0, 1fr) auto auto; }
-.creation-composer > .record-title-row > .creation-note-toggle { grid-column: 3; grid-row: 1; margin-block: calc((23px * 1.2 - var(--control-lg)) / 2); }
+.creation-composer > .record-title-row > .creation-note-toggle { grid-column: 3; grid-row: 1; margin-block: calc((var(--font-size-2xl) * var(--leading-tight) - var(--control-lg)) / 2); }
 
 /* The panel beside a new draft (CreationNotePanel, a side-panel): the Note or a saved record, read-only, scrolling on its own. */
 /* Under Write its header is the labelled choice of what shows, a field like any other; Close lines up with the field. */

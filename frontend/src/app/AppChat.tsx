@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
-import { PanelLeft, SlidersHorizontal, X } from 'lucide-react'
+import { PanelLeft, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { ActionButton } from '../components/ActionButton'
 import { NextModelSelection } from '../components/NextModelSelection'
 import { ProviderSelect } from '../components/ProviderSelect'
@@ -183,10 +183,10 @@ function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actio
       onKeyDown={resize.onKeyDown}
       onDoubleClick={resize.resetWidth}
     />
-    <header className="side-panel-header ask-ai-header"><h2>Ask AI</h2><div className="ask-ai-header-actions">
+    <header className="side-panel-header ask-ai-header"><h2><Sparkles size={16} aria-hidden="true" />Ask AI</h2><div className="ask-ai-header-actions">
       {onShowDocument ? <ActionButton variant="quiet" className="side-panel-narrow-toggle" icon={PanelLeft} onClick={onShowDocument}>Document</ActionButton> : null}
       {actions}
-      <ActionButton variant="secondary" iconOnly icon={X} aria-label="Close Ask AI" onClick={onClose} />
+      <ActionButton variant="quiet" iconOnly icon={X} aria-label="Close Ask AI" tooltip="Close Ask AI" tooltipAlign="end" onClick={onClose} />
     </div></header>
     <section className="chat-context-card" aria-label="Chat source"><div><span className="eyebrow">{eyebrow}</span>{source}</div></section>
     {children}

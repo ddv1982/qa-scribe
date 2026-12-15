@@ -365,6 +365,15 @@ function TableControls({ editor, unavailable, controlsId, activeControlId, onAct
   )
 }
 
+// The toolbar wraps, so any button can end up at either edge.
+function alignToolbarHint(button: HTMLButtonElement) {
+  const toolbar = button.closest('[role="toolbar"]')?.getBoundingClientRect()
+  if (!toolbar) return
+  const rect = button.getBoundingClientRect()
+  button.dataset.tooltipAlign = rect.left - toolbar.left < 72 ? 'start'
+    : toolbar.right - rect.right < 72 ? 'end' : 'center'
+}
+
 function ToolbarButton({
   controlId,
   activeControlId,
@@ -401,11 +410,15 @@ function ToolbarButton({
       tabIndex={activeControlId === controlId ? 0 : -1}
       type="button"
       aria-label={label}
-      title={shortcut ? `${label} (${shortcut})` : label}
+      data-tooltip={shortcut ? `${label} (${shortcut})` : label}
       disabled={disabled}
       aria-pressed={active}
       aria-controls={controlsId}
-      onFocus={() => onActivateControl(controlId)}
+      onPointerEnter={event => alignToolbarHint(event.currentTarget)}
+      onFocus={event => {
+        alignToolbarHint(event.currentTarget)
+        onActivateControl(controlId)
+      }}
       onMouseDown={preserveEditorSelection}
       onClick={command}
     >

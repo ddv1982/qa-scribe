@@ -294,7 +294,18 @@ describe('Native UI polish before/after evidence', () => {
       for (const theme of ['light', 'dark']) {
         const stage = `${width}-${theme}`
         await themeSettings(theme)
-        await (await $('.settings-back-button')).scrollIntoView()
+        const focus = await browser.execute(() => {
+          const field = document.querySelector('select[aria-label="Reasoning"]')
+          const restingBorder = getComputedStyle(field).borderColor
+          field.focus({ preventScroll: true })
+          const style = getComputedStyle(field)
+          return { focused: field === document.activeElement, height: field.getBoundingClientRect().height,
+            shadow: style.boxShadow, outline: style.outlineStyle, restingBorder, border: style.borderColor }
+        })
+        assert.ok(focus.focused && focus.height >= 36, `${stage}: the full Reasoning field must be interactive`)
+        assert.notEqual(focus.border, focus.restingBorder, `${stage}: focus must change the field border`)
+        assert.equal(focus.shadow, 'none', `${stage}: the select must not draw a second focus box`)
+        assert.equal(focus.outline, 'none')
         await snapshot(`settings-${stage}`, width, theme)
         await back()
         await tab('Note')
