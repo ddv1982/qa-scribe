@@ -34,15 +34,17 @@
 
 .collection-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
 }
 
 /* Search, sort and filters share the row with the create action instead of stacking under a heading. */
 .collection-header > .collection-toolbar {
-  flex: 1 1 520px;
+  flex: 1 1 420px;
+  min-width: 0;
   margin-bottom: 0;
 }
 
@@ -147,18 +149,18 @@
 }
 
 .collection-toolbar {
-  display: grid;
-  /* The list toggle leads, search takes the room; any number of filters and the count follow on the same row. */
-  grid-template-columns: auto minmax(220px, 1fr);
-  grid-auto-columns: auto;
-  grid-auto-flow: column;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
   margin-bottom: var(--space-3);
 }
 
 .collection-search {
   display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   height: var(--control-lg);
@@ -221,7 +223,7 @@
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .collection-workspace {

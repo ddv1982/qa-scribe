@@ -158,9 +158,15 @@ function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actio
   eyebrow: string; source: ReactNode; actions?: ReactNode; resize: ReturnType<typeof useSidePanelWidth>
   onShowDocument?: () => void; onClose: () => void; children: ReactNode
 }) {
+  const resizerRef = useRef<HTMLDivElement>(null)
+  const { observePanel } = resize
   const style: CSSProperties | undefined = resize.width ? { '--side-panel-width': `${resize.width}px` } as CSSProperties : undefined
+  useLayoutEffect(() => {
+    if (visible && resizerRef.current?.parentElement) observePanel(resizerRef.current.parentElement)
+  }, [visible, observePanel])
   return <aside ref={panelRef} id={id} style={style} className={`side-panel ask-ai-panel ask-ai-panel--${kind}`} hidden={!visible} inert={!visible} aria-label={label}>
     <div
+      ref={resizerRef}
       className="side-panel-resizer"
       role="separator"
       aria-orientation="vertical"

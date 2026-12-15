@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 
 const STORAGE_KEY = 'qa-scribe-side-panel-width'
 const MIN_WIDTH = 320
@@ -34,6 +34,8 @@ export function useSidePanelWidth() {
   const [width, setWidth] = useState<number | null>(() => readSavedWidth())
   const [measuredWidth, setMeasuredWidth] = useState<number>(DEFAULT_ARIA_WIDTH)
   const [maxWidth, setMaxWidth] = useState<number>(MAX_WIDTH)
+  const observedPanelsRef = useRef<Set<HTMLElement>>(new Set())
+  const observerRef = useRef<ResizeObserver | null>(null)
 
   useEffect(() => {
     if (width === null) return
@@ -45,12 +47,48 @@ export function useSidePanelWidth() {
   }, [width])
 
   const syncFromPanel = useCallback((panel: HTMLElement | null) => {
-    if (!panel) return
+    if (!panel || panel.hidden) return
     const nextMax = effectiveMaxWidth(panel)
     setMaxWidth(nextMax)
     const rendered = Math.round(panel.getBoundingClientRect().width)
     if (rendered > 0) setMeasuredWidth(clampWidth(rendered, nextMax))
   }, [])
+
+  const syncVisiblePanels = useCallback(() => {
+    for (const panel of observedPanelsRef.current) {
+      if (panel.isConnected && !panel.hidden) {
+        syncFromPanel(panel)
+        return
+      }
+    }
+  }, [syncFromPanel])
+
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      syncVisiblePanels()
+    })
+    observerRef.current = observer
+    for (const panel of observedPanelsRef.current) {
+      observer.observe(panel)
+      if (panel.parentElement) observer.observe(panel.parentElement)
+    }
+    syncVisiblePanels()
+    return () => {
+      observer.disconnect()
+      observerRef.current = null
+    }
+  }, [syncVisiblePanels])
+
+  const observePanel = useCallback((panel: HTMLElement | null) => {
+    if (!panel) return
+    if (!observedPanelsRef.current.has(panel)) {
+      observedPanelsRef.current.add(panel)
+      observerRef.current?.observe(panel)
+      if (panel.parentElement) observerRef.current?.observe(panel.parentElement)
+    }
+    syncFromPanel(panel)
+  }, [syncFromPanel])
 
   const onFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
     syncFromPanel(event.currentTarget.parentElement)
@@ -108,15 +146,17 @@ export function useSidePanelWidth() {
 
   const resetWidth = useCallback(() => {
     setWidth(null)
-    setMeasuredWidth(DEFAULT_ARIA_WIDTH)
     try {
       window.localStorage.removeItem(STORAGE_KEY)
     } catch {
       // Ignore storage failures.
     }
-  }, [])
+    window.requestAnimationFrame(() => {
+      syncVisiblePanels()
+    })
+  }, [syncVisiblePanels])
 
   const ariaWidth = width !== null ? clampWidth(width, maxWidth) : clampWidth(measuredWidth, maxWidth)
 
-  return { width, ariaWidth, minWidth: MIN_WIDTH, maxWidth, onFocus, onPointerDown, onKeyDown, resetWidth }
+  return { width, ariaWidth, minWidth: MIN_WIDTH, maxWidth, observePanel, onFocus, onPointerDown, onKeyDown, resetWidth }
 }

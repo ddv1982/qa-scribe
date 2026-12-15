@@ -131,7 +131,7 @@ export function ModelCombobox({
       if (optionCount === 0) return
       event.preventDefault()
       setOpen(true)
-      setActiveIndex((current) => optionIndexForKey(event.key, current, optionCount, disabledOptionIndexes))
+      setActiveIndex(optionIndexForKey(event.key, resolvedActiveIndex, optionCount, disabledOptionIndexes))
       return
     }
 

@@ -44,6 +44,9 @@
   display: none;
 }
 .narrow-pane-return {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;

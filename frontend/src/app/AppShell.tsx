@@ -58,7 +58,10 @@ export function AppShell(c: AppController) {
       : null
   const showNarrowDocument = activeChatKey !== null && narrowPeekKey === activeChatKey
   useEffect(() => {
-    if (showNarrowDocument) narrowReturnButtonRef.current?.focus({ preventScroll: true })
+    if (showNarrowDocument) {
+      narrowReturnButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
+      narrowReturnButtonRef.current?.focus()
+    }
   }, [showNarrowDocument])
   // Under Generate the panel shows only the Note, the source Generate uses; the choice of record comes back under Write.
   const generatingFromNote = shownDraft ? shownCreationMode(shownDraft, creationAiActive(c)) === 'generate' : false
@@ -155,7 +158,10 @@ export function AppShell(c: AppController) {
             noteReadOnly={c.noteReadOnly}
             onRecoverNote={c.sessionChat.onSubmit}
             sessionMode={c.sessionMode}
-            onSetSessionMode={c.setSessionMode}
+            onSetSessionMode={(mode) => {
+              if (mode === 'chat') setNarrowPeekKey(null)
+              c.setSessionMode(mode)
+            }}
             noteHandoffContent={<ChatAddedToNote state={chatState} />}
             activeProviderReason={c.activeProvider?.reason ?? 'Loading provider status'}
             activeProviderAvailable={Boolean(c.savedSettings && c.providerStatus?.providers.some(provider => provider.available))}
