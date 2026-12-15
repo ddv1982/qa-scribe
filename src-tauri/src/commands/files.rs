@@ -2,14 +2,16 @@ pub(crate) mod chat_clipboard;
 use std::io::Cursor;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+#[cfg(test)]
+use qa_scribe_core::attachments::{attachment_file_bytes, attachment_preview_data_url};
 use qa_scribe_core::{
     attachments::{
-        attachment_file_bytes, attachment_preview_data_url, decode_image_data_url,
-        delete_attachment_with_file, import_clipboard_screenshot_data_url,
+        decode_image_data_url, delete_attachment_with_file, encode_attachment_preview_data_url,
+        import_clipboard_screenshot_data_url, read_managed_attachment_bytes,
     },
     domain::Attachment,
 };
-use tauri::{AppHandle, Manager, State, image::Image};
+use tauri::{AppHandle, Manager, image::Image};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::{commands::CommandError, settings::AppState};
@@ -43,13 +45,18 @@ pub async fn import_clipboard_screenshot(
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_attachment(
-    state: State<'_, AppState>,
+pub async fn delete_attachment(
+    app: AppHandle,
     attachment_id: String,
 ) -> Result<bool, CommandError> {
-    let app_data_dir = state.app_data_dir().clone();
-    state
-        .with_service(|service| delete_attachment_with_file(service, &app_data_dir, &attachment_id))
+    attachment_task("Attachment deletion", move || {
+        let state = app.state::<AppState>();
+        let app_data_dir = state.app_data_dir().clone();
+        state.with_service(|service| {
+            delete_attachment_with_file(service, &app_data_dir, &attachment_id)
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -75,9 +82,18 @@ pub async fn get_attachment_preview_data_url(
 ) -> Result<Option<String>, CommandError> {
     attachment_task("Attachment preview", move || {
         let state = app.state::<AppState>();
-        state.with_service(|service| {
-            attachment_preview_data_url(service, state.app_data_dir(), &attachment_id)
-        })
+        let app_data_dir = state.app_data_dir().clone();
+        let Some(attachment) =
+            state.with_service(|service| service.get_attachment(&attachment_id))?
+        else {
+            return Ok(None);
+        };
+        let bytes = read_managed_attachment_bytes(&app_data_dir, &attachment)
+            .map_err(CommandError::from)?;
+        Ok(Some(encode_attachment_preview_data_url(
+            &attachment,
+            &bytes,
+        )))
     })
     .await
 }
@@ -90,10 +106,9 @@ pub async fn copy_attachment_image_to_clipboard(
 ) -> Result<(), CommandError> {
     attachment_task("Attachment clipboard copy", move || {
         let state = app.state::<AppState>();
-        let (attachment, bytes) = state
-            .with_service(|service| {
-                attachment_file_bytes(service, state.app_data_dir(), &attachment_id)
-            })?
+        let app_data_dir = state.app_data_dir().clone();
+        let attachment = state
+            .with_service(|service| service.get_attachment(&attachment_id))?
             .ok_or_else(|| CommandError::not_found("Attachment was not found"))?;
 
         if let Some(mime_type) = &attachment.mime_type
@@ -104,6 +119,8 @@ pub async fn copy_attachment_image_to_clipboard(
             ));
         }
 
+        let bytes = read_managed_attachment_bytes(&app_data_dir, &attachment)
+            .map_err(CommandError::from)?;
         let decoded = decode_attachment_image(&bytes)?;
         let decoded = decoded.to_rgba8();
         let width = decoded.width();

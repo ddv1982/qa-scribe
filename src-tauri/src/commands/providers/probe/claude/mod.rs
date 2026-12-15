@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::{
     commands::providers::{ProviderDiscoveryError, ProviderDiscoveryErrorCode},
-    process_io::{configure_process_group, kill_child_group},
+    process_io::configure_process_group,
     provider_command::{NeutralProviderCwd, apply_provider_path},
 };
 
@@ -154,25 +154,21 @@ pub(super) fn discover_with_cancellation(
     apply_provider_path(&mut command);
     configure_process_group(&mut command);
 
-    let mut child = command.spawn().map_err(|_| {
+    let mut child = super::ProbeChildGuard(command.spawn().map_err(|_| {
         discovery_error(
             ProviderDiscoveryErrorCode::SpawnFailed,
             "Could not start Claude model discovery",
         )
-    })?;
+    })?);
 
-    let Some(mut stdin) = child.stdin.take() else {
-        kill_child_group(&mut child);
-        let _ = child.wait();
+    let Some(mut stdin) = child.0.stdin.take() else {
         return Err(discovery_error(
             ProviderDiscoveryErrorCode::HandshakeFailed,
             "Claude model discovery stdin was unavailable",
         ));
     };
-    let Some(stdout) = child.stdout.take() else {
+    let Some(stdout) = child.0.stdout.take() else {
         drop(stdin);
-        kill_child_group(&mut child);
-        let _ = child.wait();
         return Err(discovery_error(
             ProviderDiscoveryErrorCode::HandshakeFailed,
             "Claude model discovery stdout was unavailable",
@@ -196,8 +192,7 @@ pub(super) fn discover_with_cancellation(
 
     // Always terminate and reap the whole group, including on successful
     // discovery, malformed output, output-limit failure, or timeout.
-    kill_child_group(&mut child);
-    let _ = child.wait();
+    drop(child);
     let _ = reader.join();
 
     result

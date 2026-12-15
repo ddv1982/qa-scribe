@@ -249,8 +249,16 @@ pub struct StartChatJobResult {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_chat(state: State<'_, AppState>, session_id: String) -> Result<ChatState, CommandError> {
-    state.with_service(|service| service.load_chat(&session_id))
+pub async fn get_chat<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    session_id: String,
+) -> Result<ChatState, CommandError> {
+    super::files::attachment_task("Chat load", move || {
+        use tauri::Manager;
+        app.state::<AppState>()
+            .with_service(|service| service.load_chat(&session_id))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -273,29 +281,44 @@ pub fn begin_test_run_chat(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_conversation(
-    state: State<'_, AppState>,
+pub async fn get_conversation<R: tauri::Runtime>(
+    app: AppHandle<R>,
     reference: ChatRef,
 ) -> Result<ChatState, CommandError> {
-    state.with_service(|service| service.read_chat(&reference))
+    super::files::attachment_task("Conversation load", move || {
+        use tauri::Manager;
+        app.state::<AppState>()
+            .with_service(|service| service.read_chat(&reference))
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn activate_conversation(
-    state: State<'_, AppState>,
+pub async fn activate_conversation<R: tauri::Runtime>(
+    app: AppHandle<R>,
     reference: ChatRef,
 ) -> Result<ChatState, CommandError> {
-    state.with_service(|service| service.activate_chat(&reference))
+    super::files::attachment_task("Conversation activation", move || {
+        use tauri::Manager;
+        app.state::<AppState>()
+            .with_service(|service| service.activate_chat(&reference))
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_chat_history(
-    state: State<'_, AppState>,
+pub async fn list_chat_history<R: tauri::Runtime>(
+    app: AppHandle<R>,
     scope: ChatHistoryScope,
 ) -> Result<Vec<ChatHistoryEntry>, CommandError> {
-    state.with_service(|service| service.list_chat_history(scope))
+    super::files::attachment_task("Chat history load", move || {
+        use tauri::Manager;
+        app.state::<AppState>()
+            .with_service(|service| service.list_chat_history(scope))
+    })
+    .await
 }
 
 #[tauri::command]

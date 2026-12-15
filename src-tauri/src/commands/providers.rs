@@ -33,7 +33,9 @@ pub use types::{
     ProviderWarning, ProviderWarningSeverity,
 };
 
-use cache::{cache_readiness, clear_readiness_cache, retain_last_successful_discovery};
+use cache::{
+    cache_readiness, cached_readiness, clear_readiness_cache, retain_last_successful_discovery,
+};
 use detection::{detect_capability, provider_readiness_with_runners};
 use probe::ProbeRunner;
 use probe::{DetectionMode, SystemProbeRunner};
@@ -47,8 +49,10 @@ pub fn cancel_active_provider_discovery() {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_provider_status() -> ProviderStatus {
-    provider_status_with_system_runner()
+pub async fn get_provider_status() -> ProviderStatus {
+    tauri::async_runtime::spawn_blocking(provider_status_with_system_runner)
+        .await
+        .unwrap_or_else(|_| provider_status_with_system_runner())
 }
 
 #[tauri::command]
@@ -60,7 +64,7 @@ pub async fn refresh_provider_status() -> ProviderStatus {
         provider_status_with_system_runner_for_mode(DetectionMode::Deep)
     })
     .await
-    .expect("provider discovery worker should complete")
+    .unwrap_or_else(|_| provider_status_with_system_runner_for_mode(DetectionMode::Fast))
 }
 
 pub fn provider_readiness_for_job(provider: AiProvider, control: &JobControl) -> ProviderReadiness {
@@ -165,8 +169,13 @@ fn detect_system_capability(
     // deadline. Deep detection runs providers concurrently, so one slow CLI
     // cannot consume another provider's budget or add its timeout serially.
     let runner = SystemProbeRunner::new(mode.into());
-    let readiness = detect_capability(capability, &runner, mode);
     let fingerprint = runner.cache_fingerprint(provider);
+    if mode == DetectionMode::Fast
+        && let Some(cached) = cached_readiness(provider, mode, fingerprint)
+    {
+        return (provider, cached);
+    }
+    let readiness = detect_capability(capability, &runner, mode);
     let readiness = if mode == DetectionMode::Deep {
         retain_last_successful_discovery(provider, fingerprint, readiness)
     } else {

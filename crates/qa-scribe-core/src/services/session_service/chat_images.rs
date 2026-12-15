@@ -27,6 +27,37 @@ pub(super) fn read(connection: &Connection, owner: &str, composer: bool) -> Resu
         .collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
+pub(super) fn read_messages_for_draft(
+    connection: &Connection,
+    draft_id: &str,
+) -> Result<std::collections::HashMap<String, Vec<ChatImage>>> {
+    let mut statement = connection.prepare(
+        "SELECT i.message_id, a.id, a.filename, a.mime_type, a.size_bytes
+         FROM chat_message_images i
+         JOIN chat_messages m ON m.id = i.message_id
+         JOIN attachments a ON a.id = i.attachment_id
+         WHERE m.draft_id = ?1
+         ORDER BY i.message_id, i.ordinal",
+    )?;
+    let rows = statement.query_map([draft_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            ChatImage {
+                attachment_id: r.get(1)?,
+                filename: r.get(2)?,
+                mime_type: r.get(3)?,
+                size_bytes: r.get(4)?,
+            },
+        ))
+    })?;
+    let mut map = std::collections::HashMap::<String, Vec<ChatImage>>::new();
+    for row in rows {
+        let (message_id, image) = row?;
+        map.entry(message_id).or_default().push(image);
+    }
+    Ok(map)
+}
+
 fn capacity(chat: &ChatState, count: usize, bytes: usize) -> Result<()> {
     if count > MAX_CHAT_TURN_IMAGES {
         return Err(validation("Chat accepts at most 4 images per message"));

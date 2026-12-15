@@ -136,18 +136,19 @@ pub(crate) fn create_attachment_on(
 }
 
 pub(crate) fn attachment_is_referenced_on(connection: &Connection, id: &str) -> Result<bool> {
+    let session_id: Option<String> = connection
+        .query_row(
+            "SELECT session_id FROM attachments WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(session_id) = session_id else {
+        return Ok(false);
+    };
     connection
         .query_row(
             "SELECT EXISTS(
-                    SELECT 1 FROM entries
-                     WHERE instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0
-                    UNION ALL
-                    SELECT 1 FROM drafts
-                     WHERE instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0
-                    UNION ALL
-                    SELECT 1 FROM findings
-                     WHERE instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0
-                    UNION ALL
                     SELECT 1 FROM chat_composer_images WHERE attachment_id = ?1
                     UNION ALL
                     SELECT 1 FROM chat_message_images WHERE attachment_id = ?1
@@ -156,18 +157,36 @@ pub(crate) fn attachment_is_referenced_on(connection: &Connection, id: &str) -> 
                     UNION ALL
                     SELECT 1 FROM generation_context_attachments WHERE attachment_id = ?1
                     UNION ALL
-                    SELECT 1 FROM test_run_cases
-                     WHERE instr(body_json, ?1) > 0 OR instr(COALESCE(notes_json, ''), ?1) > 0
+                    SELECT 1 FROM entries
+                     WHERE session_id = ?2
+                       AND (instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0)
                     UNION ALL
-                    SELECT 1 FROM chat_visual_undo
-                     WHERE instr(before_body, ?1) > 0 OR instr(COALESCE(before_json, ''), ?1) > 0
+                    SELECT 1 FROM drafts
+                     WHERE session_id = ?2
+                       AND (instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0)
                     UNION ALL
-                    SELECT 1 FROM chat_refinements
-                     WHERE json_extract(proposal_json, '$.patch.kind') = 'test_cases_visual'
-                       AND json_extract(proposal_json, '$.state.kind') = 'offered'
-                       AND instr(proposal_json, ?1) > 0
+                    SELECT 1 FROM findings
+                     WHERE session_id = ?2
+                       AND (instr(body, ?1) > 0 OR instr(COALESCE(body_json, ''), ?1) > 0)
+                    UNION ALL
+                    SELECT 1 FROM test_run_cases c
+                     JOIN test_runs r ON r.id = c.run_id
+                     WHERE r.session_id = ?2
+                       AND (instr(c.body_json, ?1) > 0 OR instr(COALESCE(c.notes_json, ''), ?1) > 0)
+                    UNION ALL
+                    SELECT 1 FROM chat_visual_undo u
+                     JOIN drafts d ON d.id = u.record_id
+                     WHERE d.session_id = ?2
+                       AND (instr(u.before_body, ?1) > 0 OR instr(COALESCE(u.before_json, ''), ?1) > 0)
+                    UNION ALL
+                    SELECT 1 FROM chat_refinements cr
+                     JOIN chat_drafts cd ON cd.id = cr.draft_id
+                     WHERE cd.session_id = ?2
+                       AND json_extract(cr.proposal_json, '$.patch.kind') = 'test_cases_visual'
+                       AND json_extract(cr.proposal_json, '$.state.kind') = 'offered'
+                       AND instr(cr.proposal_json, ?1) > 0
                 )",
-            [id],
+            params![id, session_id],
             |row| row.get::<_, bool>(0),
         )
         .map_err(Into::into)

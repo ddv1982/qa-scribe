@@ -258,6 +258,14 @@ pub fn reconcile_attachment_files(
     })
 }
 
+pub fn encode_attachment_preview_data_url(attachment: &Attachment, bytes: &[u8]) -> String {
+    let mime_type = attachment
+        .mime_type
+        .as_deref()
+        .unwrap_or("application/octet-stream");
+    format!("data:{mime_type};base64,{}", STANDARD.encode(bytes))
+}
+
 pub fn attachment_preview_data_url(
     service: &SessionService,
     app_data_dir: impl AsRef<Path>,
@@ -267,14 +275,17 @@ pub fn attachment_preview_data_url(
     else {
         return Ok(None);
     };
-    let mime_type = attachment
-        .mime_type
-        .as_deref()
-        .unwrap_or("application/octet-stream");
-    Ok(Some(format!(
-        "data:{mime_type};base64,{}",
-        STANDARD.encode(bytes)
+    Ok(Some(encode_attachment_preview_data_url(
+        &attachment,
+        &bytes,
     )))
+}
+
+pub fn read_managed_attachment_bytes(
+    app_data_dir: impl AsRef<Path>,
+    attachment: &Attachment,
+) -> Result<Vec<u8>> {
+    managed_attachment_bytes(app_data_dir.as_ref(), attachment)
 }
 
 pub fn attachment_file_bytes(

@@ -26,7 +26,8 @@ fn conversation_adapters_keep_notes_separate_and_enforce_boundary_guards() {
     let root = std::env::temp_dir().join(format!("qa-ownership-adapter-{}", uuid::Uuid::new_v4()));
     let app = tauri::test::mock_app();
     app.manage(AppState::new(service, root));
-    let notes = get_chat(app.state(), session.id.clone()).unwrap();
+    let notes =
+        tauri::async_runtime::block_on(get_chat(app.handle().clone(), session.id.clone())).unwrap();
     let request = BeginRecordChatRequest {
         session_id: session.id.clone(),
         draft_id: uuid::Uuid::new_v4().to_string(),
@@ -40,20 +41,28 @@ fn conversation_adapters_keep_notes_separate_and_enforce_boundary_guards() {
         draft_id: record.draft_id.clone(),
     };
     assert_eq!(
-        get_conversation(app.state(), reference.clone()).unwrap(),
+        tauri::async_runtime::block_on(get_conversation(app.handle().clone(), reference.clone()))
+            .unwrap(),
         record
     );
     assert_eq!(begin_record_chat(app.state(), request).unwrap(), record);
-    let active = activate_conversation(app.state(), reference.clone()).unwrap();
+    let active = tauri::async_runtime::block_on(activate_conversation(
+        app.handle().clone(),
+        reference.clone(),
+    ))
+    .unwrap();
     assert!(active.last_active_order > record.last_active_order);
     assert_eq!(active.revision, 0);
-    assert_eq!(get_chat(app.state(), session.id.clone()).unwrap(), notes);
-    let history = list_chat_history(
-        app.state(),
+    assert_eq!(
+        tauri::async_runtime::block_on(get_chat(app.handle().clone(), session.id.clone())).unwrap(),
+        notes
+    );
+    let history = tauri::async_runtime::block_on(list_chat_history(
+        app.handle().clone(),
         ChatHistoryScope::Session {
             session_id: session.id.clone(),
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         history
@@ -90,13 +99,13 @@ fn conversation_adapters_keep_notes_separate_and_enforce_boundary_guards() {
         .is_err()
     );
     assert!(
-        get_conversation(
-            app.state(),
+        tauri::async_runtime::block_on(get_conversation(
+            app.handle().clone(),
             ChatRef {
                 session_id: "wrong-session".into(),
                 ..reference
             }
-        )
+        ))
         .is_err()
     );
 }

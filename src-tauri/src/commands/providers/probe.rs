@@ -106,6 +106,15 @@ pub(super) enum StructuredCatalogProbe {
     Failed(ProviderDiscoveryError),
 }
 
+pub(super) struct ProbeChildGuard(pub(super) std::process::Child);
+
+impl Drop for ProbeChildGuard {
+    fn drop(&mut self) {
+        kill_child_group(&mut self.0);
+        let _ = self.0.wait();
+    }
+}
+
 fn read_codex_app_server_defaults(
     deadline: Instant,
     cancellation: DiscoveryCancellation,
@@ -123,29 +132,27 @@ fn read_codex_app_server_defaults(
     command.arg("app-server").current_dir(provider_cwd.path());
     apply_provider_path(&mut command);
     configure_process_group(&mut command);
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| discovery_error(ProviderDiscoveryErrorCode::SpawnFailed, error))?;
-    let Some(mut stdin) = child.stdin.take() else {
-        kill_child_group(&mut child);
-        let _ = child.wait();
+    let mut child = ProbeChildGuard(
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| discovery_error(ProviderDiscoveryErrorCode::SpawnFailed, error))?,
+    );
+    let Some(mut stdin) = child.0.stdin.take() else {
         return Err(discovery_error(
             ProviderDiscoveryErrorCode::HandshakeFailed,
             "Codex app-server stdin was unavailable",
         ));
     };
-    let Some(stdout) = child.stdout.take() else {
-        kill_child_group(&mut child);
-        let _ = child.wait();
+    let Some(stdout) = child.0.stdout.take() else {
         return Err(discovery_error(
             ProviderDiscoveryErrorCode::HandshakeFailed,
             "Codex app-server stdout was unavailable",
         ));
     };
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = mpsc::sync_channel(64);
     let reader = thread::spawn(move || read_bounded_json_lines(stdout, sender));
 
     let result = (|| {
@@ -197,8 +204,8 @@ fn read_codex_app_server_defaults(
     })();
 
     drop(stdin);
-    kill_child_group(&mut child);
-    let _ = child.wait();
+    drop(receiver);
+    drop(child);
     let _ = reader.join();
     result
 }
@@ -286,7 +293,7 @@ enum JsonLineEvent {
     OutputLimit,
 }
 
-fn read_bounded_json_lines(stdout: impl Read, sender: mpsc::Sender<JsonLineEvent>) {
+fn read_bounded_json_lines(stdout: impl Read, sender: mpsc::SyncSender<JsonLineEvent>) {
     let mut total = 0_u64;
     let reader = BufReader::new(stdout).take(MAX_PROVIDER_OUTPUT_BYTES + 1);
     for line in reader.lines().map_while(Result::ok) {

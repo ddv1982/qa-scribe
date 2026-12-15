@@ -27,6 +27,14 @@ const SIGN_IN_LABEL: &str = "Signing in to Atlassian for Codex";
 
 static SIGN_IN_RUNNING: AtomicBool = AtomicBool::new(false);
 
+struct SignInGuard;
+
+impl Drop for SignInGuard {
+    fn drop(&mut self) {
+        SIGN_IN_RUNNING.store(false, Ordering::Release);
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_codex_atlassian_status() -> Result<CodexAtlassianStatus, String> {
@@ -42,9 +50,8 @@ pub async fn sign_in_codex_atlassian() -> Result<CodexAtlassianStatus, String> {
         if SIGN_IN_RUNNING.swap(true, Ordering::AcqRel) {
             return Err("A Codex sign-in is already waiting in your browser.".to_owned());
         }
-        let result = run_server_command("login", SIGN_IN_TIMEOUT, SIGN_IN_LABEL);
-        SIGN_IN_RUNNING.store(false, Ordering::Release);
-        result?;
+        let _guard = SignInGuard;
+        run_server_command("login", SIGN_IN_TIMEOUT, SIGN_IN_LABEL)?;
         status()
     })
     .await

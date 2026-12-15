@@ -244,11 +244,37 @@ pub(super) fn insert(
     connection.execute("INSERT INTO chat_response_messages(assistant_message_id,source_user_message_id,question_json,warning_text) VALUES (?1,?2,?3,?4)", params![id,response.source_user_message_id,question,response.warning])?;
     Ok(())
 }
-pub(super) fn read(connection: &Connection, id: &str) -> Result<Option<ChatResponseInfo>> {
-    let row: Option<(String,Option<String>,Option<String>)> = connection.query_row("SELECT source_user_message_id,question_json,warning_text FROM chat_response_messages WHERE assistant_message_id=?1", [id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
-    row.map(|(source, question, warning)| {
-        let contract = contract(connection, &source)?
-            .ok_or_else(|| validation("Response contract is missing"))?;
+pub(super) fn read_for_draft(
+    connection: &Connection,
+    draft_id: &str,
+) -> Result<std::collections::HashMap<String, ChatResponseInfo>> {
+    let mut statement = connection.prepare(
+        "SELECT rm.assistant_message_id, rm.source_user_message_id, rm.question_json, rm.warning_text,
+                c.contract_json,
+                ns.fingerprint
+         FROM chat_response_messages rm
+         JOIN chat_messages m ON m.id = rm.assistant_message_id
+         LEFT JOIN chat_response_contracts c ON c.message_id = rm.source_user_message_id
+         LEFT JOIN chat_note_retry_sources ns ON ns.message_id = rm.source_user_message_id
+         WHERE m.draft_id = ?1",
+    )?;
+    let rows = statement.query_map([draft_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Option<String>>(2)?,
+            r.get::<_, Option<String>>(3)?,
+            r.get::<_, Option<String>>(4)?,
+            r.get::<_, Option<String>>(5)?,
+        ))
+    })?;
+    let mut map = std::collections::HashMap::new();
+    for row in rows {
+        let (assistant_id, source, question, warning, contract_json, note_fingerprint) = row?;
+        let contract_json =
+            contract_json.ok_or_else(|| validation("Response contract is missing"))?;
+        let contract: ChatResponseContract =
+            serde_json::from_str(&contract_json).map_err(|e| validation(e.to_string()))?;
         let purpose = contract.purpose();
         let question = question
             .map(|s| serde_json::from_str(&s).map_err(|e| validation(e.to_string())))
@@ -257,31 +283,50 @@ pub(super) fn read(connection: &Connection, id: &str) -> Result<Option<ChatRespo
             == (ChatResponsePurpose::Refinement {
                 record_kind: RefinementRecordKind::Note,
             })
-            && !note_source(connection, &source, id)?
-                .is_some_and(|source| source.starts_with("document:"));
-        Ok(ChatResponseInfo {
-            source_user_message_id: source,
-            purpose,
-            question,
-            local_edit: contract.local_edit(),
-            note_source_needs_refresh,
-            warning,
-        })
-    })
-    .transpose()
-}
-pub(super) fn answer(connection: &Connection, id: &str) -> Result<Option<ChatAnswer>> {
-    Ok(connection
-        .query_row(
-            "SELECT assistant_message_id FROM chat_answers WHERE user_message_id=?1",
-            [id],
-            |r| {
-                Ok(ChatAnswer {
-                    assistant_message_id: r.get(0)?,
-                })
+            && !match note_fingerprint {
+                Some(fp) => Some(fp),
+                None => note_source(connection, &source, &assistant_id)?,
+            }
+            .is_some_and(|source| source.starts_with("document:"));
+        map.insert(
+            assistant_id,
+            ChatResponseInfo {
+                source_user_message_id: source,
+                purpose,
+                question,
+                local_edit: contract.local_edit(),
+                note_source_needs_refresh,
+                warning,
             },
-        )
-        .optional()?)
+        );
+    }
+    Ok(map)
+}
+
+pub(super) fn answers_for_draft(
+    connection: &Connection,
+    draft_id: &str,
+) -> Result<std::collections::HashMap<String, ChatAnswer>> {
+    let mut statement = connection.prepare(
+        "SELECT a.user_message_id, a.assistant_message_id
+         FROM chat_answers a
+         JOIN chat_messages m ON m.id = a.user_message_id
+         WHERE m.draft_id = ?1",
+    )?;
+    let rows = statement.query_map([draft_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            ChatAnswer {
+                assistant_message_id: r.get(1)?,
+            },
+        ))
+    })?;
+    let mut map = std::collections::HashMap::new();
+    for row in rows {
+        let (user_id, answer) = row?;
+        map.insert(user_id, answer);
+    }
+    Ok(map)
 }
 
 /// The saved Note's images, which a Note rewrite may place by id.

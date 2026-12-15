@@ -212,7 +212,8 @@ fn fixture_lookup_isolation() {
             assert!(!root.join("shell-ran").exists());
         }
         if std::env::var("QA_SCRIBE_LOOKUP_TEST_SCENARIO").as_deref() == Ok("discovery") {
-            let fast = crate::commands::providers::get_provider_status();
+            let fast =
+                tauri::async_runtime::block_on(crate::commands::providers::get_provider_status());
             assert!(fast.providers.iter().all(|provider| !provider.available));
             let deep = tauri::async_runtime::block_on(
                 crate::commands::providers::refresh_provider_status(),

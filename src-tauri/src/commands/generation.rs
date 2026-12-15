@@ -1,5 +1,5 @@
 use qa_scribe_core::domain::{Draft, DraftCreate, DraftLibraryItem, DraftPatch};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::{commands::CommandError, settings::AppState};
 use qa_scribe_core::services::SessionService;
@@ -21,10 +21,12 @@ pub fn list_drafts(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_draft_library(
-    state: State<'_, AppState>,
-) -> Result<Vec<DraftLibraryItem>, CommandError> {
-    state.with_service(SessionService::list_draft_library)
+pub async fn list_draft_library(app: AppHandle) -> Result<Vec<DraftLibraryItem>, CommandError> {
+    super::files::attachment_task("Draft library load", move || {
+        app.state::<AppState>()
+            .with_service(SessionService::list_draft_library)
+    })
+    .await
 }
 
 #[tauri::command]

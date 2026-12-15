@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{TOKEN_ENV, TOOL};
-pub(super) const FRAME_BYTES: u64 = 128 * 1024;
+pub(super) const FRAME_BYTES: u64 = 256 * 1024;
 pub(super) const TOOL_TIMEOUT_SECS: u64 = 150;
 
 #[derive(Deserialize, Serialize)]
