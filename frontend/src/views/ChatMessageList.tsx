@@ -48,7 +48,7 @@ export function ChatMessageList({ messages, aiRuns, proposals = [], proposalCont
             <TestRunSuggestions reference={reference} assistantMessageId={message.id} runId={shownTestRun.runId}
               cases={shownTestRun.cases} editsBlocked={shownTestRun.editsBlocked}
               rows={testRunSuggestions.filter(row => row.assistantMessageId === message.id)} /> : null}
-          {questionControls ? <ChatQuestion message={message} messages={messages} controls={questionControls} /> : message.response?.question && !message.response.warning ? <div className="chat-follow-up">
+          {presentation === 'notes' || message.response?.localEdit ? <ChatQuestion message={message} messages={messages} controls={questionControls} /> : message.response?.question && !message.response.warning ? <div className="chat-follow-up">
             <p className="chat-message-text">{message.response.question.prompt}</p>
             <p className="chat-message-text">{message.response.question.choices.join(' · ')}</p>
           </div> : null}
