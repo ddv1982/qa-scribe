@@ -1,6 +1,6 @@
 import { primaryShortcutLabel } from '../app/platformShortcuts'
 import { ActionButton } from '../components/ActionButton'
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Editor } from '@tiptap/react'
 import { selectedRect } from '@tiptap/pm/tables'
 import {
@@ -37,11 +37,13 @@ type EditorSelection = Editor['state']['selection']
 
 export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
   const generatedId = useId()
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const uploadInserterRef = useRef<RichEditorImageInserter | null>(null)
   const linkInputRef = useRef<HTMLInputElement | null>(null)
   const linkPopoverRef = useRef<HTMLFormElement | null>(null)
   const savedSelectionRef = useRef<EditorSelection | null>(null)
+  const [activeControlId, setActiveControlId] = useState('block-style')
   const controller = useRichEditorController(editorId)
   const editor = controller?.editor ?? null
   const disabled = !editor || Boolean(controller?.readOnly)
@@ -150,15 +152,46 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
     void onUploadImage({ editorId, file, insertImage })
   }
 
+  function handleToolbarKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    const target = event.target
+    if (!(target instanceof HTMLElement)) return
+    if (linkPopoverRef.current?.contains(target)) return
+    const controls = Array.from(
+      toolbarRef.current?.querySelectorAll<HTMLElement>('[data-toolbar-control]:not(:disabled)') ?? [],
+    )
+    if (controls.length === 0) return
+    const currentIndex = controls.indexOf(target)
+    if (currentIndex === -1) return
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? controls.length - 1
+        : event.key === 'ArrowLeft'
+          ? (currentIndex - 1 + controls.length) % controls.length
+          : (currentIndex + 1) % controls.length
+    const next = controls[nextIndex]
+    if (!next) return
+    event.preventDefault()
+    const nextId = next.dataset.toolbarControl
+    if (nextId) setActiveControlId(nextId)
+    next.focus()
+  }
+
   return (
-    <div className="format-toolbar" role="toolbar" aria-label="Formatting toolbar">
+    <div ref={toolbarRef} className="format-toolbar" role="toolbar" aria-label="Formatting toolbar" onKeyDown={handleToolbarKeyDown}>
       <select
+        data-toolbar-control="block-style"
+        tabIndex={activeControlId === 'block-style' ? 0 : -1}
         value={blockValue}
         aria-label="Block style"
         aria-controls={editorId}
         disabled={disabled}
         onMouseDown={saveEditorSelection}
-        onFocus={saveEditorSelection}
+        onFocus={() => {
+          setActiveControlId('block-style')
+          saveEditorSelection()
+        }}
         onChange={(event) => {
           applyBlockStyle(event.target.value)
         }}
@@ -170,9 +203,12 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         ))}
       </select>
       <span className="toolbar-divider" aria-hidden="true" />
-      <ToolbarButton label="Bold" shortcut={primaryShortcutLabel('B')} icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
-      <ToolbarButton label="Italic" shortcut={primaryShortcutLabel('I')} icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
+      <ToolbarButton controlId="bold" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Bold" shortcut={primaryShortcutLabel('B')} icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
+      <ToolbarButton controlId="italic" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Italic" shortcut={primaryShortcutLabel('I')} icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
       <ToolbarButton
+        controlId="strike"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Strikethrough"
         icon={Strikethrough}
         active={editor?.isActive('strike')}
@@ -180,8 +216,11 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         controlsId={editorId}
         command={() => editor?.chain().focus().toggleStrike().run()}
       />
-      <ToolbarButton label="Inline code" shortcut={primaryShortcutLabel('E')} icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
+      <ToolbarButton controlId="code" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Inline code" shortcut={primaryShortcutLabel('E')} icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
       <ToolbarButton
+        controlId="bulletList"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Bulleted list"
         icon={List}
         active={editor?.isActive('bulletList')}
@@ -190,6 +229,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         command={() => editor?.chain().focus().toggleBulletList().run()}
       />
       <ToolbarButton
+        controlId="orderedList"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Numbered list"
         icon={ListOrdered}
         active={editor?.isActive('orderedList')}
@@ -198,6 +240,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         command={() => editor?.chain().focus().toggleOrderedList().run()}
       />
       <ToolbarButton
+        controlId="taskList"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Checklist"
         icon={ListChecks}
         active={editor?.isActive('taskList')}
@@ -206,6 +251,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         command={() => editor?.chain().focus().toggleTaskList().run()}
       />
       <ToolbarButton
+        controlId="divider"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Divider"
         icon={SeparatorHorizontal}
         // A divider has no place in a cell; inserted there it would split the table.
@@ -214,6 +262,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         command={() => editor?.chain().focus().setHorizontalRule().run()}
       />
       <ToolbarButton
+        controlId="insertTable"
+        activeControlId={activeControlId}
+        onActivateControl={setActiveControlId}
         label="Insert table"
         icon={Table}
         // A cell holds one paragraph, so tables do not nest.
@@ -221,9 +272,9 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         controlsId={editorId}
         command={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
       />
-      <ToolbarButton label="Link" icon={Link2} active={editor?.isActive('link')} disabled={disabled} controlsId={editorId} command={openLinkEditor} />
-      <ToolbarButton label="Upload image" icon={ImageIcon} command={requestImageUpload} disabled={disabled || !onUploadImage} controlsId={editorId} />
-      {editor && !disabled && editor.isActive('table') ? <TableControls editor={editor} controlsId={editorId} /> : null}
+      <ToolbarButton controlId="link" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Link" icon={Link2} active={editor?.isActive('link')} disabled={disabled} controlsId={editorId} command={openLinkEditor} />
+      <ToolbarButton controlId="uploadImage" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Upload image" icon={ImageIcon} command={requestImageUpload} disabled={disabled || !onUploadImage} controlsId={editorId} />
+      {editor && !disabled && editor.isActive('table') ? <TableControls editor={editor} controlsId={editorId} activeControlId={activeControlId} onActivateControl={setActiveControlId} /> : null}
       <input ref={fileInputRef} className="toolbar-file-input" type="file" accept="image/*" aria-label="Upload image file" onChange={handleImageSelected} />
       {linkPopover ? (
         <form ref={linkPopoverRef} className="link-editor-popover" aria-label="Edit link" onSubmit={submitLinkEditor}>
@@ -278,7 +329,12 @@ const tableControls: { label: string; icon: LucideIcon; command: TableCommand; d
  * Row, column and table commands, shown while the cursor is in a table. Delete row and Delete
  * column do nothing when the selection covers every row or column, so they are disabled then.
  */
-function TableControls({ editor, controlsId }: { editor: Editor; controlsId?: string }) {
+function TableControls({ editor, controlsId, activeControlId, onActivateControl }: {
+  editor: Editor
+  controlsId?: string
+  activeControlId: string
+  onActivateControl: (id: string) => void
+}) {
   const rect = selectedRect(editor.state)
   const unavailable: Partial<Record<TableCommand, boolean>> = {
     deleteRow: rect.top === 0 && rect.bottom === rect.map.height,
@@ -288,13 +344,16 @@ function TableControls({ editor, controlsId }: { editor: Editor; controlsId?: st
     <div className="toolbar-group" role="group" aria-label="Table">
       <span className="toolbar-divider" aria-hidden="true" />
       {tableControls.map(({ label, icon, command, destructive }) => (
-        <ToolbarButton key={command} label={label} icon={icon} destructive={destructive} controlsId={controlsId} disabled={unavailable[command]} command={() => editor.chain().focus()[command]().run()} />
+        <ToolbarButton key={command} controlId={command} activeControlId={activeControlId} onActivateControl={onActivateControl} label={label} icon={icon} destructive={destructive} controlsId={controlsId} disabled={unavailable[command]} command={() => editor.chain().focus()[command]().run()} />
       ))}
     </div>
   )
 }
 
 function ToolbarButton({
+  controlId,
+  activeControlId,
+  onActivateControl,
   label,
   shortcut,
   icon: Icon,
@@ -304,6 +363,9 @@ function ToolbarButton({
   destructive = false,
   controlsId,
 }: {
+  controlId: string
+  activeControlId: string
+  onActivateControl: (id: string) => void
   label: string
   shortcut?: string
   icon: LucideIcon
@@ -320,12 +382,15 @@ function ToolbarButton({
   return (
     <button
       className={destructive ? 'toolbar-button toolbar-button--destructive' : 'toolbar-button'}
+      data-toolbar-control={controlId}
+      tabIndex={activeControlId === controlId ? 0 : -1}
       type="button"
       aria-label={label}
       title={shortcut ? `${label} (${shortcut})` : label}
       disabled={disabled}
       aria-pressed={active}
       aria-controls={controlsId}
+      onFocus={() => onActivateControl(controlId)}
       onMouseDown={preserveEditorSelection}
       onClick={command}
     >

@@ -55,9 +55,9 @@ export function RailItem({
   onClick: () => void
 }) {
   return (
-    <button className={active ? 'rail-item active' : 'rail-item'} type="button" aria-current={active ? 'page' : undefined} onClick={onClick}>
+    <button className={active ? 'rail-item active' : 'rail-item'} type="button" title={label} aria-current={active ? 'page' : undefined} onClick={onClick}>
       <Icon size={18} />
-      <span>{label}</span>
+      <span className="rail-label">{label}</span>
       {typeof count === 'number' ? <strong>{count}</strong> : null}
     </button>
   )

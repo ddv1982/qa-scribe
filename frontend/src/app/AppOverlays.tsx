@@ -28,7 +28,7 @@ export function PendingChangesDialog({
   const title = generationPending ? 'Generation is still running' : recoveredSummaryConflict ? 'Choose which Note to keep' : 'Save before leaving?'
   const body = generationPending ? 'Keep waiting, or cancel generation before settling this unsaved draft. A result that already committed stays saved.' : recoveredSummaryConflict
     ? 'A recovered Summary replaced locally authored text. Restore the authored text, keep the visible generated Summary and its edits, or stay here. Keeping the Summary also discards any other unsaved changes.'
-    : creationDraft ? 'This draft is not saved yet. Save it, discard it, or keep editing.' : 'Explicit edits to Settings, Testware, or Findings have not been saved. Save them, discard them, or stay here.'
+    : creationDraft ? 'This draft is not saved yet. Save it, discard it, or keep editing.' : 'Explicit edits to Settings, Test cases, or Findings have not been saved. Save them, discard them, or stay here.'
   return (
     <Dialog
       titleId="pending-changes-title"
@@ -75,9 +75,10 @@ export type SearchTarget = {
 const targetGroups: Array<SearchTarget['group']> = ['Sessions', 'Test cases', 'Findings']
 const targetsPerGroup = 5
 
-export function CommandPalette({ commands, targets = [], onClose }: { commands: AppCommand[]; targets?: SearchTarget[]; onClose: () => void }) {
+export function CommandPalette({ commands, targets = [], loadingTargets = false, onClose }: { commands: AppCommand[]; targets?: SearchTarget[]; loadingTargets?: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('')
-  const dialogRef = useModalDialog(onClose)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useModalDialog(onClose, { dismissOnBackdrop: true })
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const matchesTerms = (text: string) => terms.every((term) => text.includes(term))
   const matches = commands.filter((command) => matchesTerms(`${command.label} ${command.description} ${command.keywords.join(' ')}`.toLocaleLowerCase()))
@@ -85,6 +86,9 @@ export function CommandPalette({ commands, targets = [], onClose }: { commands: 
   const targetMatches = terms.length === 0 ? [] : targetGroups
     .map((group) => ({ group, items: targets.filter((target) => target.group === group && matchesTerms(target.text)).slice(0, targetsPerGroup) }))
     .filter(({ items }) => items.length > 0)
+  const firstDefaultKey = terms.length > 0
+    ? targetMatches[0]?.items[0]?.key ?? matches.find((command) => command.available)?.id ?? null
+    : null
 
   function run(command: AppCommand) {
     if (!command.available) return
@@ -115,13 +119,21 @@ export function CommandPalette({ commands, targets = [], onClose }: { commands: 
     options[event.key === 'ArrowUp' ? options.length - 1 : 0]?.focus()
   }
 
+  function handleOptionKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'Backspace' || (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+      searchInputRef.current?.focus()
+      return
+    }
+    focusListboxOption(event)
+  }
+
   return (
     <dialog ref={dialogRef} className="command-palette" aria-labelledby="command-palette-title">
       <div className="command-palette-search">
         <Search size={18} />
         <label>
           <span className="sr-only" id="command-palette-title">Command palette</span>
-          <input type="search" aria-label="Search Sessions, records, and commands" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Search Sessions, test cases, findings, or commands…" />
+          <input ref={searchInputRef} type="search" aria-label="Search Sessions, records, and commands" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Search Sessions, test cases, findings, or commands…" />
         </label>
         <kbd>Esc</kbd>
       </div>
@@ -130,7 +142,7 @@ export function CommandPalette({ commands, targets = [], onClose }: { commands: 
           <div key={group} role="group" aria-label={group}>
             <p className="command-palette-group" aria-hidden="true">{group}</p>
             {items.map((target) => (
-              <button key={target.key} type="button" role="option" aria-selected={false} onClick={() => open(target)} onKeyDown={focusListboxOption}>
+              <button key={target.key} type="button" role="option" aria-selected={false} data-default-match={firstDefaultKey === target.key ? 'true' : undefined} onClick={() => open(target)} onKeyDown={handleOptionKeyDown}>
                 <span><strong>{target.label}</strong><small>{target.detail}</small></span>
               </button>
             ))}
@@ -145,9 +157,10 @@ export function CommandPalette({ commands, targets = [], onClose }: { commands: 
                 type="button"
                 role="option"
                 aria-selected={false}
+                data-default-match={firstDefaultKey === command.id ? 'true' : undefined}
                 disabled={!command.available}
                 onClick={() => run(command)}
-                onKeyDown={focusListboxOption}
+                onKeyDown={handleOptionKeyDown}
               >
                 <span><strong>{command.label}</strong><small>{command.description}</small></span>
                 {command.shortcut ? <kbd>{command.shortcut.display}</kbd> : null}
@@ -155,7 +168,8 @@ export function CommandPalette({ commands, targets = [], onClose }: { commands: 
             ))}
           </div>
         ) : null}
-        {matches.length === 0 && targetMatches.length === 0 ? <p>Nothing matches “{query.trim()}”. Try a Session name, a record title, or “Settings.”</p> : null}
+        {loadingTargets && terms.length > 0 ? <p className="command-palette-loading" role="status">Loading saved records…</p> : null}
+        {matches.length === 0 && targetMatches.length === 0 && !loadingTargets ? <p>Nothing matches “{query.trim()}”. Try a Session name, a record title, or “Settings.”</p> : null}
       </div>
     </dialog>
   )

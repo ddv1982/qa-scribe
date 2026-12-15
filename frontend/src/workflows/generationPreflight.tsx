@@ -77,7 +77,7 @@ function generationPreflightCopy(action: GenerateAiActionKind) {
   if (action === 'testware') {
     return {
       title: 'Generate test cases?',
-      body: 'QA Scribe will use the current note and attached evidence to draft testware.',
+      body: 'QA Scribe will use the current note and attached evidence to draft test cases.',
       confirmLabel: 'Generate test cases',
     }
   }

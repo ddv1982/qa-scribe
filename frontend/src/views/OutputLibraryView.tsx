@@ -3,7 +3,7 @@ import { findingCopyBody } from '../findings/copyBody'
 import { findingSeverityValue } from '../findings/severity'
 import { RecordListToggle } from '../components/RecordListToggle'
 import { recordListStorageKey, useRememberedVisible } from '../hooks/useRememberedVisible'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { ArrowUpRight, BookOpen, Flag, Loader2, Search, SearchX } from 'lucide-react'
 import { EmptyCollection, StatePanel } from '../components/Common'
 import { managedAttachmentReferencesForClipboard } from '../editor/clipboardExport'
@@ -139,7 +139,10 @@ export function OutputLibraryView({
         <div className="segmented-tabs" role="tablist" aria-label="Library output type">
           {libraryKinds.map((option) => (
             <button key={option.id} type="button" role="tab" aria-selected={option.id === kind}
-              className={option.id === kind ? 'active' : ''} onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}>
+              tabIndex={option.id === kind ? 0 : -1}
+              className={option.id === kind ? 'active' : ''}
+              onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}
+              onKeyDown={activateAdjacentLibraryTab}>
               {option.label}
             </button>
           ))}
@@ -244,4 +247,21 @@ function formatLibraryDate(value: string): string {
 
 function libraryRecordKey(record: NormalizedLibraryRecord): string {
   return JSON.stringify([record.sourceKind, record.sessionId, record.id])
+}
+
+function activateAdjacentLibraryTab(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  const tabs = Array.from(event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)') ?? [])
+  if (tabs.length === 0) return
+  const currentIndex = Math.max(0, tabs.indexOf(event.currentTarget))
+  const nextIndex = event.key === 'Home'
+    ? 0
+    : event.key === 'End'
+      ? tabs.length - 1
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + tabs.length) % tabs.length
+        : (currentIndex + 1) % tabs.length
+  event.preventDefault()
+  tabs[nextIndex]?.focus()
+  tabs[nextIndex]?.click()
 }

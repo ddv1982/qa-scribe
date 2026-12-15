@@ -115,17 +115,17 @@ export function AppShell(c: AppController) {
         <AttachmentCleanupWarning cleanup={c.attachmentCleanup} />
         {c.activeSession && ['sessions', 'testware', 'findings'].includes(c.activeView) ? (
           <header className="session-context-header">
-            <nav className="session-workspace-tabs" role="tablist" aria-label={`${c.activeSession.title} workspace`}>
-              <button type="button" role="tab" className={c.activeView === 'sessions' ? 'active' : ''} aria-selected={c.activeView === 'sessions'} onClick={() => runCommand('view.note')} onKeyDown={activateAdjacentTab}>
+            <div className="session-workspace-tabs" role="tablist" aria-label={`${c.activeSession.title} workspace`}>
+              <button id="session-tab-note" type="button" role="tab" tabIndex={c.activeView === 'sessions' ? 0 : -1} aria-controls="session-workspace-panel" className={c.activeView === 'sessions' ? 'active' : ''} aria-selected={c.activeView === 'sessions'} onClick={() => runCommand('view.note')} onKeyDown={activateAdjacentTab}>
                 Note
               </button>
-              <button type="button" role="tab" className={c.activeView === 'testware' ? 'active' : ''} aria-selected={c.activeView === 'testware'} onClick={() => runCommand('view.testware')} onKeyDown={activateAdjacentTab}>
+              <button id="session-tab-testware" type="button" role="tab" tabIndex={c.activeView === 'testware' ? 0 : -1} aria-controls="session-workspace-panel" className={c.activeView === 'testware' ? 'active' : ''} aria-selected={c.activeView === 'testware'} onClick={() => runCommand('view.testware')} onKeyDown={activateAdjacentTab}>
                 Test cases <span>{c.testwareDraftCount}</span>
               </button>
-              <button type="button" role="tab" className={c.activeView === 'findings' ? 'active' : ''} aria-selected={c.activeView === 'findings'} onClick={() => runCommand('view.findings')} onKeyDown={activateAdjacentTab}>
+              <button id="session-tab-findings" type="button" role="tab" tabIndex={c.activeView === 'findings' ? 0 : -1} aria-controls="session-workspace-panel" className={c.activeView === 'findings' ? 'active' : ''} aria-selected={c.activeView === 'findings'} onClick={() => runCommand('view.findings')} onKeyDown={activateAdjacentTab}>
                 Findings <span>{c.findingCount}</span>
               </button>
-            </nav>
+            </div>
             {c.activeView === 'sessions' ? <div className="session-header-actions" ref={setNoteActionsTarget} /> : null}
         {/* Ask AI is not offered beside a new draft, so neither is its recovery. */}
         {shownDraft ? null : c.askAi.recovery.filter(item => !askAiVisible || item.reference.draftId !== c.askAi.reference?.draftId || Boolean(item.origin && item.origin.stageId !== c.askAi.panel?.legacyOrigin?.stageId)).map(item =>
@@ -137,7 +137,7 @@ export function AppShell(c: AppController) {
           </header>
         ) : null}
         <div ref={contentRef} data-narrow-pane={showNarrowDocument ? 'document' : 'panel'} className={`session-content${askAiVisible || (shownDraft && noteVisible) ? ' session-content--side-panel' : ''}${c.activeView === 'sessions' && c.sessionMode === 'chat' ? ' session-content--notes-chat' : ''}`}>
-        <div className="session-document-area">
+        <div className="session-document-area" id={c.activeSession && ['sessions', 'testware', 'findings'].includes(c.activeView) ? 'session-workspace-panel' : undefined} role={c.activeSession && ['sessions', 'testware', 'findings'].includes(c.activeView) ? 'tabpanel' : undefined} aria-labelledby={c.activeSession ? (c.activeView === 'sessions' ? 'session-tab-note' : c.activeView === 'testware' ? 'session-tab-testware' : c.activeView === 'findings' ? 'session-tab-findings' : undefined) : undefined}>
         {showNarrowDocument ? (
           <div className="narrow-pane-return">
             <span>Ask AI is open</span>
@@ -324,6 +324,7 @@ export function AppShell(c: AppController) {
 
       {overlay === 'commands' ? (
         <CommandPalette commands={commands} onClose={() => setOverlay(null)}
+          loadingTargets={c.draftLibraryState === 'loading' || c.findingLibraryState === 'loading'}
           targets={createSearchTargets({ sessions: !c.sessionLibraryComplete && paletteSessions ? paletteSessions : c.sessions, draftLibrary: c.draftLibrary, findingLibrary: c.findingLibrary,
             openSession: (session) => void c.openSessionInCurrentView(session),
             openRecord: (sessionId, view, recordId) => void c.openLibraryRecord(sessionId, view, recordId) })} />

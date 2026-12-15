@@ -296,4 +296,9 @@ textarea {
 }
 :root :is(input:where(:not([type="checkbox"], [type="radio"])), textarea, select):focus:where(:not([aria-invalid="true"])) {
   border-color: var(--field-focus-border);
+  box-shadow: 0 0 0 1px var(--field-focus-border);
+}
+:root :is(input:where(:not([type="checkbox"], [type="radio"])), textarea, select)[aria-invalid="true"]:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
 }

@@ -260,6 +260,8 @@ export function RecordCollectionView<T extends CollectionRecord>({
     finishEditing(record.id)
   }
 
+  const showingEmptyCta = loadState === 'ready' && records.length === 0 && !activeGenerationJob && !composer && creationCommands.create.available
+
   return (
     <section className="collection-view">
       <header className="collection-header">
@@ -299,7 +301,7 @@ export function RecordCollectionView<T extends CollectionRecord>({
           </div>
         ) : null}
         <div className="collection-header-actions">
-          {!composer ? <RecordCreationActions commands={creationCommands} /> : null}
+          {!composer && !showingEmptyCta ? <RecordCreationActions commands={creationCommands} /> : null}
         </div>
       </header>
       {notice || error ? (

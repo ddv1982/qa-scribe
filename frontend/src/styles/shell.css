@@ -186,9 +186,16 @@
 }
 
 .command-palette-list button:hover,
-.command-palette-list button:focus-visible {
+.command-palette-list button:focus-visible,
+.command-palette-list button[data-default-match="true"] {
   background: var(--accent-tint);
   border-color: var(--accent-border);
+}
+.command-palette-loading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 .command-palette-list button span {

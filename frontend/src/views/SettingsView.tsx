@@ -361,7 +361,7 @@ export function SettingsView({
           <section className="wide-setting" id="instructions-settings">
             <h2 id="global-ai-instructions-label">Global AI instructions</h2>
             <p className="settings-note" id="global-ai-instructions-note">
-              Shared instructions for summaries, Findings, and Testware. Output formatting belongs in the templates below.
+              Shared instructions for summaries, Findings, and Test cases. Output formatting belongs in the templates below.
             </p>
             <textarea
               aria-describedby="global-ai-instructions-note"
