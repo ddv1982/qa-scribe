@@ -152,7 +152,7 @@ describe('pasting at a caret inside a cell', () => {
 
   // jsdom has no layout, so the drop lands where posAtCoords says: between "a" and "bc".
   function dropHtml(html: string): void {
-    editor!.view.posAtCoords = () => ({ pos: 5, inside: -1 })
+    editor!.view.posAtCoords = () => ({ pos: 5, inside: -1, affinity: 0 })
     const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
       clientX: 0,
       clientY: 0,

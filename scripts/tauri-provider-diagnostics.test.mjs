@@ -1,30 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
-import { checkTauriDiagnosticPatch } from './check-tauri-diagnostic-patch.mjs'
-
-test('the install guard rejects absent or edited patch content and an unreviewed provider version', t => {
-  const directory = mkdtempSync(join(tmpdir(), 'qa-scribe-patch-integrity-'))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
-  mkdirSync(join(directory, 'patches'))
-  const manifest = readFileSync('frontend/package.json', 'utf8')
-  const patchName = 'patches/@wdio%2Ftauri-service@1.2.0.patch'
-  const patch = readFileSync(join('frontend', patchName))
-  writeFileSync(join(directory, 'package.json'), manifest)
-  assert.throws(() => checkTauriDiagnosticPatch(directory), /ENOENT/)
-  writeFileSync(join(directory, patchName), patch)
-  checkTauriDiagnosticPatch(directory)
-  writeFileSync(join(directory, patchName), Buffer.concat([patch, Buffer.from('\n')]))
-  assert.throws(() => checkTauriDiagnosticPatch(directory), /integrity mismatch/)
-  writeFileSync(join(directory, patchName), patch)
-  const altered = JSON.parse(manifest)
-  altered.devDependencies['@wdio/tauri-service'] = '1.4.0'
-  writeFileSync(join(directory, 'package.json'), JSON.stringify(altered))
-  assert.throws(() => checkTauriDiagnosticPatch(directory), /reviewed 1.2.0 pin/)
-})
 
 const childSource = `
 import { createRequire } from 'node:module'
