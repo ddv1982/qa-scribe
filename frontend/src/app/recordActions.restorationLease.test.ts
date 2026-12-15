@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Draft, DraftPatch, Finding, FindingPatch, RecordWriteGuard } from '../bindings'
 import { draftFixture, findingFixture } from '../test/fixtures'
 import { richEditorDocumentFromPlainText, richEditorDocumentFromStoredBody, richEditorDocumentToStoredBody } from '../editor/editorDocument'
-import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
 import { createRecordPersistence, type RecordPersistenceContext } from './recordPersistence'
 import { editorValue, recordWriteGuard, RecordWriteConflict } from './recordWriteGuards'
 

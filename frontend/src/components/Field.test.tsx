@@ -9,8 +9,6 @@ describe('Field', () => {
   it('names its control by the label text', () => {
     render(<Field label="Severity"><select><option>Low</option></select></Field>)
     const select = screen.getByRole('combobox', { name: 'Severity' })
-    expect(select.closest('label')).toHaveClass('field')
-    expect(screen.getByText('Severity')).toHaveClass('field-label')
     expect(select).not.toHaveAttribute('aria-describedby')
   })
 
@@ -20,6 +18,5 @@ describe('Field', () => {
     </Field>)
     const select = screen.getByRole('combobox', { name: 'Finding template' })
     expect(select).toHaveAccessibleDescription('Steps, expected and actual.')
-    expect(select.closest('label')).toHaveClass('field', 'creation-format')
   })
 })

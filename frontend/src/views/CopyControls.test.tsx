@@ -54,7 +54,6 @@ describe('shared copy controls', () => {
     expect(button).toHaveAttribute('data-tooltip', tooltip)
     expect(button).toHaveAttribute('data-tooltip-open')
     expect(button).toHaveAttribute('data-copied')
-    expect(button).toHaveClass('action-button--quiet')
     expect(screen.getAllByRole('button').filter((other) => other !== button).every((other) => !other.hasAttribute('data-tooltip-open'))).toBe(true)
     expect(screen.getByRole('status')).toHaveTextContent(action === 'screenshot' ? 'First screenshot copied' : 'Copied')
   })

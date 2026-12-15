@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { sessionFixture } from '../test/fixtures'
 import { recordWriteGuard } from './recordWriteGuards'
-import { cleanupControllerTest, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, setupControllerTest } from './controllerMock.testHarness'
 import { holdExplicitSave, observeForcedSaveStart, openSaveGuardSubject, recordKinds, richBody, startForcedSave } from './recordSaveGuards.testSupport'
 import { storedRecordBase } from './recordSaveGuards.storage.testSupport'
 

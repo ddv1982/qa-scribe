@@ -83,6 +83,7 @@ pub(crate) fn run_chat_command_streaming(
 pub(super) struct ProcessProviderExecutor<'a> {
     control: &'a JobControl,
     watchdog_timeout: Duration,
+    eof_shutdown_grace: Duration,
     provider_cwd_parent: Option<PathBuf>,
     stable_provider_cwd: Option<PathBuf>,
 }
@@ -92,6 +93,7 @@ impl<'a> ProcessProviderExecutor<'a> {
         Self {
             control,
             watchdog_timeout: GENERATION_WATCHDOG_TIMEOUT,
+            eof_shutdown_grace: EOF_SHUTDOWN_GRACE,
             provider_cwd_parent: None,
             stable_provider_cwd: None,
         }
@@ -102,6 +104,18 @@ impl<'a> ProcessProviderExecutor<'a> {
         Self {
             control,
             watchdog_timeout,
+            eof_shutdown_grace: EOF_SHUTDOWN_GRACE,
+            provider_cwd_parent: None,
+            stable_provider_cwd: None,
+        }
+    }
+
+    #[cfg(test)]
+    fn with_eof_shutdown_grace(control: &'a JobControl, eof_shutdown_grace: Duration) -> Self {
+        Self {
+            control,
+            watchdog_timeout: GENERATION_WATCHDOG_TIMEOUT,
+            eof_shutdown_grace,
             provider_cwd_parent: None,
             stable_provider_cwd: None,
         }
@@ -112,6 +126,7 @@ impl<'a> ProcessProviderExecutor<'a> {
         Self {
             control,
             watchdog_timeout: GENERATION_WATCHDOG_TIMEOUT,
+            eof_shutdown_grace: EOF_SHUTDOWN_GRACE,
             provider_cwd_parent: Some(parent),
             stable_provider_cwd: None,
         }
@@ -286,7 +301,7 @@ impl ProviderExecutor for ProcessProviderExecutor<'_> {
         // EOF is a pipe event, not process completion. Keep the child registered
         // and the watchdog active while allowing a bounded normal shutdown.
         let shutdown_result = if read_result.is_ok() {
-            let deadline = Instant::now() + EOF_SHUTDOWN_GRACE;
+            let deadline = Instant::now() + self.eof_shutdown_grace;
             loop {
                 match control.child_exit_status() {
                     Ok(Some(_)) => break Ok(()),

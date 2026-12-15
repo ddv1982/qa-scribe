@@ -1,6 +1,23 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+const unitTestFiles = [
+  'src/app/navigationRoute.test.ts',
+  'src/app/platformShortcuts.test.ts',
+  'src/app/recordActions.foreignSessionConflict.test.ts',
+  'src/app/sessionChat.isolation.test.ts',
+  'src/app/sessionChat.permissions.test.ts',
+  'src/app/sessionChat.presentation.test.ts',
+  'src/app/sessionChat.recoveryIsolation.test.ts',
+  'src/settings/settings.test.ts',
+  'src/tauri.test.ts',
+  'src/testware/acceptanceCriteria.test.ts',
+  'src/testware/caseSaveQueue.test.ts',
+  'src/testware/testRunReport.test.ts',
+  'src/ui/format.test.ts',
+  'src/views/SettingsViewSupport.catalog.test.ts',
+]
+
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
@@ -21,15 +38,29 @@ export default defineConfig({
     port: 5173
   },
   test: {
-    environment: 'jsdom',
-    // Tests can load a stylesheet explicitly to inspect its computed styles.
-    css: { include: [/\?raw$/] },
-    // Bound JSDOM contention on developer desktops and shared CI hosts.
-    maxWorkers: 2,
     // The slowest test takes about two seconds on an idle machine, but shared CI
     // hosts have stalled single tests past ten. This ceiling only catches hangs;
     // assertion failures still surface through waitFor's own one-second limit.
     testTimeout: 30_000,
-    setupFiles: ['./src/test/dialogPolyfill.ts']
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: unitTestFiles,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          setupFiles: ['./src/test/dialogPolyfill.ts'],
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: unitTestFiles,
+        },
+      },
+    ],
   }
 })

@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
+      run_e2e_ci: ${{ steps.filter.outputs.run_e2e_ci }}
       run_macos_ci: ${{ steps.filter.outputs.run_macos_ci }}
       run_package_ci: ${{ steps.filter.outputs.run_package_ci }}
 
@@ -43,6 +44,19 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
+            run_e2e_ci:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'crates/**'
+              - 'src-tauri/**'
+              - 'frontend/**'
+              - 'e2e/**'
+              - 'build/**'
+              - 'scripts/**'
+              - 'package.json'
             run_macos_ci:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -71,9 +85,7 @@ jobs:
               - 'tests/**'
               - 'build/**'
               - 'scripts/**'
-              - 'README.md'
               - 'LICENSE'
-              - 'CHANGELOG.md'
               - 'package.json'
 
   quality-linux:
@@ -104,9 +116,15 @@ jobs:
           built-app-e2e: 'false'
 
   e2e-linux:
-    name: Built application E2E (Linux)
+    name: Built application E2E (Linux, shard ${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.run_e2e_ci == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout repository
@@ -117,7 +135,7 @@ jobs:
       - name: Setup project
         uses: $/.github/actions/setup-project
         with:
-          cache-key: quality-linux
+          cache-key: e2e-linux
 
       - name: Install Linux Tauri desktop dependencies
         uses: $/.github/actions/install-linux-validation-deps
@@ -125,11 +143,12 @@ jobs:
       - name: Run Linux built-application quality gate
         uses: $/.github/actions/run-built-app-e2e
         with:
-          artifact_prefix: qa-scribe-e2e
-          failure_artifact_prefix: qa-scribe-quality-failure
+          artifact_prefix: qa-scribe-e2e-shard-${{ matrix.shard }}
+          failure_artifact_prefix: qa-scribe-quality-failure-shard-${{ matrix.shard }}
           runner_class: ubuntu-26.04-github-x64
           use_xvfb: 'true'
-          run_startup_benchmark: 'true'
+          run_startup_benchmark: ${{ matrix.shard == 1 && 'true' || 'false' }}
+          shard: ${{ matrix.shard }}/2
 
   rust-macos:
     name: Platform tests (macOS arm64 + Intel check)
@@ -164,6 +183,8 @@ jobs:
 
   e2e-macos:
     name: Built application E2E (macOS arm64, observational)
+    needs: changes
+    if: needs.changes.outputs.run_e2e_ci == 'true'
     runs-on: macos-26
     continue-on-error: true
     timeout-minutes: 30
@@ -204,8 +225,7 @@ jobs:
       - name: Setup project
         uses: $/.github/actions/setup-project
         with:
-          # Shares the quality cache partition instead of creating a second silo.
-          cache-key: quality-linux
+          cache-key: package-linux
           rust-targets: ${{ env.TAURI_TARGET }}
 
       - name: Install Linux Tauri and packaging dependencies

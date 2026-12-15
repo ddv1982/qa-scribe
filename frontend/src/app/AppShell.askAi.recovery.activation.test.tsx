@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { useLayoutEffect } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import {afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('../editor/RichTextEditor', () => import('../test/askAiRichEditorMock'))
 import { AppShell } from './AppShell'
 import type { BeginRecordChatRequest, ChatRef } from '../bindings'
 import { draftFixture, entryFixture, findingFixture, sessionFixture } from '../test/fixtures'

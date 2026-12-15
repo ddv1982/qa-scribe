@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../editor/RichTextEditor', () => import('../test/askAiRichEditorMock'))
 import { simulateDialogCancel } from '../test/dialogPolyfill'
 import { entryFixture, findingFixture, providerStatusFixture, sessionFixture } from '../test/fixtures'
 import { cleanupControllerTest, deferred, getTauriMock, sessionNoteStateFixture, setupControllerTest, useAppController } from './useAppController.testHarness'

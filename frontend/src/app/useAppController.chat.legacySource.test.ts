@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { findingFixture } from '../test/fixtures'
 import { completedChatFixture } from './useSessionChat.testSupport'
-import { cleanupControllerTest, getTauriMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
 import { open } from './sessionChat.proposals.testSupport'
 
 const api = getTauriMock()

@@ -13,10 +13,11 @@ The CI workflow is deliberately divided by responsibility:
   and smoke harness. This job always runs so changes cannot accidentally fall
   outside a path filter.
 - **Built application E2E (Linux)** runs the built-application WebdriverIO
-  suite and the deterministic large-fixture startup budget through the same
-  `run-built-app-e2e` action that release validation uses. It is the longest
-  check, so it runs unconditionally in parallel with the quality gate instead
-  of extending it. Both are required through `CI success`.
+  suite sharded across two parallel runners (keeping restart pairs together and
+  running the deterministic large-fixture startup budget on shard 1) through the
+  shared `run-built-app-e2e` action when app, E2E, workflow, or script inputs
+  change. It runs in parallel with the quality gate and is required through
+  `CI success`.
 - **Platform tests (macOS)** run native Rust tests and an Intel cross-compile
   when Rust, Tauri, frontend, icon, workflow, toolchain, or setup-helper inputs
   change. Platform-neutral frontend checks and dependency audits are not repeated here.
@@ -66,7 +67,8 @@ hosted Rust normalization script and the frontend postinstall SDK helpers that
 its setup executes. Package routing already includes all `scripts/**` inputs.
 The workflow tests read these filters and the native trigger paths from YAML,
 then compare changed-path cases with literal applicable job sets. Linux quality
-and observational macOS E2E still run for documentation-only changes.
+always runs even for documentation-only changes, while built-app E2E, macOS
+platform tests, and Linux packaging gate on their respective change filters.
 
 ## Shared setup and source-of-truth rules
 

@@ -129,7 +129,16 @@ fn initialize(connection: &Connection) -> Result<()> {
         );
         return Ok(());
     }
-    if found < 13 {
+    // A brand-new database (user_version == 0 with no user tables) receives the
+    // full current baseline tables from `SCHEMA` directly and can skip legacy
+    // pre-v13 table-upgrade probes and redundant `SCHEMA` re-executions.
+    let is_empty_db = found == 0
+        && connection.query_row(
+            "SELECT NOT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%')",
+            [],
+            |row| row.get::<_, bool>(0),
+        )?;
+    if !is_empty_db && found < 13 {
         connection.execute_batch(SCHEMA)?;
         ensure_chat_run_association_supported(connection)?;
         migrate(connection)?;
@@ -149,17 +158,19 @@ fn initialize(connection: &Connection) -> Result<()> {
             tx.execute_batch(chat_questions::SCHEMA)?;
         }
         if found < 19 {
-            tx.execute_batch(SCHEMA)?;
+            if !is_empty_db {
+                tx.execute_batch(SCHEMA)?;
+            }
             chat_ownership::migrate(tx)?;
         }
         if found < 23 {
             chat_ownership::migrate_test_run_owner(tx)?;
         }
         chat_ownership::install(tx)?;
-        if found < 20 {
+        if !is_empty_db && found < 20 {
             session_sheet::migrate(tx)?;
         }
-        if found < 21 {
+        if !is_empty_db && found < 21 {
             acceptance_criteria::migrate(tx)?;
         }
         test_runs::migrate(tx, found)?;

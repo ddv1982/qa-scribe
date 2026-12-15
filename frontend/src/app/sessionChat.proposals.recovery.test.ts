@@ -5,7 +5,7 @@ import { findingFixture } from '../test/fixtures'
 import { richEditorDocumentFromPlainText, richEditorDocumentToStoredBody } from '../editor/editorDocument'
 import { editorValue, recordWriteGuard } from './recordWriteGuards'
 import { chatFixture } from './useSessionChat.testSupport'
-import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
 import { open, saveCurrent, currentRecord, storageOutcome, editTitle, discardCurrent } from './sessionChat.proposals.testSupport'
 
 const api = getTauriMock()

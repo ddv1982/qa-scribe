@@ -1,7 +1,7 @@
 import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
-import { cleanupControllerTest, deferred, getTauriWindowMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, getTauriWindowMock, setupControllerTest } from './controllerMock.testHarness'
 import { observeForcedSaveStart, openSaveGuardSubject, recordKinds, startForcedSave, type SaveGuardSubject } from './recordSaveGuards.testSupport'
 import type { RecordPatch } from './recordSaveGuards.storage.testSupport'
 

@@ -7,7 +7,6 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use qa_scribe_core::{attachments::chat::import_chat_image_data_url, services::SessionService};
-use tauri::Manager;
 
 use super::*;
 
@@ -40,14 +39,12 @@ fn actual_save_adapter_yields_while_service_is_busy_then_reclaims_released_file(
         .get_attachment(&chat.composer_images[0].attachment_id)
         .unwrap()
         .unwrap();
-    let app = tauri::test::mock_app();
-    app.manage(AppState::new(service, root.clone()));
-    let handle = app.handle().clone();
+    let state = AppState::new(service, root.clone());
+    let holder_state = state.clone();
     let (entered_tx, entered_rx) = mpsc::channel();
     let (resume_tx, resume_rx) = mpsc::channel();
     let holder = std::thread::spawn(move || {
-        handle
-            .state::<AppState>()
+        holder_state
             .with_service(|_| {
                 entered_tx.send(()).unwrap();
                 resume_rx.recv_timeout(Duration::from_secs(15)).unwrap();
@@ -56,7 +53,7 @@ fn actual_save_adapter_yields_while_service_is_busy_then_reclaims_released_file(
             .unwrap();
     });
     entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-    let handle = app.handle().clone();
+    let poller_state = state.clone();
     let request = ChatComposerRequest {
         intent: qa_scribe_core::domain::ChatComposerIntent::Message,
         scope: scope(&chat),
@@ -66,7 +63,7 @@ fn actual_save_adapter_yields_while_service_is_busy_then_reclaims_released_file(
     };
     let (polled_tx, polled_rx) = mpsc::channel();
     let poller = std::thread::spawn(move || {
-        let mut future = Box::pin(save_chat_composer(handle, request));
+        let mut future = Box::pin(save_chat_composer_for_state(poller_state, request));
         let waker = Waker::noop();
         let polled = future.as_mut().poll(&mut Context::from_waker(waker));
         polled_tx.send(polled.is_pending()).unwrap();
@@ -83,7 +80,7 @@ fn actual_save_adapter_yields_while_service_is_busy_then_reclaims_released_file(
     assert!(saved.composer_images.is_empty());
     assert_eq!(saved.composer, "Keep text");
     assert!(!root.join(&image.relative_path).exists());
-    app.state::<AppState>()
+    state
         .with_service(|service| {
             assert!(service.get_attachment(&image.id)?.is_none());
             assert_eq!(service.load_chat(&session.id)?, saved);

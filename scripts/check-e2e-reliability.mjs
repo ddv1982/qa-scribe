@@ -2,42 +2,66 @@
 
 import { pathToFileURL } from 'node:url'
 
-const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?-(passed|failed)-(\d+)-(\d+)$/
+const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?(?:-shard-(\d+))?-(passed|failed)-(\d+)-(\d+)$/
 const SUPPORTED_PLATFORMS = new Set(['linux', 'macos'])
+const REQUIRED_SHARDS = Object.freeze({ linux: ['1', '2'] })
 
 function parseEvidence(artifact) {
   const match = ARTIFACT_PATTERN.exec(artifact.name)
   if (!match) return null
   return {
     platform: match[1] ?? 'linux',
-    status: match[2],
-    runId: match[3],
-    runAttempt: Number(match[4]),
+    shard: match[2] ?? 'all',
+    status: match[3],
+    runId: match[4],
+    runAttempt: Number(match[5]),
     createdAt: artifact.created_at,
     expired: artifact.expired,
   }
 }
 
-export function assessReliability(artifacts, requiredRuns = 20, platform = 'linux') {
-  if (!SUPPORTED_PLATFORMS.has(platform)) throw new Error(`Unsupported E2E platform: ${platform}`)
-  const newestByRun = new Map()
+function aggregateRuns(artifacts, platform) {
+  const newestByRunShard = new Map()
   const records = artifacts
     .map(parseEvidence)
     .filter((record) => record && !record.expired && record.platform === platform)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 
   for (const record of records) {
-    const existing = newestByRun.get(record.runId)
+    const key = `${record.runId}:${record.shard}`
+    const existing = newestByRunShard.get(key)
     if (!existing || record.runAttempt > existing.runAttempt || record.createdAt > existing.createdAt) {
-      newestByRun.set(record.runId, record)
+      newestByRunShard.set(key, record)
     }
   }
-  const executions = [...newestByRun.values()]
+  const byRun = new Map()
+  for (const record of newestByRunShard.values()) {
+    const existing = byRun.get(record.runId)
+    if (!existing) {
+      byRun.set(record.runId, { ...record, shards: new Set([record.shard]) })
+      continue
+    }
+    existing.shards.add(record.shard)
+    if (record.status !== 'passed') existing.status = 'failed'
+    if (record.runAttempt > existing.runAttempt) existing.runAttempt = record.runAttempt
+    if (record.createdAt > existing.createdAt) existing.createdAt = record.createdAt
+  }
+  const required = REQUIRED_SHARDS[platform] ?? []
+  return [...byRun.values()]
+    .map((entry) => ({
+      ...entry,
+      missingShards: entry.shards.has('all') ? [] : required.filter((shard) => !entry.shards.has(shard)),
+    }))
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-    .slice(0, requiredRuns)
+}
+
+export function assessReliability(artifacts, requiredRuns = 20, platform = 'linux') {
+  if (!SUPPORTED_PLATFORMS.has(platform)) throw new Error(`Unsupported E2E platform: ${platform}`)
+  const executions = aggregateRuns(artifacts, platform).slice(0, requiredRuns)
   const failures = []
   if (executions.length < requiredRuns) failures.push(`only ${executions.length} of ${requiredRuns} ${platform} E2E executions have retained evidence`)
   for (const execution of executions) {
+    if (execution.missingShards.length > 0) failures.push(`run ${execution.runId} missing shard(s) ${execution.missingShards.join(', ')}`)
     if (execution.status !== 'passed') failures.push(`run ${execution.runId} failed`)
     if (execution.runAttempt !== 1) failures.push(`run ${execution.runId} required attempt ${execution.runAttempt}`)
   }
@@ -58,19 +82,16 @@ export async function listArtifacts(repository, token, fetchImpl = fetch, requir
     const pageResult = await response.json()
     if (!Array.isArray(pageResult.artifacts)) throw new Error('GitHub artifact query returned no artifact list')
     artifacts.push(...pageResult.artifacts)
-    if (distinctEvidenceRuns(artifacts, platform) >= requiredRuns) break
+    if (hasCompleteEvidenceWindow(artifacts, platform, requiredRuns)) break
     if (pageResult.artifacts.length < 100) break
   }
   return artifacts
 }
 
-function distinctEvidenceRuns(artifacts, platform) {
-  return new Set(
-    artifacts
-      .map(parseEvidence)
-      .filter((record) => record && !record.expired && record.platform === platform)
-      .map((record) => record.runId),
-  ).size
+function hasCompleteEvidenceWindow(artifacts, platform, requiredRuns) {
+  const runs = aggregateRuns(artifacts, platform)
+  if (runs.length < requiredRuns) return false
+  return runs.slice(0, requiredRuns).every((run) => run.missingShards.length === 0)
 }
 
 export function requestedPlatform(argv) {

@@ -28,3 +28,10 @@ tauri-build = "2.6.2"
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 thiserror = "2.0.18"
 uuid = { version = "1.23.3", features = ["v4", "serde"] }
+
+# Optimize third-party crates and omit their debuginfo in dev/test builds so
+# workspace incremental rebuilds, linking, and test runs stay fast while
+# workspace crates retain full debug symbols.
+[profile.dev.package."*"]
+opt-level = 2
+debug = 0

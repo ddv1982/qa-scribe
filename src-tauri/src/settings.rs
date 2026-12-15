@@ -1,19 +1,23 @@
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 use qa_scribe_core::services::SessionService;
 
 use crate::commands::CommandError;
 
+#[derive(Clone)]
 pub struct AppState {
-    service: Mutex<SessionService>,
-    app_data_dir: PathBuf,
+    service: Arc<Mutex<SessionService>>,
+    app_data_dir: Arc<PathBuf>,
 }
 
 impl AppState {
     pub fn new(service: SessionService, app_data_dir: PathBuf) -> Self {
         Self {
-            service: Mutex::new(service),
-            app_data_dir,
+            service: Arc::new(Mutex::new(service)),
+            app_data_dir: Arc::new(app_data_dir),
         }
     }
 

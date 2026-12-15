@@ -22,6 +22,10 @@ inputs:
     description: Whether to run the deterministic large-fixture startup budget.
     required: false
     default: 'false'
+  shard:
+    description: Optional E2E shard specification in "<index>/<total>" form.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -30,6 +34,7 @@ runs:
       id: built_app_e2e
       shell: bash
       env:
+        QA_SCRIBE_E2E_SHARD: ${{ inputs.shard }}
         QA_SCRIBE_STARTUP_RUNNER_CLASS: ${{ inputs.runner_class }}
         USE_XVFB: ${{ inputs.use_xvfb }}
       run: |

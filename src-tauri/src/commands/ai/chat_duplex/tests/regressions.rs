@@ -162,7 +162,22 @@ fn chat_duplex_process_output_line_total_bounds_and_silent_watchdog() {
     for mode in ["line", "total", "silent"] {
         let fixture = Fixture::new(AiProvider::ClaudeCode);
         let started = Instant::now();
-        let error = fixture.run(mode, "number", |_| {}, |_| {}).unwrap_err();
+        let error = if mode == "silent" {
+            run_chat_duplex_with_limits(
+                &fixture.command(mode, "number"),
+                &fixture.context(),
+                |_| {},
+                |_| {},
+                DuplexLimits {
+                    watchdog: Duration::from_millis(400),
+                    line_bytes: 4096,
+                    total_bytes: 8192,
+                },
+            )
+            .unwrap_err()
+        } else {
+            fixture.run(mode, "number", |_| {}, |_| {}).unwrap_err()
+        };
         assert!(!fixture.records().is_empty());
         let expected = match mode {
             "line" => "line exceeded", "total" => "output exceeded", _ => "timed out",

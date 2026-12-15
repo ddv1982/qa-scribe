@@ -1,7 +1,6 @@
 use qa_scribe_core::{QaScribeError, domain::*};
 use serde_json::json;
 
-#[path = "saved_proposal_recovery/support.rs"]
 mod support;
 
 use support::{

@@ -3,12 +3,13 @@ import { createElement } from 'react'
 import { AppChat } from './AppChat'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import type { AppliedRefinement, ApplyRefinementRequest, BeginRecordChatRequest, ChatRef, ChatState } from '../bindings'
+import type { AppliedRefinement, ApplyRefinementRequest, BeginRecordChatRequest, ChatRef, ChatState, RefinementProposal } from '../bindings'
+import { richEditorDocumentFromPlainText, richEditorDocumentToStoredBody } from '../editor/editorDocument'
 import { findingFixture } from '../test/fixtures'
-import { editorValue, RecordWriteConflict } from './recordWriteGuards'
+import { editorValue, RecordWriteConflict, recordWriteGuard } from './recordWriteGuards'
 import { chatFixture } from './useSessionChat.testSupport'
-import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './useAppController.testHarness'
-import { open } from './sessionChat.proposals.testSupport'
+import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
+import { currentRecord, editTitle, open, saveCurrent, storageOutcome } from './sessionChat.proposals.testSupport'
 
 const api = getTauriMock()
 beforeEach(setupControllerTest)
@@ -253,4 +254,84 @@ it('rendered legacy Notes recovery classifies and abandons its prepared stage de
   expect(result.current.findings[0]).toEqual(fallback)
   expect(readConversation(other.draftId)).toEqual(other)
   expect(api.updateFinding).not.toHaveBeenCalled()
+})
+
+it.each([['finding', false], ['finding', true], ['test_cases_draft', false], ['test_cases_draft', true]] as const)('%s nonconflict Undo remains saveable and confirmed writes advance the base; status failure %s', async (kind, statusFailure) => {
+  const { result, record, base } = await open(kind)
+  const storage = storageOutcome(record, kind)
+  const save = kind === 'finding' ? api.updateFinding : api.updateDraft
+  save.mockImplementation(storage.write)
+  await act(async () => { await result.current.sessionChat.proposalControls!.onAction('proposal-1', 'stage') })
+  if (statusFailure) api.resolveRefinement.mockRejectedValueOnce(new Error('Synthetic Undo status write failed'))
+  await act(async () => { await result.current.sessionChat.proposalControls!.onAction('proposal-1', 'undo') })
+  act(() => editTitle(result.current, kind, 'Saved after Undo'))
+  let saved = false
+  await act(async () => { saved = await saveCurrent(result.current, kind) })
+  expect(saved).toBe(true)
+  expect(storage.read().title).toBe('Saved after Undo')
+  expect(save.mock.calls.at(-1)?.[2]).toEqual({ sessionId: record.sessionId, expectedStoredBase: base.expectedStoredBase, origin: { kind: 'editor' } })
+  const nextBase = await recordWriteGuard(storage.read(), kind === 'finding' ? 'findings' : 'drafts')
+  act(() => editTitle(result.current, kind, 'Saved after a confirmed write'))
+  await act(async () => { saved = await saveCurrent(result.current, kind) })
+  expect(saved).toBe(true)
+  expect(storage.read().title).toBe('Saved after a confirmed write')
+  expect(save.mock.calls.at(-1)?.[2]).toEqual(nextBase)
+})
+
+it.each(['finding', 'test_cases_draft'] as const)('retains an applied %s suggestion when its conversation refresh fails', async kind => {
+  const { result, readConversation } = await open(kind)
+  const read = api.getConversation.getMockImplementation()!
+  let reads = 0
+  api.getConversation.mockImplementation(reference => ++reads === 1 ? read(reference) : Promise.reject(new Error('Conversation read unavailable')))
+  await act(async () => { await expect(result.current.sessionChat.proposalControls!.onAction('proposal-1', 'stage')).resolves.toBeUndefined() })
+  expect(currentRecord(result.current, kind).title).toBe('Refined title')
+  expect(currentRecord(result.current, kind).body).toBe('<p>Refined expected result</p>')
+  expect(readConversation('chat-session-1').proposals![0].state.kind).toBe('staged')
+  expect(api.resolveRefinement).toHaveBeenCalledTimes(1)
+  expect(result.current.sessionChat.proposalControls!.errors['proposal-1']).toContain('Conversation refresh failed')
+  expect(result.current.sessionChat.proposalControls!.pending.size).toBe(0)
+})
+
+it('preserves the action error when its subsequent refresh also fails', async () => {
+  const { result, record } = await open()
+  const read = api.getConversation.getMockImplementation()!
+  let reads = 0
+  api.getConversation.mockImplementation(reference => ++reads === 1 ? read(reference) : Promise.reject(new Error('Conversation read unavailable')))
+  api.resolveRefinement.mockRejectedValueOnce(new Error('Stage request rejected'))
+  await act(async () => { await expect(result.current.sessionChat.proposalControls!.onAction('proposal-1', 'stage')).resolves.toBeUndefined() })
+  expect(result.current.findings[0].title).toBe(record.title)
+  expect(result.current.findings[0].body).toBe(record.body)
+  expect(result.current.sessionChat.proposalControls!.errors['proposal-1']).toContain('Stage request rejected')
+  expect(result.current.sessionChat.proposalControls!.pending.size).toBe(0)
+  expect(api.resolveRefinement).toHaveBeenCalledTimes(1)
+})
+
+it.each([['finding', false], ['finding', true], ['test_cases_draft', false], ['test_cases_draft', true]] as const)('%s a replacement stage cannot rebase retained edits onto B; recovered %s', async (kind, recovered) => {
+  const { result, record, proposal, after, base, setChat } = await open(kind)
+  await act(async () => { await result.current.sessionChat.proposalControls!.onAction('proposal-1', 'stage') })
+  const remote = { ...record, title: 'Newer stored title', ...richEditorDocumentToStoredBody(richEditorDocumentFromPlainText('Newer stored body B')) }
+  const remoteBase = await recordWriteGuard(remote, kind === 'finding' ? 'findings' : 'drafts')
+  const storage = storageOutcome(remote, kind)
+  const save = kind === 'finding' ? api.updateFinding : api.updateDraft
+  save.mockImplementation(storage.write)
+  await act(async () => { await saveCurrent(result.current, kind) })
+  await act(async () => { await result.current.sessionChat.proposalControls!.onAction('proposal-1', 'undo') })
+  if (proposal.target.kind === 'session') throw new Error('Missing record context')
+  const replacement: RefinementProposal = { ...proposal, id: 'proposal-2', target: { ...proposal.target, snapshot: { ...proposal.target.snapshot, storedBaseToken: remoteBase.expectedStoredBase } }, state: recovered ? { kind: 'staged', stage: { id: 'stage-2', before: proposal.before, after, storedBaseToken: remoteBase.expectedStoredBase } } : { kind: 'offered' } }
+  const offered = chatFixture({ draftId: 'chat-session-1', revision: 3, proposals: [replacement] })
+  setChat(offered)
+  await act(async () => { await result.current.sessionChat.onRefresh?.() })
+  api.resolveRefinement.mockImplementationOnce(async () => {
+    const staged = chatFixture({ ...offered, revision: offered.revision + 1, proposals: [{ ...replacement, state: { kind: 'staged', stage: { id: 'stage-2', before: proposal.before, after, storedBaseToken: remoteBase.expectedStoredBase } } }] })
+    setChat(staged)
+    return staged
+  })
+  await act(async () => { await result.current.sessionChat.proposalControls!.onAction('proposal-2', 'stage') })
+  expect(currentRecord(result.current, kind).title).toBe('Refined title')
+  let saved = true
+  await act(async () => { saved = await saveCurrent(result.current, kind) })
+  expect(storage.read().title).toBe('Newer stored title')
+  expect(storage.read().body).toBe('<p>Newer stored body B</p>')
+  expect(saved).toBe(false)
+  expect(save.mock.calls.at(-1)?.[2]).toEqual({ sessionId: record.sessionId, expectedStoredBase: base.expectedStoredBase, origin: { kind: 'proposal', stageId: 'stage-2' } })
 })

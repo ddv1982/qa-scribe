@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../editor/RichTextEditor', () => import('../test/askAiRichEditorMock'))
 // The harness mocks the Tauri bridge, so it loads before the views that read test runs through it.
 import { cleanupControllerTest, getTauriMock, renderWithControllerStartup, setupControllerTest, useAppController } from './useAppController.testHarness'
 import type { BeginTestRunChatRequest, ChatRef, ChatState, RefinementProposal, TestRunSuggestion, TestRun, TestRunSummary } from '../bindings'

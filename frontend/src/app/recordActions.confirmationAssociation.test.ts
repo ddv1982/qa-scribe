@@ -4,7 +4,7 @@ import { draftFixture, findingFixture } from '../test/fixtures'
 import { createRecordActionCoordination } from './recordActions.coordination'
 import type { RecordPersistenceContext } from './recordPersistence'
 import { editorValue, recordWriteGuard } from './recordWriteGuards'
-import { cleanupControllerTest, deferred, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, setupControllerTest } from './controllerMock.testHarness'
 
 type Kind = 'finding' | 'draft'
 const kinds = ['finding', 'draft'] as const

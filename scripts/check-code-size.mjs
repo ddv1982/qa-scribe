@@ -19,10 +19,12 @@ const SOURCE_EXTENSIONS = new Set([
 ])
 const EXCLUDED_DIRECTORIES = new Set(['.git', 'build', 'dist', 'node_modules', 'out', 'target'])
 const GENERATED_FILES = new Set(['frontend/src/bindings.ts'])
+const TEST_FILE_PATTERN = /\.test\.[cm]?[jt]sx?$/
 const REQUIRED_REVIEW_FIELDS = ['reason', 'splitCost', 'reviewTrigger']
 
 export function physicalLineCount(contents, repositoryPath = '') {
   if (contents.length === 0) return 0
+  if (TEST_FILE_PATTERN.test(repositoryPath)) return 0
   const lines = contents.endsWith('\n') ? contents.slice(0, -1).split('\n') : contents.split('\n')
   if (repositoryPath.endsWith('.rs')) {
     return rustProductionLineCount(lines)

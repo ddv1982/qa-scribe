@@ -333,9 +333,7 @@ fn schema14_physical_upgrade_preserves_owners_and_does_not_backfill_arbitrary_or
     }
 }
 
-#[path = "chat_image_cleanup/references.rs"]
 mod references;
-#[path = "chat_image_cleanup/safety.rs"]
 mod safety;
 
 #[test]

@@ -27,6 +27,8 @@ test('physicalLineCount handles final newlines without inventing a line', () => 
     ),
     6,
   )
+  assert.equal(physicalLineCount('line\n'.repeat(800), 'frontend/src/app/AppShell.test.tsx'), 0)
+  assert.equal(physicalLineCount('line\n'.repeat(800), 'scripts/run-e2e.test.mjs'), 0)
 })
 
 test('inspectCodeSize reports watch files and fails unapproved oversized files', () => {

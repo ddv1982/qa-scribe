@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanupControllerTest, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, setupControllerTest } from './controllerMock.testHarness'
 import { openSaveGuardSubject, recordKinds } from './recordSaveGuards.testSupport'
 import { canonicalBody, canonicalizeRecord, captureGeneration, discardRecord, generatedRecord, holdForcedOwner } from './recordSaveGuards.owner.testSupport'
 import { storedRecordBase } from './recordSaveGuards.storage.testSupport'

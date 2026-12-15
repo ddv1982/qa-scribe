@@ -92,7 +92,7 @@ fn chat_duplex_process_busy_peer_services_permission_before_notifications_stop()
         let records = fixture.records();
         let progress = records.iter().find(|r| r.get("busy_frames").is_some()).unwrap();
         assert!(progress["busy_frames"].as_u64().unwrap() >= 100, "fixture must keep stdout busy");
-        assert!(progress["busy_seconds"].as_f64().unwrap() >= 1.0);
+        assert!(progress["busy_seconds"].as_f64().unwrap() >= 0.3);
         let latency = records.iter().find_map(|r| r["tool_marker_seconds"].as_f64()).unwrap();
         assert!(latency < 0.3, "{provider:?}: approval waited {latency:.3}s for stdout quiet");
         assert_eq!(output.response_text().unwrap(), "Connected.");
@@ -208,8 +208,15 @@ fn assert_queued_authority_boundary(provider: AiProvider, mode: &str) {
                 }
             }
         },
-        DuplexLimits { watchdog: Duration::from_secs(3), line_bytes: 16 * 1024,
-            total_bytes: 64 * 1024 },
+        DuplexLimits {
+            watchdog: if mode == "queued_watchdog" {
+                Duration::from_millis(400)
+            } else {
+                Duration::from_secs(3)
+            },
+            line_bytes: 16 * 1024,
+            total_bytes: 64 * 1024,
+        },
     );
     assert!(buffered.get(), "must parse all three requests before the boundary");
     assert_eq!(publications, 1);

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { ChatComposerRequest, StartChatJobRequest } from '../bindings'
 import { chatJobFixture } from './useSessionChat.testSupport'
 import { draftFixture, findingFixture, sessionFixture } from '../test/fixtures'
-import { cleanupControllerTest, deferred, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, setupControllerTest } from './controllerMock.testHarness'
 import { openSaveGuardSubject, recordKinds } from './recordSaveGuards.testSupport'
 import { captureGeneration, generatedRecord } from './recordSaveGuards.owner.testSupport'
 

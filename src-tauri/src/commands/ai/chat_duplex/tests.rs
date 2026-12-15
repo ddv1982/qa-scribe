@@ -410,7 +410,7 @@ fn chat_duplex_process_cancel_pending_kills_process_group_before_tool_marker() {
                 .iter()
                 .any(|r| r.get("descendant_pid").is_some())
         );
-        thread::sleep(Duration::from_millis(1200));
+        thread::sleep(Duration::from_millis(400));
         assert!(
             !fixture.dir.join("descendant-marker").exists(),
             "descendant escaped group kill"

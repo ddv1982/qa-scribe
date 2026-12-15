@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import {afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('../editor/RichTextEditor', () => import('../test/askAiRichEditorMock'))
 import { AppShell } from './AppShell'
 import { cleanupControllerTest, getTauriMock, setupControllerTest, useAppController } from './useAppController.testHarness'
 import { creationComposer, creationMode, generateAction } from '../test/creationModes'

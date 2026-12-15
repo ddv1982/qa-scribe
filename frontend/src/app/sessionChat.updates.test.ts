@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { AppliedRefinement, ApplyRefinementRequest } from '../bindings'
 import { parseRichEditorDocument, richEditorDocumentToStoredBody } from '../editor/editorDocument'
-import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './useAppController.testHarness'
+import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
 import { open, currentRecord, editTitle, discardCurrent } from './sessionChat.proposals.testSupport'
 
 const api = getTauriMock()

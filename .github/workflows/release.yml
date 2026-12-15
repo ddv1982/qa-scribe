@@ -143,6 +143,9 @@ jobs:
         with:
           runner-class: ubuntu-26.04-github-x64
           expected-tag: ${{ needs.release-context.outputs.tag }}
+          # Built-app E2E already ran on the merged PR and runs via ci.yml on
+          # main, and each platform release job runs signed artifact smoke tests.
+          built-app-e2e: 'false'
 
   create-release:
     name: Create Draft Release

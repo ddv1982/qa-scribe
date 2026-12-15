@@ -78,10 +78,17 @@ runs:
     - name: Restore Rust cache
       uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2 (2026-03-12)
       with:
-        workspaces: |
-          . -> target
-          src-tauri -> src-tauri/target
+        workspaces: . -> target
         shared-key: ${{ inputs.cache-key }}
+
+    - name: Restore Bun install cache
+      if: inputs.install-frontend-dependencies == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: bun-install-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/bun.lock') }}
+        restore-keys: |
+          bun-install-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Install frontend dependencies
       if: inputs.install-frontend-dependencies == 'true'
