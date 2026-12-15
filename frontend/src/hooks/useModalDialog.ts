@@ -39,17 +39,30 @@ export function useModalDialog<T extends HTMLDialogElement = HTMLDialogElement>(
 
     if (!dialog.open) dialog.showModal()
 
+    const element = dialog
     let pointerStartedOnBackdrop = false
+    function isOnBackdrop(event: MouseEvent): boolean {
+      if (event.target !== element) return false
+      const rect = element.getBoundingClientRect()
+      // In environments without layout (e.g. jsdom), rect is 0x0; trust target === dialog there.
+      if (rect.width === 0 && rect.height === 0) return true
+      return (
+        event.clientX < rect.left
+        || event.clientX > rect.right
+        || event.clientY < rect.top
+        || event.clientY > rect.bottom
+      )
+    }
     function handleCancel(event: Event) {
       event.preventDefault()
       onCancelRef.current()
     }
     function handlePointerDown(event: PointerEvent) {
-      pointerStartedOnBackdrop = event.target === dialog
+      pointerStartedOnBackdrop = isOnBackdrop(event)
     }
     function handleClick(event: MouseEvent) {
       if (!dismissOnBackdropRef.current) return
-      if (event.target === dialog && pointerStartedOnBackdrop) {
+      if (pointerStartedOnBackdrop && isOnBackdrop(event)) {
         onCancelRef.current()
       }
       pointerStartedOnBackdrop = false

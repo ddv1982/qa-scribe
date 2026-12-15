@@ -248,6 +248,7 @@
 
 .model-combobox-control:focus-within {
   border-color: var(--field-focus-border);
+  box-shadow: 0 0 0 1px var(--field-focus-border);
 }
 
 .model-combobox-control input {

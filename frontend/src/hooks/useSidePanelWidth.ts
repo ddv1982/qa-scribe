@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 
 const STORAGE_KEY = 'qa-scribe-side-panel-width'
 const MIN_WIDTH = 320
 const MAX_WIDTH = 680
+const DEFAULT_ARIA_WIDTH = 440
+const MAX_CONTAINER_RATIO = 0.65
 const KEYBOARD_STEP = 24
 
 function readSavedWidth(): number | null {
@@ -10,18 +12,28 @@ function readSavedWidth(): number | null {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = Number(raw)
-    return Number.isFinite(parsed) ? clampWidth(parsed) : null
+    return Number.isFinite(parsed) ? clampWidth(parsed, MAX_WIDTH) : null
   } catch {
     return null
   }
 }
 
-function clampWidth(width: number): number {
-  return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)))
+function effectiveMaxWidth(panel: HTMLElement | null): number {
+  const containerWidth = panel?.parentElement?.getBoundingClientRect().width ?? 0
+  if (containerWidth > 0) {
+    return Math.max(MIN_WIDTH, Math.round(Math.min(MAX_WIDTH, containerWidth * MAX_CONTAINER_RATIO)))
+  }
+  return MAX_WIDTH
+}
+
+function clampWidth(width: number, maxWidth: number): number {
+  return Math.round(Math.min(maxWidth, Math.max(MIN_WIDTH, width)))
 }
 
 export function useSidePanelWidth() {
   const [width, setWidth] = useState<number | null>(() => readSavedWidth())
+  const [measuredWidth, setMeasuredWidth] = useState<number>(DEFAULT_ARIA_WIDTH)
+  const [maxWidth, setMaxWidth] = useState<number>(MAX_WIDTH)
 
   useEffect(() => {
     if (width === null) return
@@ -32,6 +44,18 @@ export function useSidePanelWidth() {
     }
   }, [width])
 
+  const syncFromPanel = useCallback((panel: HTMLElement | null) => {
+    if (!panel) return
+    const nextMax = effectiveMaxWidth(panel)
+    setMaxWidth(nextMax)
+    const rendered = Math.round(panel.getBoundingClientRect().width)
+    if (rendered > 0) setMeasuredWidth(clampWidth(rendered, nextMax))
+  }, [])
+
+  const onFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
+    syncFromPanel(event.currentTarget.parentElement)
+  }, [syncFromPanel])
+
   const onPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     const handle = event.currentTarget
@@ -39,11 +63,16 @@ export function useSidePanelWidth() {
     if (!panel) return
     event.preventDefault()
     const startX = event.clientX
-    const startWidth = panel.getBoundingClientRect().width
+    const nextMax = effectiveMaxWidth(panel)
+    const startWidth = panel.getBoundingClientRect().width || width || DEFAULT_ARIA_WIDTH
+    setMaxWidth(nextMax)
     handle.setPointerCapture?.(event.pointerId)
 
     function handleMove(moveEvent: globalThis.PointerEvent) {
-      const next = clampWidth(startWidth + (startX - moveEvent.clientX))
+      const cap = effectiveMaxWidth(panel)
+      const next = clampWidth(startWidth + (startX - moveEvent.clientX), cap)
+      setMaxWidth(cap)
+      setMeasuredWidth(next)
       setWidth(next)
     }
 
@@ -56,21 +85,30 @@ export function useSidePanelWidth() {
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleEnd)
     window.addEventListener('pointercancel', handleEnd)
-  }, [])
+  }, [width])
 
   const onKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     const panel = event.currentTarget.parentElement
-    const current = width ?? (panel ? Math.round(panel.getBoundingClientRect().width) : 420)
+    const cap = effectiveMaxWidth(panel)
+    const rendered = panel ? Math.round(panel.getBoundingClientRect().width) : 0
+    const current = rendered > 0 ? clampWidth(rendered, cap) : clampWidth(width ?? measuredWidth, cap)
     event.preventDefault()
-    if (event.key === 'Home') setWidth(MAX_WIDTH)
-    else if (event.key === 'End') setWidth(MIN_WIDTH)
-    else if (event.key === 'ArrowLeft') setWidth(clampWidth(current + KEYBOARD_STEP))
-    else setWidth(clampWidth(current - KEYBOARD_STEP))
-  }, [width])
+    const next = event.key === 'Home'
+      ? cap
+      : event.key === 'End'
+        ? MIN_WIDTH
+        : event.key === 'ArrowLeft'
+          ? clampWidth(current + KEYBOARD_STEP, cap)
+          : clampWidth(current - KEYBOARD_STEP, cap)
+    setMaxWidth(cap)
+    setMeasuredWidth(next)
+    setWidth(next)
+  }, [measuredWidth, width])
 
   const resetWidth = useCallback(() => {
     setWidth(null)
+    setMeasuredWidth(DEFAULT_ARIA_WIDTH)
     try {
       window.localStorage.removeItem(STORAGE_KEY)
     } catch {
@@ -78,5 +116,7 @@ export function useSidePanelWidth() {
     }
   }, [])
 
-  return { width, minWidth: MIN_WIDTH, maxWidth: MAX_WIDTH, onPointerDown, onKeyDown, resetWidth }
+  const ariaWidth = width !== null ? clampWidth(width, maxWidth) : clampWidth(measuredWidth, maxWidth)
+
+  return { width, ariaWidth, minWidth: MIN_WIDTH, maxWidth, onFocus, onPointerDown, onKeyDown, resetWidth }
 }

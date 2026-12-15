@@ -215,8 +215,14 @@
   accent-color: var(--accent);
 }
 
+.rich-document-preview li[data-type="taskItem"] > label,
 .rich-document-preview input[type="checkbox"] {
   pointer-events: none;
+}
+
+.rich-document-preview input[type="checkbox"]:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 :is(.rich-editor, .markdown-content) li:has(input[type="checkbox"]) > div {

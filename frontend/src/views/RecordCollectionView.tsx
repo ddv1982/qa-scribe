@@ -296,7 +296,6 @@ export function RecordCollectionView<T extends CollectionRecord>({
                 </select>
               </label>
             ) : null}
-            {selectedEditing ? <span className="collection-edit-lock-hint" role="status">Save or discard edits to switch records</span> : null}
             <p role="status" aria-live="polite" className={filtered ? undefined : 'sr-only'}>{visibleRecords.length} of {records.length} {labels.recordNounLower} record{records.length === 1 ? '' : 's'}</p>
           </div>
         ) : null}
@@ -304,6 +303,9 @@ export function RecordCollectionView<T extends CollectionRecord>({
           {!composer && !showingEmptyCta ? <RecordCreationActions commands={creationCommands} /> : null}
         </div>
       </header>
+      {selectedEditing && records.length > 0 && !composer ? (
+        <p className="collection-edit-lock-hint" role="status">Save or discard edits to switch records</p>
+      ) : null}
       {notice || error ? (
         <div className="collection-status">
           <StatusPill notice={notice} error={error} busyAction={busyAction} />

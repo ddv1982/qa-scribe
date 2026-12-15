@@ -76,8 +76,14 @@ export function ModelCombobox({
   const disabledOptionIndexes = new Set(filteredOptions
     .map((model, index) => isModelSelectable(model) ? null : index)
     .filter((index): index is number => index !== null))
-  const activeOptionId = popoverOpen && optionCount > 0 && activeIndex >= 0
-    ? `${listboxId}-option-${Math.min(activeIndex, optionCount - 1)}`
+  const resolvedActiveIndex = (() => {
+    if (optionCount === 0 || activeIndex < 0) return -1
+    const clamped = Math.min(activeIndex, optionCount - 1)
+    if (!disabledOptionIndexes.has(clamped)) return clamped
+    return optionIndexForKey('ArrowDown', -1, optionCount, disabledOptionIndexes)
+  })()
+  const activeOptionId = popoverOpen && optionCount > 0 && resolvedActiveIndex >= 0
+    ? `${listboxId}-option-${resolvedActiveIndex}`
     : undefined
 
   const dismissPicker = useCallback(() => setOpen(false), [])
@@ -131,14 +137,14 @@ export function ModelCombobox({
 
     if (event.key !== 'Enter') return
     event.preventDefault()
-    const resolvedIndex = activeIndex >= 0
-      ? Math.min(activeIndex, Math.max(0, optionCount - 1))
+    const targetIndex = resolvedActiveIndex >= 0
+      ? resolvedActiveIndex
       : query.trim()
         ? optionIndexForKey('ArrowDown', -1, optionCount, disabledOptionIndexes)
         : -1
-    if (resolvedIndex < 0) return
-    if (filteredOptions[resolvedIndex] && isModelSelectable(filteredOptions[resolvedIndex])) chooseModel(filteredOptions[resolvedIndex].id)
-    else if (showCustomOption && resolvedIndex === filteredOptions.length) chooseModel(customModel)
+    if (targetIndex < 0) return
+    if (filteredOptions[targetIndex] && isModelSelectable(filteredOptions[targetIndex])) chooseModel(filteredOptions[targetIndex].id)
+    else if (showCustomOption && targetIndex === filteredOptions.length) chooseModel(customModel)
   }
 
   function openPicker() {
@@ -169,7 +175,7 @@ export function ModelCombobox({
             <div
               id={`${listboxId}-option-${index}`}
               key={model.id}
-              className={`${model.id === currentValue ? 'model-option selected' : 'model-option'}${index === activeIndex ? ' active' : ''}${selectable ? '' : ' disabled'}`}
+              className={`${model.id === currentValue ? 'model-option selected' : 'model-option'}${index === resolvedActiveIndex ? ' active' : ''}${selectable ? '' : ' disabled'}`}
               role="option"
               aria-disabled={!selectable}
               aria-selected={model.id === currentValue}
@@ -193,7 +199,7 @@ export function ModelCombobox({
         {showCustomOption ? (
           <div
             id={`${listboxId}-option-${filteredOptions.length}`}
-            className={`model-option custom${activeIndex === filteredOptions.length ? ' active' : ''}`}
+            className={`model-option custom${resolvedActiveIndex === filteredOptions.length ? ' active' : ''}`}
             role="option"
             aria-selected={false}
             onMouseDown={(event) => event.preventDefault()}

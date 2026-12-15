@@ -40,19 +40,7 @@ const libraryKinds: Array<{ id: LibraryKind; label: string }> = [
   { id: 'findings', label: 'Findings' },
 ]
 
-export function OutputLibraryView({
-  kind,
-  onSelectKind = () => {},
-  draftItems = [],
-  findingItems = [],
-  loadState,
-  loadError,
-  onRetry,
-  onOpenRecord,
-  onCopy,
-  copyState,
-  isBusy,
-}: {
+export function OutputLibraryView(props: {
   kind: LibraryKind
   onSelectKind?: (kind: LibraryKind) => void
   draftItems?: DraftLibraryItem[]
@@ -64,6 +52,69 @@ export function OutputLibraryView({
   onCopy: (snapshot: ClipboardSnapshot) => Promise<void>
   copyState: CopyState
   isBusy: boolean
+}) {
+  const { kind, onSelectKind = () => {} } = props
+  const panelId = useId()
+  const tabIdPrefix = useId()
+  return (
+    <section className="collection-view output-library">
+      <header className="collection-header">
+        <h1>Library</h1>
+        <div className="segmented-tabs" role="tablist" aria-label="Library output type">
+          {libraryKinds.map((option) => (
+            <button
+              key={option.id}
+              id={`${tabIdPrefix}-${option.id}`}
+              type="button"
+              role="tab"
+              aria-selected={option.id === kind}
+              aria-controls={panelId}
+              tabIndex={option.id === kind ? 0 : -1}
+              className={option.id === kind ? 'active' : ''}
+              onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}
+              onKeyDown={activateAdjacentLibraryTab}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <OutputLibraryPanel
+        key={kind}
+        {...props}
+        panelId={panelId}
+        labelledBy={`${tabIdPrefix}-${kind}`}
+      />
+    </section>
+  )
+}
+
+function OutputLibraryPanel({
+  kind,
+  draftItems = [],
+  findingItems = [],
+  loadState,
+  loadError,
+  onRetry,
+  onOpenRecord,
+  onCopy,
+  copyState,
+  isBusy,
+  panelId,
+  labelledBy,
+}: {
+  kind: LibraryKind
+  draftItems?: DraftLibraryItem[]
+  findingItems?: FindingLibraryItem[]
+  loadState: LibraryLoadState
+  loadError: string | null
+  onRetry: () => void
+  onOpenRecord: (sessionId: string, recordId: string) => void
+  onCopy: (snapshot: ClipboardSnapshot) => Promise<void>
+  copyState: CopyState
+  isBusy: boolean
+  panelId: string
+  labelledBy: string
 }) {
   const [query, setQuery] = useState('')
   const [sessionFilter, setSessionFilter] = useState('all')
@@ -133,21 +184,7 @@ export function OutputLibraryView({
   const firstLoad = (loadState === 'idle' || loadState === 'loading') && records.length === 0
 
   return (
-    <section className="collection-view output-library">
-      <header className="collection-header">
-        <h1>Library</h1>
-        <div className="segmented-tabs" role="tablist" aria-label="Library output type">
-          {libraryKinds.map((option) => (
-            <button key={option.id} type="button" role="tab" aria-selected={option.id === kind}
-              tabIndex={option.id === kind ? 0 : -1}
-              className={option.id === kind ? 'active' : ''}
-              onClick={() => { if (option.id !== kind) onSelectKind(option.id) }}
-              onKeyDown={activateAdjacentLibraryTab}>
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div id={panelId} role="tabpanel" aria-labelledby={labelledBy}>
       {firstLoad ? (
         <StatePanel icon={Loader2} title={`Loading ${scopeLabel.toLocaleLowerCase()}`} description="Collecting Session-owned output and its provenance." />
       ) : loadState === 'error' && records.length === 0 ? (
@@ -234,7 +271,7 @@ export function OutputLibraryView({
           {records.length > 0 && visibleRecords.length === 0 ? <EmptyCollection icon={SearchX} title="No matching records" description="Change or clear the current search and filters." action={{ label: 'Clear filters', onClick: () => { setQuery(''); setSessionFilter('all'); setKindFilter('all') } }} /> : null}
         </div>
       </>}
-    </section>
+    </div>
   )
 }
 

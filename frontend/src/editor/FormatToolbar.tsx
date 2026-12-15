@@ -47,6 +47,23 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
   const controller = useRichEditorController(editorId)
   const editor = controller?.editor ?? null
   const disabled = !editor || Boolean(controller?.readOnly)
+  const inTable = Boolean(editor && !disabled && editor.isActive('table'))
+  const tableUnavailable: Partial<Record<TableCommand, boolean>> = inTable && editor
+    ? (() => {
+      const rect = selectedRect(editor.state)
+      return {
+        deleteRow: rect.top === 0 && rect.bottom === rect.map.height,
+        deleteColumn: rect.left === 0 && rect.right === rect.map.width,
+      }
+    })()
+    : {}
+  const activeControlUnavailable =
+    disabled
+    || (activeControlId === 'divider' && inTable)
+    || (activeControlId === 'insertTable' && inTable)
+    || (activeControlId === 'uploadImage' && !onUploadImage)
+    || (tableControlIds.has(activeControlId) && (!inTable || Boolean(tableUnavailable[activeControlId as TableCommand])))
+  const effectiveActiveControlId = activeControlUnavailable ? 'block-style' : activeControlId
   const blockValue = currentBlockStyle(editor)
   const linkErrorId = `${editorId ?? generatedId}-link-error`
 
@@ -182,7 +199,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
     <div ref={toolbarRef} className="format-toolbar" role="toolbar" aria-label="Formatting toolbar" onKeyDown={handleToolbarKeyDown}>
       <select
         data-toolbar-control="block-style"
-        tabIndex={activeControlId === 'block-style' ? 0 : -1}
+        tabIndex={effectiveActiveControlId === 'block-style' ? 0 : -1}
         value={blockValue}
         aria-label="Block style"
         aria-controls={editorId}
@@ -203,11 +220,11 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         ))}
       </select>
       <span className="toolbar-divider" aria-hidden="true" />
-      <ToolbarButton controlId="bold" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Bold" shortcut={primaryShortcutLabel('B')} icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
-      <ToolbarButton controlId="italic" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Italic" shortcut={primaryShortcutLabel('I')} icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
+      <ToolbarButton controlId="bold" activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} label="Bold" shortcut={primaryShortcutLabel('B')} icon={Bold} active={editor?.isActive('bold')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleBold().run()} />
+      <ToolbarButton controlId="italic" activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} label="Italic" shortcut={primaryShortcutLabel('I')} icon={Italic} active={editor?.isActive('italic')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleItalic().run()} />
       <ToolbarButton
         controlId="strike"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Strikethrough"
         icon={Strikethrough}
@@ -216,10 +233,10 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
         controlsId={editorId}
         command={() => editor?.chain().focus().toggleStrike().run()}
       />
-      <ToolbarButton controlId="code" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Inline code" shortcut={primaryShortcutLabel('E')} icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
+      <ToolbarButton controlId="code" activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} label="Inline code" shortcut={primaryShortcutLabel('E')} icon={Code} active={editor?.isActive('code')} disabled={disabled} controlsId={editorId} command={() => editor?.chain().focus().toggleCode().run()} />
       <ToolbarButton
         controlId="bulletList"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Bulleted list"
         icon={List}
@@ -230,7 +247,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
       />
       <ToolbarButton
         controlId="orderedList"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Numbered list"
         icon={ListOrdered}
@@ -241,7 +258,7 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
       />
       <ToolbarButton
         controlId="taskList"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Checklist"
         icon={ListChecks}
@@ -252,29 +269,29 @@ export function FormatToolbar({ editorId, onUploadImage }: FormatToolbarProps) {
       />
       <ToolbarButton
         controlId="divider"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Divider"
         icon={SeparatorHorizontal}
         // A divider has no place in a cell; inserted there it would split the table.
-        disabled={disabled || Boolean(editor?.isActive('table'))}
+        disabled={disabled || inTable}
         controlsId={editorId}
         command={() => editor?.chain().focus().setHorizontalRule().run()}
       />
       <ToolbarButton
         controlId="insertTable"
-        activeControlId={activeControlId}
+        activeControlId={effectiveActiveControlId}
         onActivateControl={setActiveControlId}
         label="Insert table"
         icon={Table}
         // A cell holds one paragraph, so tables do not nest.
-        disabled={disabled || Boolean(editor?.isActive('table'))}
+        disabled={disabled || inTable}
         controlsId={editorId}
         command={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
       />
-      <ToolbarButton controlId="link" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Link" icon={Link2} active={editor?.isActive('link')} disabled={disabled} controlsId={editorId} command={openLinkEditor} />
-      <ToolbarButton controlId="uploadImage" activeControlId={activeControlId} onActivateControl={setActiveControlId} label="Upload image" icon={ImageIcon} command={requestImageUpload} disabled={disabled || !onUploadImage} controlsId={editorId} />
-      {editor && !disabled && editor.isActive('table') ? <TableControls editor={editor} controlsId={editorId} activeControlId={activeControlId} onActivateControl={setActiveControlId} /> : null}
+      <ToolbarButton controlId="link" activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} label="Link" icon={Link2} active={editor?.isActive('link')} disabled={disabled} controlsId={editorId} command={openLinkEditor} />
+      <ToolbarButton controlId="uploadImage" activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} label="Upload image" icon={ImageIcon} command={requestImageUpload} disabled={disabled || !onUploadImage} controlsId={editorId} />
+      {editor && inTable ? <TableControls editor={editor} unavailable={tableUnavailable} controlsId={editorId} activeControlId={effectiveActiveControlId} onActivateControl={setActiveControlId} /> : null}
       <input ref={fileInputRef} className="toolbar-file-input" type="file" accept="image/*" aria-label="Upload image file" onChange={handleImageSelected} />
       {linkPopover ? (
         <form ref={linkPopoverRef} className="link-editor-popover" aria-label="Edit link" onSubmit={submitLinkEditor}>
@@ -325,21 +342,19 @@ const tableControls: { label: string; icon: LucideIcon; command: TableCommand; d
   { label: 'Delete table', icon: Grid2x2X, command: 'deleteTable', destructive: true },
 ]
 
+const tableControlIds = new Set<string>(tableControls.map(({ command }) => command))
+
 /**
  * Row, column and table commands, shown while the cursor is in a table. Delete row and Delete
  * column do nothing when the selection covers every row or column, so they are disabled then.
  */
-function TableControls({ editor, controlsId, activeControlId, onActivateControl }: {
+function TableControls({ editor, unavailable, controlsId, activeControlId, onActivateControl }: {
   editor: Editor
+  unavailable: Partial<Record<TableCommand, boolean>>
   controlsId?: string
   activeControlId: string
   onActivateControl: (id: string) => void
 }) {
-  const rect = selectedRect(editor.state)
-  const unavailable: Partial<Record<TableCommand, boolean>> = {
-    deleteRow: rect.top === 0 && rect.bottom === rect.map.height,
-    deleteColumn: rect.left === 0 && rect.right === rect.map.width,
-  }
   return (
     <div className="toolbar-group" role="group" aria-label="Table">
       <span className="toolbar-divider" aria-hidden="true" />

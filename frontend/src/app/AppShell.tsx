@@ -33,6 +33,7 @@ export function AppShell(c: AppController) {
   const [overlay, setOverlay] = useState<'commands' | 'help' | 'example' | 'session-sheet' | null>(null)
   const [noteActionsTarget, setNoteActionsTarget] = useState<HTMLDivElement | null>(null)
   const [narrowPeekKey, setNarrowPeekKey] = useState<string | null>(null)
+  const narrowReturnButtonRef = useRef<HTMLButtonElement>(null)
   const commands = createCommandRegistry(c, () => setOverlay('help'), () => setOverlay('session-sheet'))
   const commandById = (id: AppCommandId) => commands.find((command) => command.id === id)
   const runCommand = (id: AppCommandId) => commandById(id)?.run()
@@ -51,11 +52,14 @@ export function AppShell(c: AppController) {
   const askAiVisible = c.askAi.visible && !shownDraft
   const notesChatVisible = c.activeView === 'sessions' && c.sessionMode === 'chat'
   const activeChatKey = askAiVisible
-    ? `record:${c.askAi.reference?.draftId ?? ''}`
+    ? `record:${c.askAi.reference?.draftId ?? ''}:${c.askAi.focusRequest}`
     : notesChatVisible
       ? `notes:${c.activeSession?.id ?? ''}`
       : null
   const showNarrowDocument = activeChatKey !== null && narrowPeekKey === activeChatKey
+  useEffect(() => {
+    if (showNarrowDocument) narrowReturnButtonRef.current?.focus({ preventScroll: true })
+  }, [showNarrowDocument])
   // Under Generate the panel shows only the Note, the source Generate uses; the choice of record comes back under Write.
   const generatingFromNote = shownDraft ? shownCreationMode(shownDraft, creationAiActive(c)) === 'generate' : false
   const composer = c.creationIntent && !creationResultReady ? <CreationWorkspace c={c}
@@ -141,7 +145,7 @@ export function AppShell(c: AppController) {
         {showNarrowDocument ? (
           <div className="narrow-pane-return">
             <span>Ask AI is open</span>
-            <ActionButton variant="secondary" onClick={() => setNarrowPeekKey(null)}>Return to Ask AI</ActionButton>
+            <ActionButton ref={narrowReturnButtonRef} variant="secondary" onClick={() => setNarrowPeekKey(null)}>Return to Ask AI</ActionButton>
           </div>
         ) : null}
         {c.activeView === 'sessions' ? (
@@ -263,7 +267,6 @@ export function AppShell(c: AppController) {
           const kind = c.activeView === 'testware-library' ? 'testware' : 'findings'
           return (
             <OutputLibraryView
-              key={kind}
               kind={kind}
               onSelectKind={(next) => runCommand(next === 'testware' ? 'library.testware' : 'library.findings')}
               draftItems={c.draftLibrary}
@@ -298,7 +301,7 @@ export function AppShell(c: AppController) {
         ) : null}
         </div>
         {shownDraft && noteVisible ? <CreationNotePanel intent={shownDraft} records={referenceRecords} reference={reference} onReferenceChange={setReference} generating={generatingFromNote} noteReadOnly={c.noteReadOnly} onReadNote={() => void c.creation.reviewSource()} onClose={toggleNote} /> : null}
-        <AppChat c={c} recordVisible={askAiVisible} onConfigureAi={() => runCommand('ai.configure')} onShowDocument={() => setNarrowPeekKey(activeChatKey)} />
+        <AppChat c={c} recordVisible={askAiVisible} narrowDocument={showNarrowDocument} onConfigureAi={() => runCommand('ai.configure')} onShowDocument={() => setNarrowPeekKey(activeChatKey)} />
         </div>
       </section>
 

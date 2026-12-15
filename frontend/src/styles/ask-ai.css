@@ -9,8 +9,8 @@
 }
 .center-workspace:has(> .session-context-header) > .session-content { overflow: hidden; }
 .session-document-area { flex: 1; min-width: 0; min-height: 0; overflow: auto; container: note-column / inline-size; }
-.session-document-area:has(> .collection-view) { overflow: hidden; }
-.session-document-area > .collection-view { height: 100%; min-height: 0; overflow: auto; }
+.session-document-area:has(> .collection-view) { display: flex; flex-direction: column; overflow: hidden; }
+.session-document-area > .collection-view { flex: 1; min-height: 0; overflow: auto; }
 .session-document-area[hidden], .side-panel[hidden] { display: none; }
 /* A panel on the right of the document area: Ask AI, or the Note beside a new draft (session-content--side-panel). */
 .side-panel {
@@ -39,11 +39,12 @@
   background: var(--accent);
   outline: none;
 }
-.side-panel-narrow-toggle,
+.ask-ai-header .side-panel-narrow-toggle,
 .narrow-pane-return {
   display: none;
 }
 .narrow-pane-return {
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -165,7 +166,7 @@
   :is(.session-content--side-panel, .session-content--notes-chat):not([data-narrow-pane="document"]) .side-panel { flex: 1; min-width: 0; max-width: none; border-left: 0; }
   :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .side-panel { display: none; }
   :is(.session-content--side-panel, .session-content--notes-chat) .side-panel-resizer { display: none; }
-  :is(.session-content--side-panel, .session-content--notes-chat) .side-panel-narrow-toggle { display: inline-flex; }
+  :is(.session-content--side-panel, .session-content--notes-chat) .ask-ai-header .side-panel-narrow-toggle { display: inline-flex; }
   :is(.session-content--side-panel, .session-content--notes-chat)[data-narrow-pane="document"] .narrow-pane-return { display: flex; }
 }
 @container session-workspace (max-height: 680px) {
@@ -231,13 +232,14 @@
   border-radius: var(--radius-lg);
   transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
-.chat-compose-box:focus-within { border-color: var(--field-focus-border); }
+.chat-compose-box:focus-within { border-color: var(--field-focus-border); box-shadow: 0 0 0 1px var(--field-focus-border); }
 .chat-compose-box textarea,
 .chat-composer .chat-compose-box textarea { min-height: 64px; padding: var(--space-3) var(--space-3) var(--space-1); background: transparent; border: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; resize: none; }
 .chat-compose-box textarea:focus-visible,
 .chat-composer .chat-compose-box textarea:focus-visible { outline: 0; }
 /* The box carries the focus ring; a halo on the inner field would cut across Attach and Send. */
-.chat-compose-box textarea:focus { box-shadow: none; }
+.chat-compose-box textarea:focus,
+.chat-composer .chat-compose-box textarea:focus { border-color: transparent; box-shadow: none; }
 .chat-compose-box .chat-compose-actions { padding: 0 var(--space-2) var(--space-2) var(--space-3); }
 .ask-ai-panel .chat-compose-actions { align-items: center; }
 .chat-compose-box .chat-compose-actions > .chat-help { color: var(--text-tertiary); font-size: var(--font-size-xs); }

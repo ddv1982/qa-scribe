@@ -16,10 +16,11 @@ import '../styles/ask-ai.css'
 
 const utf8Encoder = new TextEncoder()
 
-export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi, onShowDocument }: {
+export function AppChat({ c, recordVisible = c.askAi.visible, narrowDocument = false, onConfigureAi, onShowDocument }: {
   c: AppController
   /** Whether a record's Ask AI shows: never beside a new draft, where the Note takes its place. */
   recordVisible?: boolean
+  narrowDocument?: boolean
   onConfigureAi: () => void
   onShowDocument?: () => void
 }) {
@@ -42,12 +43,12 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi, onS
     if (notesVisible && notesDraftId && notesSessionId) void engine.select({ sessionId: notesSessionId, draftId: notesDraftId }).catch(() => undefined)
   }, [notesVisible, notesDraftId, notesSessionId, engine])
   useLayoutEffect(() => {
-    if (notesVisible) notesRef.current?.querySelector<HTMLElement>('textarea:not(:disabled), .chat-completion button:not(:disabled)')?.focus({ preventScroll: true })
-    else if (restoreNotesFocus.current) {
+    if (notesVisible && !narrowDocument) notesRef.current?.querySelector<HTMLElement>('textarea:not(:disabled), .chat-completion button:not(:disabled)')?.focus({ preventScroll: true })
+    else if (!notesVisible && restoreNotesFocus.current) {
       restoreNotesFocus.current = false
       document.querySelector<HTMLButtonElement>('.session-workspace .ask-ai-trigger')?.focus()
     }
-  }, [notesVisible, c.sessionChat.chat?.draftId, notesAddedToNote])
+  }, [notesVisible, narrowDocument, c.sessionChat.chat?.draftId, notesAddedToNote])
   const { provider, selection, warning } = c.chatExecution
   const common = {
     providerLabel: provider?.label ?? selection.selectedProvider, modelLabel: selection.selectedModel === 'default' ? 'CLI default' : selection.selectedModel,
@@ -71,7 +72,7 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi, onS
         onOpenOptions={() => openOptionsForPanel(notesRef.current)}
         onOpenNote={() => { restoreNotesFocus.current = true; c.setSessionMode('write_note'); c.setActiveView('sessions') }} />
     </AskAiPanel>
-    {c.askAi.panel ? <RecordConversation key={c.activeSession?.id} c={c} visible={recordVisible} common={common} resize={panelResize} onShowDocument={onShowDocument} /> : null}
+    {c.askAi.panel ? <RecordConversation key={c.activeSession?.id} c={c} visible={recordVisible} narrowDocument={narrowDocument} common={common} resize={panelResize} onShowDocument={onShowDocument} /> : null}
   </ChatImagePreviewCacheProvider>
 }
 
@@ -82,9 +83,10 @@ function openOptionsForPanel(panel: HTMLElement | null) {
   details.querySelector<HTMLElement>('select, input, button')?.focus({ preventScroll: true })
 }
 
-function RecordConversation({ c, visible, common, resize, onShowDocument }: {
+function RecordConversation({ c, visible, narrowDocument, common, resize, onShowDocument }: {
   c: AppController
   visible: boolean
+  narrowDocument: boolean
   common: Pick<SessionChatViewProps, 'providerLabel' | 'modelLabel' | 'modelSelectionPending' | 'providerAvailable' | 'providerReason' | 'onConfigureAi'>
   resize: ReturnType<typeof useSidePanelWidth>
   onShowDocument?: () => void
@@ -96,14 +98,14 @@ function RecordConversation({ c, visible, common, resize, onShowDocument }: {
   const handle = reference ? c.conversations.bind(reference) : null
   const state = c.recordChat
   useLayoutEffect(() => {
-    if (visible && reference) {
+    if (visible && !narrowDocument && reference) {
       const input = ref.current?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)')
       input?.focus({ preventScroll: true })
     } else if (!visible && restoreRecordFocus.current) {
       restoreRecordFocus.current = false
       document.querySelector<HTMLButtonElement>('.session-document-area .ask-ai-trigger')?.focus()
     }
-  }, [visible, c.askAi.focusRequest, state.chat?.draftId, reference])
+  }, [visible, narrowDocument, c.askAi.focusRequest, state.chat?.draftId, reference])
   const source = c.askAi.source!
   const owner = panel.owner
   const focusedCase = owner.kind === 'test_run' && c.askAi.focusedRunCaseId
@@ -165,9 +167,10 @@ function AskAiPanel({ panelRef, id, kind, visible, label, eyebrow, source, actio
       aria-label="Resize Ask AI panel"
       aria-valuemin={resize.minWidth}
       aria-valuemax={resize.maxWidth}
-      aria-valuenow={resize.width ?? undefined}
+      aria-valuenow={resize.ariaWidth}
       tabIndex={0}
       title="Drag to resize · Double-click to reset"
+      onFocus={resize.onFocus}
       onPointerDown={resize.onPointerDown}
       onKeyDown={resize.onKeyDown}
       onDoubleClick={resize.resetWidth}

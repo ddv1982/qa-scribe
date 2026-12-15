@@ -135,7 +135,7 @@ export function StatusPill({
     )
   }
 
-  if (!notice && saveState === 'unsaved') {
+  if (saveState === 'unsaved') {
     return (
       <p className="status-pill busy" role="status" aria-live="polite">
         <AlertCircle size={16} aria-hidden="true" />

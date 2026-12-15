@@ -34,7 +34,7 @@ export const RichDocumentPreview = memo(function RichDocumentPreview({
               return (
                 <li data-checked={checked ? 'true' : 'false'} data-type="taskItem">
                   <label>
-                    <input key={checked ? '1' : '0'} type="checkbox" defaultChecked={checked} readOnly tabIndex={-1} />
+                    <input type="checkbox" checked={checked} disabled readOnly tabIndex={-1} />
                     <span />
                   </label>
                   <div>{children}</div>
