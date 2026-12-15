@@ -11,6 +11,21 @@
  * focus to the first focusable element (mirroring native behavior);
  * `close()` clears `open` and fires a `close` event.
  */
+if (typeof window !== 'undefined' && typeof window.localStorage?.clear !== 'function') {
+  const storage = new Map<string, string>()
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      get length() { return storage.size },
+      clear() { storage.clear() },
+      getItem(key: string) { return storage.get(key) ?? null },
+      key(index: number) { return Array.from(storage.keys())[index] ?? null },
+      removeItem(key: string) { storage.delete(key) },
+      setItem(key: string, value: string) { storage.set(key, value) },
+    } satisfies Storage,
+  })
+}
+
 HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
   this.setAttribute('open', '')
   const focusable = this.querySelector<HTMLElement>(

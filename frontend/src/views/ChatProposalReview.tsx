@@ -1,27 +1,41 @@
 import { ChatProposalContent } from './ChatProposalContent'
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { ChatRef, RefinementProposal } from '../bindings'
 import type { ProposalControls } from '../app/sessionChat.proposals'
 import { ActionButton } from '../components/ActionButton'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { findingSeverityLabel, findingStatusLabel, parseFindingMetadata } from '../findings/metadata'
 import { VisualProposalReview } from './VisualProposalReview'
 import { parseRichEditorDocument } from '../editor/editorDocument'
 
-export function ChatProposalReview({ proposal, controls, reference, presentation = 'notes', noteSourceNeedsRefresh, onRegenerate }: { proposal: RefinementProposal; reference?: ChatRef; controls?: ProposalControls; presentation?: 'notes' | 'record'; noteSourceNeedsRefresh?: boolean; onRegenerate?: () => Promise<void> }) {
+export const ChatProposalReview = memo(function ChatProposalReview({ proposal, controls, reference, presentation = 'notes', noteSourceNeedsRefresh, onRegenerate }: { proposal: RefinementProposal; reference?: ChatRef; controls?: ProposalControls; presentation?: 'notes' | 'record'; noteSourceNeedsRefresh?: boolean; onRegenerate?: () => Promise<void> }) {
   const [reviewing, setReviewing] = useState(false)
+  const isVisual = proposal.patch.kind === 'test_cases_visual'
+  const status = proposal.state.kind
+  const isNotePatch = proposal.target.kind === 'session' && proposal.patch.kind === 'note'
+  const offeredAgain = controls?.undone?.has(proposal.id) ?? false
+  const noteApplied = isNotePatch && (status === 'applied' || status === 'note_applied' || controls?.applied?.has(proposal.id)) && !offeredAgain
+  const needsParsedDocs = !isVisual && (
+    (isNotePatch && !noteApplied && (status === 'offered' || offeredAgain))
+    || (!isNotePatch && presentation === 'record' && ['offered', 'staged', 'applied'].includes(status) && proposal.before.documentJson !== proposal.after.documentJson)
+    || (!isNotePatch && presentation !== 'record' && reviewing)
+  )
+  const before = useMemo(
+    () => (needsParsedDocs ? parseRichEditorDocument(proposal.before.documentJson) : null),
+    [needsParsedDocs, proposal.before.documentJson],
+  )
+  const after = useMemo(
+    () => (needsParsedDocs ? parseRichEditorDocument(proposal.after.documentJson) : null),
+    [needsParsedDocs, proposal.after.documentJson],
+  )
   if (proposal.patch.kind === 'test_cases_visual') {
     return <VisualProposalReview proposal={proposal} visual={proposal.patch.visual} reference={reference} controls={controls} />
   }
-  const before = parseRichEditorDocument(proposal.before.documentJson)
-  const after = parseRichEditorDocument(proposal.after.documentJson)
-  const status = proposal.state.kind
   const pending = controls?.pending.has(proposal.id) ?? false
   const error = controls?.errors[proposal.id]
-  if (proposal.target.kind === 'session' && proposal.patch.kind === 'note') {
+  if (isNotePatch) {
     const undoable = controls?.undoable?.has(proposal.id) ?? false
-    const offeredAgain = controls?.undone?.has(proposal.id) ?? false
-    if ((status === 'applied' || status === 'note_applied' || controls?.applied?.has(proposal.id)) && !offeredAgain) return <section className="chat-proposal chat-proposal--record" aria-label="Note update">
+    if (noteApplied) return <section className="chat-proposal chat-proposal--record" aria-label="Note update">
       {error ? null : <p role="status">Note updated</p>}
       {undoable ? <div className="chat-buttons"><ActionButton variant="secondary" disabled={pending} onClick={() => void controls?.onAction(proposal.id, 'undo')}>Undo</ActionButton></div> : null}
       {error ? <p className="chat-error" role="alert">{error}</p> : null}
@@ -62,10 +76,10 @@ export function ChatProposalReview({ proposal, controls, reference, presentation
     </ActionButton>
     {reviewing ? <div className="chat-proposal-comparison">
       <section aria-label="Before refinement"><h3>Before</h3><p>{proposal.before.title}</p>
-        {before ? <RichTextEditor value={before} readOnly ariaLabel="Before refinement body" /> : null}
+        {before ? <RichDocumentPreview value={before} ariaLabel="Before refinement body" /> : null}
       </section>
       <section aria-label="After refinement"><h3>Suggested</h3><p>{proposal.after.title}</p>
-        {after ? <RichTextEditor value={after} readOnly ariaLabel="Suggested refinement body" /> : null}
+        {after ? <RichDocumentPreview value={after} ariaLabel="Suggested refinement body" /> : null}
       </section>
       {proposal.target.kind === 'finding' ? <FindingMetadataChanges proposal={proposal} /> : null}
       {controls ? <div className="chat-buttons">
@@ -78,7 +92,7 @@ export function ChatProposalReview({ proposal, controls, reference, presentation
     {controls?.applyUnavailable ? <p className="chat-help">{controls.applyUnavailable}</p> : null}
     {error ? <p className="chat-error" role="alert">{error}</p> : null}
   </section>
-}
+})
 
 function FindingMetadataChanges({ proposal }: { proposal: RefinementProposal }) {
   const before = parseFindingMetadata(proposal.before.metadataJson)

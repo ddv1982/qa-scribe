@@ -37,14 +37,18 @@ export function useNavigationRouteSync({
     const timeout = window.setTimeout(() => void applyNavigationRoute(route), 0)
     return () => window.clearTimeout(timeout)
   }, [activeSession, busyAction]) // oxlint-disable-line react-hooks/exhaustive-deps -- hydrate the immutable launch route once after startup
+  const applyNavigationRouteRef = useRef(applyNavigationRoute)
+  useEffect(() => {
+    applyNavigationRouteRef.current = applyNavigationRoute
+  }, [applyNavigationRoute])
   useEffect(() => {
     function handleHistoryNavigation() {
       const route = parseNavigationRoute(window.location.hash)
-      if (route) void applyNavigationRoute(route)
+      if (route) void applyNavigationRouteRef.current(route)
     }
     window.addEventListener('hashchange', handleHistoryNavigation)
     return () => window.removeEventListener('hashchange', handleHistoryNavigation)
-  })
+  }, [])
   useEffect(() => {
     if (!navigationRouteHydratedRef.current) return
     const nextHash = navigationHash({

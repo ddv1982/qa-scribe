@@ -7,7 +7,7 @@ import { useId, useMemo, useState } from 'react'
 import { ArrowUpRight, BookOpen, Flag, Loader2, Search, SearchX } from 'lucide-react'
 import { EmptyCollection, StatePanel } from '../components/Common'
 import { richEditorDocumentFromStoredBody, withoutRepeatedTitleHeading } from '../editor/editorDocument'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { parseFindingMetadata, findingSeverityLabel, findingStatusLabel } from '../findings/metadata'
 import { testwareGenerationSummary } from '../testware/generationPreferences'
 import type { DraftLibraryItem, FindingLibraryItem, FindingKind } from '../tauri'
@@ -221,7 +221,7 @@ export function OutputLibraryView({
                 </div>
               </header>
               <div className="rich-record-editor-field rich-record-preview-field">
-                <RichTextEditor value={selectedDocument} ariaLabel={`${selected.title} preview`} readOnly />
+                <RichDocumentPreview value={selectedDocument} ariaLabel={`${selected.title} preview`} />
               </div>
             </article>
           ) : null}

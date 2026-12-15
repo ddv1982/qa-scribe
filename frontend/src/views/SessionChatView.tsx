@@ -1,7 +1,7 @@
 import { ChatLogActivity } from './ChatLogActivity'
 import { ActionButton } from '../components/ActionButton'
 import { Paperclip } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { occupiedChoiceReason } from '../app/sessionChat.questions'
 import type { ChatContextPresentation } from '../app/sessionChat.context'
 import type { ChatComposerIntent, ChatSendIntent, ConversationOwner } from '../bindings'
@@ -73,7 +73,8 @@ const permissionProviderLabels: Record<AiProvider, string> = {
   codex_cli: 'Codex',
   copilot_cli: 'GitHub Copilot',
 }
-const byteLength = (text: string) => new TextEncoder().encode(text).length
+const utf8Encoder = new TextEncoder()
+const byteLength = (text: string) => utf8Encoder.encode(text).length
 
 export function SessionChatView(props: SessionChatViewProps) {
   const {
@@ -104,7 +105,8 @@ export function SessionChatView(props: SessionChatViewProps) {
   const attentionRef = useRef<HTMLElement>(null)
   const permissionContextRef = useRef<HTMLDivElement>(null)
   const permissionHeadingRef = useRef<HTMLHeadingElement>(null)
-  const messages = chat?.messages ?? []
+  const chatMessages = chat?.messages
+  const messages = chatMessages ?? []
   const latest = messages.at(-1)
   const submitted = Boolean(chat?.submission || chat?.archived)
   const recovering = recoveryPending
@@ -142,7 +144,10 @@ export function SessionChatView(props: SessionChatViewProps) {
     && unresolved.length === 1
   const mixedHistory = unresolved.length > 0 && !retryable && !running && !activeJob
   const composerBytes = byteLength(composer)
-  const transcriptBytes = messages.reduce((total, message) => total + byteLength(message.text), 0)
+  const transcriptBytes = useMemo(
+    () => (chatMessages ?? []).reduce((total, message) => total + byteLength(message.text), 0),
+    [chatMessages],
+  )
   const atLimit = messages.length + 2 > maxMessages || transcriptBytes + composerBytes > transcriptLimit
   const responseLabel = job?.state === 'completed' ? 'Final response pending save' : 'Partial response'
   const activeSource = record?.source ?? notes?.legacySource

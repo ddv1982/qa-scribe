@@ -76,6 +76,11 @@ export function AppShell(c: AppController) {
     return () => { current = false }
   }, [overlay, loadDraftLibrary, loadFindingLibrary, sessionLibraryComplete])
 
+  const commandsRef = useRef(commands)
+  useEffect(() => {
+    commandsRef.current = commands
+  }, [commands])
+
   useEffect(() => {
     function handleShortcut(event: globalThis.KeyboardEvent) {
       if (overlay || document.querySelector('dialog[open]')) return
@@ -85,14 +90,14 @@ export function AppShell(c: AppController) {
         setOverlay('commands')
         return
       }
-      const matched = commands.find((command) => command.available && command.shortcut?.key === event.key.toLocaleLowerCase())
+      const matched = commandsRef.current.find((command) => command.available && command.shortcut?.key === event.key.toLocaleLowerCase())
       if (!matched?.available) return
       event.preventDefault()
       matched.run()
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [commands, overlay])
+  }, [overlay])
 
   return (
     <main className="app-shell" onPaste={overlay ? undefined : c.handlePaste}>

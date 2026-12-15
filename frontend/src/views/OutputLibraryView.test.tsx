@@ -68,7 +68,7 @@ describe('cross-session output libraries', () => {
     expect(within(list).getByRole('button', { name: /checkout cases.*checkout exploratory/i })).toBeInTheDocument()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'session-recovery')
     expect(within(list).getAllByRole('button')).toHaveLength(1)
-    expect(await screen.findByRole('textbox', { name: 'Recovery cases preview' })).toHaveTextContent('Recovery coverage.')
+    expect(await screen.findByRole('region', { name: 'Recovery cases preview' })).toHaveTextContent('Recovery coverage.')
     await user.click(screen.getByRole('button', { name: 'Open in Session' }))
     expect(onOpenRecord).toHaveBeenCalledWith('session-recovery', 'draft-recovery')
   })
@@ -233,7 +233,7 @@ describe('saved library clipboard boundary', () => {
     const onActivate = vi.fn()
     render(<CopyingLibrary kind="findings" findingItems={[{ finding: findingFixture({ id: 'same-id', sessionId: 'alpha', title: 'Same', body: '<p>Saved finding</p>', bodyJson: JSON.stringify({ schemaVersion: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Different JSON preview' }] }] } }), bodyFormat: 'tiptap_json' }), sessionTitle: 'Alpha' }]}
       loadState="ready" loadError={null} onRetry={vi.fn()} onOpenRecord={vi.fn()} onActivate={onActivate} />)
-    expect(screen.getByRole('textbox', { name: 'Same preview' })).toHaveTextContent('Different JSON preview')
+    expect(screen.getByRole('region', { name: 'Same preview' })).toHaveTextContent('Different JSON preview')
     await user.click(screen.getByRole('button', { name: 'Copy Same' }))
     expect(onActivate.mock.calls).toEqual([[{ target: { kind: 'finding', sessionId: 'alpha', id: 'same-id', action: 'jira-text' }, title: 'Same', bodyHtml: '<p>Saved finding</p>' }]])
     expect(nativeText.mock.calls).toEqual([['<h2>Same</h2><p>Saved finding</p>', '## Same\n\nSaved finding']])

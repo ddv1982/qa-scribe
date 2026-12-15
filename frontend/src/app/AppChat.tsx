@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { ActionButton } from '../components/ActionButton'
 import { NextModelSelection } from '../components/NextModelSelection'
 import { ProviderSelect } from '../components/ProviderSelect'
 import { catalogSelectorEnabled } from '../settings/catalog'
 import { SessionChatView } from '../views/SessionChatView'
+import { ChatImagePreviewCacheProvider } from '../views/ChatImages'
 import { StartNewConversation } from '../views/StartNewConversation'
 import { noteReadOnlyReason, useNoteProposalControls } from './useNoteProposalControls'
 import type { SessionChatViewProps } from '../views/SessionChatView'
 import type { AppController } from './useAppController'
 import { deriveChatHandoff, handoffDuringRecordWrites, recoveredSummaryChoiceReason } from './sessionChat.presentation'
 import '../styles/ask-ai.css'
+
+const utf8Encoder = new TextEncoder()
 
 export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
   c: AppController
@@ -25,7 +28,11 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
   const notesDraftId = c.sessionChat.chat?.draftId
   const notesSessionId = c.sessionChat.chat?.sessionId
   const engine = c.conversations
-  const notesMessages = c.sessionChat.chat?.messages ?? []
+  const notesMessages = c.sessionChat.chat?.messages
+  const notesTranscriptBytes = useMemo(
+    () => (notesMessages ?? []).reduce((total, message) => total + utf8Encoder.encode(message.text).length, 0),
+    [notesMessages],
+  )
   const noteControls = useNoteProposalControls({ chat: c.sessionChat.chat, onRefresh: c.sessionChat.onRefresh, noteBody: c.noteBody, adoptNote: c.adoptRefinedNote,
     saveNote: c.saveAllPendingChanges, blockedReason: c.noteReadOnly ? noteReadOnlyReason : c.pendingRecoveredSummaryDecision ? recoveredSummaryChoiceReason : undefined, recordControls: c.sessionChat.proposalControls })
   useEffect(() => {
@@ -44,13 +51,13 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
     modelSelectionPending: c.settingsWritePending, providerAvailable: Boolean(provider?.available) && !warning,
     providerReason: warning ?? provider?.reason ?? 'Loading provider status', onConfigureAi,
   }
-  return <>
+  return <ChatImagePreviewCacheProvider>
     <AskAiPanel panelRef={notesRef} id="notes-ask-ai" kind="notes" visible={notesVisible} label="Notes AI chat" eyebrow="Session note"
       actions={<ConversationOptions>
           {notesVisible ? <ChatExecutionControls c={c} /> : null}
           <div className="chat-buttons"><ActionButton variant="secondary" type="button" onClick={onConfigureAi}>Configure AI</ActionButton>
             {notesAddedToNote ? null : <StartNewConversation state={c.sessionChat} />}</div>
-          <p className="chat-counts">{notesMessages.length} / 128 messages · {(notesMessages.reduce((total, message) => total + new TextEncoder().encode(message.text).length, 0) / 1024).toFixed(1)} / 128 KiB transcript</p>
+          <p className="chat-counts">{(notesMessages ?? []).length} / 128 messages · {(notesTranscriptBytes / 1024).toFixed(1)} / 128 KiB transcript</p>
       </ConversationOptions>}
       source={<strong>{c.sessionTitle}</strong>} onClose={() => {
         restoreNotesFocus.current = true
@@ -60,7 +67,7 @@ export function AppChat({ c, recordVisible = c.askAi.visible, onConfigureAi }: {
         onOpenNote={() => { restoreNotesFocus.current = true; c.setSessionMode('write_note'); c.setActiveView('sessions') }} />
     </AskAiPanel>
     {c.askAi.panel ? <RecordConversation key={c.activeSession?.id} c={c} visible={recordVisible} common={common} /> : null}
-  </>
+  </ChatImagePreviewCacheProvider>
 }
 
 function RecordConversation({ c, visible, common }: {

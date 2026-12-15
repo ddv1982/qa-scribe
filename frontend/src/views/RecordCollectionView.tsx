@@ -169,8 +169,11 @@ export function RecordCollectionView<T extends CollectionRecord>({
   const savedRecords = useMemo(() => records.map((record) => editingRecordIds[record.id] ? editingOriginals[record.id] ?? record : record),
     [editingOriginals, editingRecordIds, records])
 
-  const selectedUnsaved = Boolean(selectedRecord && selectedEditing && editingOriginals[selectedRecord.id]
-    && JSON.stringify(selectedRecord) !== JSON.stringify(editingOriginals[selectedRecord.id]))
+  const selectedOriginal = selectedRecord ? editingOriginals[selectedRecord.id] : undefined
+  const selectedUnsaved = useMemo(
+    () => Boolean(selectedRecord && selectedEditing && selectedOriginal && JSON.stringify(selectedRecord) !== JSON.stringify(selectedOriginal)),
+    [selectedEditing, selectedOriginal, selectedRecord],
+  )
   if (requestedRecord && reveal) {
     if (query.trim() && !`${requestedRecord.title} ${requestedRecord.body}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) setQuery('')
     if (filter && filterValue !== 'all' && filter.valueFor(requestedRecord) !== filterValue) setFilterValue('all')

@@ -33,7 +33,7 @@ it('shows the Note read-only beside a new draft in place of the record list, whi
   const note = await screen.findByRole('complementary', { name: 'Note' })
   await waitFor(() => expect(within(note).getByRole('heading', { name: 'Checkout' })).toBeInTheDocument())
   expect(within(note).getByText('Pay with a saved card.')).toBeInTheDocument()
-  expect(within(note).getByRole('textbox', { name: 'Note content' })).toHaveAttribute('aria-readonly', 'true')
+  expect(within(note).getByRole('region', { name: 'Note content' })).toBeInTheDocument()
   expect(screen.queryByRole('complementary', { name: 'Findings records' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Hide list' })).not.toBeInTheDocument()
   expect(screen.queryByRole('textbox', { name: 'Search Findings' })).not.toBeInTheDocument()
@@ -72,7 +72,7 @@ it('says so in the panel when the Session has no Note, and the draft still saves
   await createFinding()
   const note = await screen.findByRole('complementary', { name: 'Note' })
   await waitFor(() => expect(note).toHaveTextContent('This Session has no Note yet'))
-  expect(within(note).queryByRole('textbox')).not.toBeInTheDocument()
+  expect(within(note).queryByRole('region', { name: 'Note content' })).not.toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: 'Finding title' }), { target: { value: 'Written without a Note' } })
   expect(screen.getByRole('button', { name: 'Save finding' })).toBeEnabled()
 })
@@ -87,7 +87,7 @@ it('shows a saved test case or Finding beside the draft in place of the Note, ch
   fireEvent.change(choice, { target: { value: 'testware:draft-saved' } })
   const testCase = await screen.findByRole('complementary', { name: 'Checkout test cases' })
   await waitFor(() => expect(testCase).toHaveTextContent('Pay with an expired card.'))
-  expect(within(testCase).getByRole('textbox', { name: 'Checkout test cases content' })).toHaveAttribute('aria-readonly', 'true')
+  expect(within(testCase).getByRole('region', { name: 'Checkout test cases content' })).toBeInTheDocument()
   expect(testCase).not.toHaveTextContent('Pay with a saved card.')
 
   // The toggle is named for what shows, open or closed.

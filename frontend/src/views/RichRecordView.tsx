@@ -4,6 +4,7 @@ import { useMemo, type ReactNode, type Ref } from 'react'
 import { copyMatchesSnapshot, type ClipboardSnapshot, type CopyState } from '../app/copyActions'
 import { Copy, Image as ImageIcon, Loader2, PencilLine, Save, Trash2, X } from 'lucide-react'
 import { FormatToolbar, RichTextEditor, type RichEditorImageUpload } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { richEditorDocumentFromHtml, richEditorDocumentFromStoredBody, richEditorDocumentToStoredBody, withoutRepeatedTitleHeading, type StoredRichBody } from '../editor/editorDocument'
 import type { GenerationJobStatus } from '../tauri'
 import { TestwareGenerationPreview } from '../content/TestwareGenerationPreview'
@@ -23,6 +24,11 @@ export function GenerationRecord({
   bodyAriaLabel: string
   onCancelGenerationJob: (jobId: string) => Promise<void>
 }) {
+  const streamingFallbackText = job.partialText || job.progressMessage || placeholder
+  const streamingDocument = useMemo(
+    () => (job.action === 'testware' ? null : richEditorDocumentFromHtml(streamingFallbackText)),
+    [job.action, streamingFallbackText],
+  )
   return (
     <article className="editable-record generation-record">
       <input readOnly value={title} aria-label={titleAriaLabel} />
@@ -33,12 +39,11 @@ export function GenerationRecord({
           fallback={job.progressMessage || placeholder}
           ariaLabel={bodyAriaLabel}
           running={job.state === 'running'}
-        /> : <RichTextEditor
-          value={richEditorDocumentFromHtml(job.partialText || job.progressMessage || placeholder)}
+        /> : streamingDocument ? <RichDocumentPreview
+          value={streamingDocument}
           ariaLabel={bodyAriaLabel}
           placeholder={placeholder}
-          readOnly
-        />}
+        /> : null}
       </div>
       <div className="record-actions">
         <span className="generation-progress">
@@ -93,6 +98,10 @@ export function EditableRichRecord({
   const { body, bodyJson } = record
   const document = useMemo(() => richEditorDocumentFromStoredBody({ body, bodyJson }), [body, bodyJson])
   const previewDocument = useMemo(() => withoutRepeatedTitleHeading(document, record.title), [document, record.title])
+  const fallbackDocument = useMemo(
+    () => (record.body ? null : richEditorDocumentFromHtml(previewFallbackHtml)),
+    [record.body, previewFallbackHtml],
+  )
 
   return (
     <article className="editable-record">
@@ -106,16 +115,22 @@ export function EditableRichRecord({
       </header>
       {editing ? editFields : null}
       <div className={`rich-record-editor-field${editing ? '' : ' rich-record-preview-field'}`}>
-        {editing ? <FormatToolbar editorId={editorId} onUploadImage={onUploadImage} /> : null}
-        <RichTextEditor
-          editorId={editing ? editorId : undefined}
-          historyScope={`${editorId}:${editing ? 'editing' : 'preview'}`}
-          value={editing ? document : record.body ? previewDocument : richEditorDocumentFromHtml(previewFallbackHtml)}
-          onChange={editing ? (body) => onBodyChange(richEditorDocumentToStoredBody(body)) : undefined}
-          ariaLabel={bodyAriaLabel}
-          placeholder={editing ? placeholder : undefined}
-          readOnly={!editing}
-        />
+        {editing ? <>
+          <FormatToolbar editorId={editorId} onUploadImage={onUploadImage} />
+          <RichTextEditor
+            editorId={editorId}
+            historyScope={`${editorId}:editing`}
+            value={document}
+            onChange={(nextBody) => onBodyChange(richEditorDocumentToStoredBody(nextBody))}
+            ariaLabel={bodyAriaLabel}
+            placeholder={placeholder}
+          />
+        </> : (
+          <RichDocumentPreview
+            value={record.body ? previewDocument : fallbackDocument!}
+            ariaLabel={bodyAriaLabel}
+          />
+        )}
       </div>
     </article>
   )

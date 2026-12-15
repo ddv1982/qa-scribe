@@ -32,6 +32,7 @@ export type SessionWorkspace = {
   sessionTitle: string
   noteBody: RichEditorDocument
   noteBodyHtml: string
+  serializedNoteBody: string
   savedTitleRef: MutableRefObject<string>
   savedBodyRef: MutableRefObject<string>
   sessionTitleRef: MutableRefObject<string>

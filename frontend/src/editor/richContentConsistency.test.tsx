@@ -36,6 +36,11 @@ describe('shared rich-content surfaces', () => {
       expect(editor.querySelector('ul ul')).toHaveTextContent('Nested')
       expect(editor.querySelector('input[type="checkbox"]')).toBeChecked()
     }
-    expect(new Set(editors.map((editor) => editor.innerHTML)).size).toBe(1)
+    const liveEditors = editors.filter((editor) => !editor.classList.contains('rich-document-preview'))
+    const staticPreviews = editors.filter((editor) => editor.classList.contains('rich-document-preview'))
+    expect(liveEditors).toHaveLength(4)
+    expect(staticPreviews).toHaveLength(2)
+    expect(new Set(liveEditors.map((editor) => editor.innerHTML)).size).toBe(1)
+    expect(new Set(staticPreviews.map((editor) => editor.innerHTML)).size).toBe(1)
   })
 })

@@ -228,6 +228,12 @@ function SessionTitleField({ value, onChange, ...props }: Omit<ComponentProps<'t
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
     observer?.observe(node)
     return () => observer?.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    node.style.height = 'auto'
+    node.style.height = `${node.scrollHeight}px`
   }, [value])
   return <textarea {...props} ref={ref} rows={1} className="session-title-input" value={value}
     onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}

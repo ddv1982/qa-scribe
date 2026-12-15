@@ -8,7 +8,7 @@ import { StatePanel } from '../components/Common'
 import { Dialog } from '../components/Dialog'
 import { Segmented, type SegmentedOption } from '../components/Segmented'
 import { writePlainClipboard } from '../editor/clipboardExport'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { testRunCaseDocument, testRunSummaryText } from '../testware/testRuns'
 import { testRunReport } from '../testware/testRunReport'
 import type { OpenTestRun } from '../testware/useTestRuns'
@@ -223,7 +223,7 @@ function TestRunCaseRow({ onAskAi, editsBlocked, testCase, group, finding, logEv
       </div>
       {document ? (
         <div className="test-run-case-body">
-          <RichTextEditor value={document} ariaLabel={`${title} test case`} readOnly />
+          <RichDocumentPreview value={document} ariaLabel={`${title} test case`} />
         </div>
       ) : null}
     </section>

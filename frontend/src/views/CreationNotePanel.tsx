@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { createLucideIcon, FileText, PanelRight, X } from 'lucide-react'
 import { ActionButton } from '../components/ActionButton'
 import { StatePanel } from '../components/Common'
-import { RichTextEditor } from '../editor/RichTextEditor'
+import { RichDocumentPreview } from '../editor/RichDocumentPreview'
 import { richEditorDocumentFromHtml, richEditorDocumentFromStoredBody, withoutRepeatedTitleHeading } from '../editor/editorDocument'
 import { htmlHasContent } from '../editor/editorHtml'
 import { creationNotePanelId } from '../hooks/useCreationNoteVisible'
@@ -69,7 +69,7 @@ function ReferenceRecordBody({ record }: { record: ReferenceRecord }) {
   const { body, bodyJson, title } = record
   const document = useMemo(() => withoutRepeatedTitleHeading(richEditorDocumentFromStoredBody({ body, bodyJson }), title), [body, bodyJson, title])
   // The choice above names the record, so its body shows without the title.
-  return <RichTextEditor key={record.id} value={document} readOnly ariaLabel={`${title.trim() || 'Untitled'} content`} />
+  return <RichDocumentPreview key={record.id} value={document} ariaLabel={`${title.trim() || 'Untitled'} content`} />
 }
 
 function NoteBody({ intent, noteReadOnly, onReadNote }: { intent: CreationIntent; noteReadOnly: boolean; onReadNote: () => void }) {
@@ -78,7 +78,7 @@ function NoteBody({ intent, noteReadOnly, onReadNote }: { intent: CreationIntent
   const note = useMemo(() => body === undefined ? null : richEditorDocumentFromHtml(body), [body])
   return <>
     {noteReadOnly ? <p className="inline-message advisory" role="status">Recover the Session Note before generating from it. Ordinary writing remains available.</p> : null}
-    {note && written ? <RichTextEditor value={note} readOnly ariaLabel="Note content" />
+    {note && written ? <RichDocumentPreview value={note} ariaLabel="Note content" />
       : intent.sourceNoteId && !note ? <StatePanel icon={FileText} title="The Note is not shown yet" description="Read the latest saved Note to see it here."
         action={{ label: 'Read Note', onClick: onReadNote }} />
       : <StatePanel icon={FileText} title="This Session has no Note yet" description="You can still write and save this draft." />}

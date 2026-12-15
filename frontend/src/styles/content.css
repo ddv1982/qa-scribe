@@ -215,6 +215,10 @@
   accent-color: var(--accent);
 }
 
+.rich-document-preview input[type="checkbox"] {
+  pointer-events: none;
+}
+
 :is(.rich-editor, .markdown-content) li:has(input[type="checkbox"]) > div {
   flex: 1;
   min-width: 0;

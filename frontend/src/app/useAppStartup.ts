@@ -7,6 +7,7 @@ import { markFirstPaintAfterBoot, startupMark, startupMeasure } from './startupT
 const STARTUP_SESSION_LIMIT = 50
 
 type UseAppStartupOptions = {
+  initialSessionId?: string | null
   loadSettings: (settings: AppSettings) => void
   openSession: (session: Session) => Promise<void>
   captureActiveJobs: () => Promise<void>
@@ -42,6 +43,7 @@ export function useAppStartup(options: UseAppStartupOptions) {
 
   const boot = useCallback(async () => {
     const {
+      initialSessionId,
       loadSettings,
       openSession,
       captureActiveJobs,
@@ -76,8 +78,9 @@ export function useAppStartup(options: UseAppStartupOptions) {
       setSessions(sessions)
       setSessionLibraryComplete(sessions.length < STARTUP_SESSION_LIMIT)
       bootedRef.current = true
-      if (sessions[0]) {
-        await openSession(sessions[0])
+      const initialSession = (initialSessionId ? sessions.find((session) => session.id === initialSessionId) : null) ?? sessions[0]
+      if (initialSession) {
+        await openSession(initialSession)
         startupMark('first-session-opened')
         startupMeasure('boot-to-first-session-opened', 'boot-start', 'first-session-opened')
       } else {

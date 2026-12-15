@@ -46,6 +46,7 @@ export function useAppController() {
     sessionTitle,
     noteBody,
     noteBodyHtml,
+    serializedNoteBody,
     savedTitleRef,
     savedBodyRef,
     setSessions,
@@ -106,7 +107,7 @@ export function useAppController() {
     recordsView,
   } = records
   const presentationState = useAppControllerPresentationState({
-    drafts, findings, noteBody, noteBodyHtml, searchQuery, sessionTitle, sessions,
+    drafts, findings, noteBodyHtml, searchQuery, sessionTitle, sessions,
   })
   const openGenerationPreflight = createOpenGenerationPreflight(
     activeProvider, refreshProviderStatus, setBusyAction, setPendingGenerationAction,
@@ -114,7 +115,7 @@ export function useAppController() {
   const {
     noteIsReady, sessionTitleValidationError, pendingRecoveredSummaryDecision, sessionHasPendingChanges, sessionSaveState,
   } = deriveSessionSaveState({
-    activeSession, noteEntry, sessionTitle, noteBody, latestNoteGenerationUndo, busyAction,
+    activeSession, noteEntry, sessionTitle, noteBody, serializedNoteBody, latestNoteGenerationUndo, busyAction,
     /* oxlint-disable react-hooks/refs -- these write-through refs are the authoritative retry baselines; every mutation is paired with state that schedules a render. */
     savedTitle: savedTitleRef.current,
     savedBody: savedBodyRef.current,
@@ -222,6 +223,7 @@ export function useAppController() {
     },
   })
   const { bootedRef, handleLoadSessionLibrary, handleRefreshProviderStatus, handleSaveSettings } = useAppStartup({
+    initialSessionId: initialNavigationRoute?.kind === 'session' ? initialNavigationRoute.sessionId : null,
     loadSettings,
     openSession: sessionActions.openSession, captureActiveJobs: generationActions.captureActiveJobs,
     reconcileActiveJobs: generationActions.reconcileActiveJobs,

@@ -67,10 +67,10 @@ describe('TestRunView', () => {
     renderRun()
     const toggle = within(row('Pay by card')).getByRole('button', { name: 'Pay by card' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('textbox', { name: 'Pay by card test case' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Pay by card test case' })).not.toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('textbox', { name: 'Pay by card test case' })).toHaveTextContent('Order is placed.')
+    expect(screen.getByRole('region', { name: 'Pay by card test case' })).toHaveTextContent('Order is placed.')
   })
 
   it('changes only the result when a result is pressed, and clears it when pressed again', () => {
@@ -91,7 +91,7 @@ describe('TestRunView', () => {
     expect(within(row('Reset password')).getByText('No email')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Result notes for Reset password' }))
     expect(screen.getByRole('textbox', { name: 'Result notes for Reset password' })).toHaveTextContent('No email')
-    expect(screen.queryByRole('textbox', { name: 'Reset password test case' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Reset password test case' })).not.toBeInTheDocument()
   })
 
   it('sets a result with p, f and b inside a case, but not while editing result notes', () => {

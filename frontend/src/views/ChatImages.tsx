@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { getAttachmentPreviewDataUrl } from '../tauri'
 import { ActionButton } from '../components/ActionButton'
@@ -50,23 +50,72 @@ export function ChatImages({ images, disabled, onRemove, unverifiedIds = [] }: {
   </ul>
 }
 
+const MAX_CHAT_IMAGE_PREVIEWS = 48
+
+type ChatImagePreviewCache = {
+  get: (attachmentId: string) => string | undefined
+  set: (attachmentId: string, preview: string) => void
+  clear: () => void
+}
+
+function createChatImagePreviewCache(): ChatImagePreviewCache {
+  const entries = new Map<string, string>()
+  return {
+    get(attachmentId) {
+      const value = entries.get(attachmentId)
+      if (value !== undefined) {
+        entries.delete(attachmentId)
+        entries.set(attachmentId, value)
+      }
+      return value
+    },
+    set(attachmentId, preview) {
+      entries.delete(attachmentId)
+      entries.set(attachmentId, preview)
+      if (entries.size > MAX_CHAT_IMAGE_PREVIEWS) {
+        const oldest = entries.keys().next().value
+        if (oldest !== undefined) entries.delete(oldest)
+      }
+    },
+    clear() {
+      entries.clear()
+    },
+  }
+}
+
+const ChatImagePreviewCacheContext = createContext<ChatImagePreviewCache | null>(null)
+
+export function ChatImagePreviewCacheProvider({ children }: { children: ReactNode }) {
+  const [cache] = useState(createChatImagePreviewCache)
+  useEffect(() => () => cache.clear(), [cache])
+  return <ChatImagePreviewCacheContext.Provider value={cache}>{children}</ChatImagePreviewCacheContext.Provider>
+}
+
 function ChatImage({ image, disabled, onRemove, unverified }: {
   image: ImageReference
   disabled?: boolean
   onRemove?: (attachmentId: string) => void
   unverified?: boolean
 }) {
-  const [preview, setPreview] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const cache = useContext(ChatImagePreviewCacheContext)
   const [attempt, setAttempt] = useState(0)
+  const cached = attempt === 0 ? cache?.get(image.attachmentId) ?? null : null
+  const [fetched, setFetched] = useState<{ attachmentId: string; preview: string | null } | null>(null)
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
+    if (cached) return
     let current = true
     void getAttachmentPreviewDataUrl(image.attachmentId).then(url => {
-      if (current) { setPreview(url); setLoaded(true) }
-    }).catch(() => { if (current) setLoaded(true) })
+      if (!current) return
+      if (url) cache?.set(image.attachmentId, url)
+      setFetched({ attachmentId: image.attachmentId, preview: url })
+    }).catch(() => {
+      if (current) setFetched({ attachmentId: image.attachmentId, preview: null })
+    })
     return () => { current = false }
-  }, [image.attachmentId, attempt])
+  }, [cache, cached, image.attachmentId, attempt])
+  const preview = cached ?? (fetched?.attachmentId === image.attachmentId ? fetched.preview : null)
+  const loaded = cached !== null || fetched?.attachmentId === image.attachmentId
   return <li className="chat-image" data-attachment-id={image.attachmentId}>
     {preview ? <button className="chat-image-preview" type="button" aria-label={`Preview ${image.filename}`} onClick={() => setExpanded(true)}>
       <img src={preview} alt={image.filename} />

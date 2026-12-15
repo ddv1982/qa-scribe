@@ -174,7 +174,7 @@ export function deferred<T>() {
 }
 
 function ensureTestLocalStorage() {
-  if (typeof window.localStorage.clear === 'function') return
+  if (typeof window.localStorage?.clear === 'function') return
   const storage = new Map<string, string>()
   const localStorage = {
     get length() { return storage.size },
