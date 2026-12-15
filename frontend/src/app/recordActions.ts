@@ -50,20 +50,16 @@ export function createRecordActions(ctx: RecordActionsContext, persistence: Reco
       coordination.clearStage('finding', id, 'discard')
       void coordination.settleImportedRecordAttachments({ kind: 'finding', id }, savedFindings.get(id) ?? null)
     }
-    ctx.records.setDrafts((previous) => {
-      const next = previous
-        .filter((draft) => !dirtyDraftIds.has(draft.id) || savedDrafts.has(draft.id))
-        .map((draft) => dirtyDraftIds.has(draft.id) ? savedDrafts.get(draft.id) ?? draft : draft)
-      ctx.records.draftsRef.current = next
-      return next
-    })
-    ctx.records.setFindings((previous) => {
-      const next = previous
-        .filter((finding) => !dirtyFindingIds.has(finding.id) || savedFindings.has(finding.id))
-        .map((finding) => dirtyFindingIds.has(finding.id) ? savedFindings.get(finding.id) ?? finding : finding)
-      ctx.records.findingsRef.current = next
-      return next
-    })
+    const nextDrafts = ctx.records.draftsRef.current
+      .filter((draft) => !dirtyDraftIds.has(draft.id) || savedDrafts.has(draft.id))
+      .map((draft) => dirtyDraftIds.has(draft.id) ? savedDrafts.get(draft.id) ?? draft : draft)
+    ctx.records.draftsRef.current = nextDrafts
+    ctx.records.setDrafts(nextDrafts)
+    const nextFindings = ctx.records.findingsRef.current
+      .filter((finding) => !dirtyFindingIds.has(finding.id) || savedFindings.has(finding.id))
+      .map((finding) => dirtyFindingIds.has(finding.id) ? savedFindings.get(finding.id) ?? finding : finding)
+    ctx.records.findingsRef.current = nextFindings
+    ctx.records.setFindings(nextFindings)
     if (pendingDraftIds.size > 0 || pendingFindingIds.size > 0) {
       ctx.feedback.setError('A failed Record reconciliation must be saved again before leaving.')
       return

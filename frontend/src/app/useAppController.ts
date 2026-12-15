@@ -1,5 +1,5 @@
 import { useCreationWorkspace } from './useCreationWorkspace'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MainView } from '../ui/types'
 import { deleteConfirmationCopy } from '../workflows/deleteConfirmation'
 import { useCopyActions } from './copyActions'
@@ -136,6 +136,8 @@ export function useAppController() {
     session: sessionWorkspace, records, generation: coordinatedGenerationWorkspace, latestNoteGenerationUndoRef, summaryRecovery,
     feedback, navigation, deletion, attachmentCleanup,
   })
+  const askAiBridgeRef = useRef<Pick<ReturnType<typeof useAppControllerChat>['askAi'], 'captureNotesContext' | 'focusedRunCase'> | null>(null)
+  const navigationBridgeRef = useRef<Pick<ReturnType<typeof useAppControllerNavigation>, 'requestRevealConversationOwner' | 'beginSessionNavigation' | 'consumeCreatedRecordEditTarget'> | null>(null)
   const { sessionChat: baseSessionChat, sessionMode, setSessionMode, noteReadOnly, ...chatProtection } = useSessionChat({
     session: sessionWorkspace, noteRecovery, noteEligibility, sessionActions, generation: coordinatedGenerationWorkspace,
     selection: settingsView.chatExecution.selection, provider: settingsView.chatExecution.provider, providerWarning: settingsView.chatExecution.warning,
@@ -143,8 +145,12 @@ export function useAppController() {
       if (sessionId !== sessionWorkspace.activeSessionIdRef.current) throw new Error('The active Session changed before sending.')
       // A test run conversation sends the run's report from storage, never a record snapshot.
       if (owner?.kind === 'test_run') return { kind: 'session' }
-      return owner?.kind === 'record' ? captureAvailableRecordContext(sessionId, owner.record, recordWorkspace, owner.record.kind === 'finding' ? { state: findingLoadState, ids: findingSourceIds } : { state: draftLoadState, ids: draftSourceIds }) : activeView === 'sessions' ? { kind: 'session' } : askAi.captureNotesContext(sessionId)
-    }, focusedRunCase: runId => askAi.focusedRunCase(runId), recordWritesPending: recordPersistence.coordination.hasPendingRecordCompensations,
+      return owner?.kind === 'record'
+        ? captureAvailableRecordContext(sessionId, owner.record, recordWorkspace, owner.record.kind === 'finding' ? { state: findingLoadState, ids: findingSourceIds } : { state: draftLoadState, ids: draftSourceIds })
+        : activeView === 'sessions'
+          ? { kind: 'session' }
+          : askAiBridgeRef.current?.captureNotesContext(sessionId) ?? { kind: 'session' }
+    }, focusedRunCase: runId => askAiBridgeRef.current?.focusedRunCase(runId), recordWritesPending: recordPersistence.coordination.hasPendingRecordCompensations,
   })
   const { setEditedSessionTitle, setEditedNoteBody, adoptRefinedNote } = createNoteEditors({
     session: sessionWorkspace, sessionActions, latestNoteGenerationUndoRef, setLatestNoteGenerationUndo,
@@ -168,10 +174,14 @@ export function useAppController() {
   }, recordPersistence)
   const { askAi, recordChat, refinement, sessionChat } = useAppControllerChat({
     activeSession, activeView, records, conversations: chatProtection.conversations, baseSessionChat, setSessionMode, initialNavigationRoute,
-    revealOwner: (owner, reveal, recoverInput, preserveEditor) => requestRevealConversationOwner(owner, reveal, recoverInput, preserveEditor),
+    revealOwner: (owner, reveal, recoverInput, preserveEditor) =>
+      navigationBridgeRef.current?.requestRevealConversationOwner(owner, reveal, recoverInput, preserveEditor) ?? Promise.resolve(false),
     session: sessionWorkspace, sessionActions, recordActions, recordPersistence, openEditor: setCreatedRecordEditTarget, feedback,
     setError, pendingRecoveredSummaryDecision, sessionHasPendingChanges,
   })
+  useLayoutEffect(() => {
+    askAiBridgeRef.current = { captureNotesContext: askAi.captureNotesContext, focusedRunCase: askAi.focusedRunCase }
+  }, [askAi.captureNotesContext, askAi.focusedRunCase])
   const generationActions = useGenerationActions({
     session: sessionWorkspace,
     records: recordWorkspace,
@@ -187,9 +197,9 @@ export function useAppController() {
   })
   const { creation, creationIntent, creationDecision, consumeSelectedRecord } = useCreationWorkspace({
     sourceAllowed: !noteReadOnly, noteEntryIdRef: sessionWorkspace.noteEntryIdRef, navigationIsCurrent: sessionActions.sessionNavigationIsCurrent, publishJob: generationActions.storeGenerationStatus,
-    activeSessionIdRef: sessionWorkspace.activeSessionIdRef, beginNavigation: () => beginSessionNavigation(),
+    activeSessionIdRef: sessionWorkspace.activeSessionIdRef, beginNavigation: () => navigationBridgeRef.current?.beginSessionNavigation() ?? 0,
     loadDraftsForSession, loadFindingsForSession, setActiveView, setError, setNotice, setWarning, setCreatedRecordEditTarget,
-    consumeCreatedRecordEditTarget: (target) => consumeCreatedRecordEditTarget(target),
+    consumeCreatedRecordEditTarget: (target) => navigationBridgeRef.current?.consumeCreatedRecordEditTarget(target),
   })
   const copyActions = useCopyActions()
   const settlement = useAppSettlement({
@@ -211,6 +221,9 @@ export function useAppController() {
     sessionActions, sessions, settingsDirty, settingsReturnViewRef, settingsSection,
     setActiveView, setError, focusRecord, setCreatedRecordEditTarget, setPendingNavigationView, setPendingSettingsSection, setSettingsSection,
   })
+  useLayoutEffect(() => {
+    navigationBridgeRef.current = { requestRevealConversationOwner, beginSessionNavigation, consumeCreatedRecordEditTarget }
+  }, [requestRevealConversationOwner, beginSessionNavigation, consumeCreatedRecordEditTarget])
   const hasPendingCloseChanges = useCallback(() => settlement.hasPendingChanges() || hasPendingTestRunNotes(), [settlement])
   usePendingChangeProtection({
     hasPendingChanges: hasPendingCloseChanges,

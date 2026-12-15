@@ -34,27 +34,25 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
   }
 
   function mergeDraft(draft: Draft) {
-    ctx.records.setDrafts((previous) => {
-      const exists = previous.some((item) => item.id === draft.id)
-      if (!exists && draft.kind === 'testware') ctx.records.setTestwareDraftCount((count) => count + 1)
-      const nextDrafts = exists
-        ? previous.map((item) => (item.id === draft.id && !ctx.records.dirtyDraftIdsRef.current.has(item.id) ? draft : item))
-        : [draft, ...previous]
-      ctx.records.draftsRef.current = nextDrafts
-      return nextDrafts
-    })
+    const previous = ctx.records.draftsRef.current
+    const exists = previous.some((item) => item.id === draft.id)
+    const nextDrafts = exists
+      ? previous.map((item) => (item.id === draft.id && !ctx.records.dirtyDraftIdsRef.current.has(item.id) ? draft : item))
+      : [draft, ...previous]
+    ctx.records.draftsRef.current = nextDrafts
+    ctx.records.setDrafts(nextDrafts)
+    if (!exists && draft.kind === 'testware') ctx.records.setTestwareDraftCount((count) => count + 1)
   }
 
   function mergeFinding(finding: Finding) {
-    ctx.records.setFindings((previous) => {
-      const exists = previous.some((item) => item.id === finding.id)
-      if (!exists) ctx.records.setFindingCount((count) => count + 1)
-      const nextFindings = exists
-        ? previous.map((item) => (item.id === finding.id && !ctx.records.dirtyFindingIdsRef.current.has(item.id) ? finding : item))
-        : [finding, ...previous]
-      ctx.records.findingsRef.current = nextFindings
-      return nextFindings
-    })
+    const previous = ctx.records.findingsRef.current
+    const exists = previous.some((item) => item.id === finding.id)
+    const nextFindings = exists
+      ? previous.map((item) => (item.id === finding.id && !ctx.records.dirtyFindingIdsRef.current.has(item.id) ? finding : item))
+      : [finding, ...previous]
+    ctx.records.findingsRef.current = nextFindings
+    ctx.records.setFindings(nextFindings)
+    if (!exists) ctx.records.setFindingCount((count) => count + 1)
   }
 
   function applyGeneratedNoteEntry(generatedEntry: Entry, warning: string | null) {

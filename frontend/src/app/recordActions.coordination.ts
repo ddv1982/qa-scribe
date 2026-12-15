@@ -33,7 +33,12 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
   const findingIntents = new Map<string, RecordIntent<Finding>>()
   const proposalStages = new Map<string, BoundProposalStage>()
   const latestWriteGuards = new Map<string, RecordWriteGuard>()
-  const events = { onChanged: (_kind?: 'finding' | 'draft', _id?: string, _reason?: 'saved' | 'discard' | 'conflict', _origin?: StageOrigin) => {} }
+  const changeListeners = new Set<(kind?: 'finding' | 'draft', id?: string, reason?: 'saved' | 'discard' | 'conflict', origin?: StageOrigin) => void>()
+  const events = {
+    onChanged: (kind?: 'finding' | 'draft', id?: string, reason?: 'saved' | 'discard' | 'conflict', origin?: StageOrigin) => {
+      for (const listener of changeListeners) listener(kind, id, reason, origin)
+    },
+  }
   const pendingWriteOperations = new Set<Promise<unknown>>()
 
   async function settleImportedRecordAttachments(
@@ -99,11 +104,9 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
     const hasNewerLocalEdit = ctx.records.dirtyDraftIdsRef.current.has(draft.id)
     ctx.records.dirtyDraftIdsRef.current.add(draft.id)
     if (!hasNewerLocalEdit) {
-      ctx.records.setDrafts((previous) => {
-        const next = replaceRecord(previous, draft)
-        ctx.records.draftsRef.current = next
-        return next
-      })
+      const next = replaceRecord(ctx.records.draftsRef.current, draft)
+      ctx.records.draftsRef.current = next
+      ctx.records.setDrafts(next)
     }
     ctx.feedback.setError(`Could not reconcile the latest Testware write. ${formatError(cause)}`)
   }
@@ -118,11 +121,9 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
     const hasNewerLocalEdit = ctx.records.dirtyFindingIdsRef.current.has(finding.id)
     ctx.records.dirtyFindingIdsRef.current.add(finding.id)
     if (!hasNewerLocalEdit) {
-      ctx.records.setFindings((previous) => {
-        const next = replaceRecord(previous, finding)
-        ctx.records.findingsRef.current = next
-        return next
-      })
+      const next = replaceRecord(ctx.records.findingsRef.current, finding)
+      ctx.records.findingsRef.current = next
+      ctx.records.setFindings(next)
     }
     ctx.feedback.setError(`Could not reconcile the latest Finding write. ${formatError(cause)}`)
   }
@@ -385,8 +386,8 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
   }
 
   function subscribeChanges(listener: typeof events.onChanged) {
-    events.onChanged = listener
-    return () => { if (events.onChanged === listener) events.onChanged = () => {} }
+    changeListeners.add(listener)
+    return () => { changeListeners.delete(listener) }
   }
 
   return {

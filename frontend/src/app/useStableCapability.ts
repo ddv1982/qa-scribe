@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Build a capability API once while letting its event handlers read the latest
@@ -10,7 +10,7 @@ export function useStableCapability<Context extends object, Actions>(
   createActions: (context: Context) => Actions,
 ): Actions {
   const contextRef = useRef(context)
-  useEffect(() => {
+  useLayoutEffect(() => {
     contextRef.current = context
   }, [context])
 
