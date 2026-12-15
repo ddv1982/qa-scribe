@@ -57,6 +57,39 @@ test('resolveReleasePlan preserves explicit manual bumps and skips [skip release
     commitDate: '2026-12-15',
   })
   assert.equal(skipped.shouldRelease, false)
+
+  for (const subject of [
+    'chore(ci): bump the github-actions group with 2 updates (#200)',
+    'chore(deps-dev): bump the frontend-development group with 3 updates (#201)',
+  ]) {
+    const skippedAutomation = resolveReleasePlan({
+      refType: 'branch',
+      refName: 'main',
+      sha: 'ccccccc',
+      packageVersion: '0.21.4',
+      stableTags: ['v0.21.4'],
+      tagSha: tag => (tag === 'v0.21.4' ? 'bbbbbbb' : null),
+      commitsSince: () => [{ subject, body: '' }],
+      headMessage: subject,
+      commitDate: '2026-12-15',
+    })
+    assert.equal(skippedAutomation.shouldRelease, false, subject)
+  }
+
+  const runtimeDeps = resolveReleasePlan({
+    refType: 'branch',
+    refName: 'main',
+    sha: 'ccccccc',
+    packageVersion: '0.21.4',
+    stableTags: ['v0.21.4'],
+    tagSha: tag => (tag === 'v0.21.4' ? 'bbbbbbb' : null),
+    commitsSince: () => [{ subject: 'chore(deps): bump the rust-production group with 2 updates (#202)', body: '' }],
+    headMessage: 'chore(deps): bump the rust-production group with 2 updates (#202)',
+    commitDate: '2026-12-15',
+  })
+  assert.equal(runtimeDeps.shouldRelease, true)
+  assert.equal(runtimeDeps.version, '0.21.5')
+  assert.equal(runtimeDeps.autoBump, true)
 })
 
 test('resolveReleasePlan auto-bumps merges to main and advances beyond prior auto-release tags', () => {

@@ -33,6 +33,7 @@ const TAURI_CONF_PATH = 'src-tauri/tauri.conf.json'
 const CHANGELOG_PATH = 'CHANGELOG.md'
 
 const SKIP_RELEASE_PATTERN = /\[skip release\]/i
+const NON_RELEASING_SUBJECT_PATTERN = /^chore\((?:ci|deps-dev)\):/i
 const BREAKING_SUBJECT_PATTERN = /^[a-z]+(?:\([^)]*\))?!:/i
 const BREAKING_BODY_PATTERN = /^BREAKING[ -]CHANGE:/m
 const FEAT_SUBJECT_PATTERN = /^feat(?:\([^)]*\))?:/i
@@ -164,7 +165,9 @@ export function resolveReleasePlan({
     }
   }
 
-  // Case 2: Merge to main without a manual bump. Allow explicit opt-out.
+  // Case 2: Merge to main without a manual bump. Allow explicit opt-out and skip
+  // non-shipping CI or dev-dependency automation commits (e.g. Dependabot).
+  const headSubject = (headMessage ?? '').split(/\r?\n/, 1)[0].trim()
   if (SKIP_RELEASE_PATTERN.test(headMessage ?? '')) {
     return {
       shouldRelease: false,
@@ -174,6 +177,17 @@ export function resolveReleasePlan({
       autoBump: false,
       releaseDate: commitDate,
       reason: 'Head commit includes [skip release]; skipping automatic release.',
+    }
+  }
+  if (NON_RELEASING_SUBJECT_PATTERN.test(headSubject)) {
+    return {
+      shouldRelease: false,
+      version: packageVersion,
+      tag: pkgTag,
+      sinceTag: '',
+      autoBump: false,
+      releaseDate: commitDate,
+      reason: 'Head commit is a non-shipping CI or dev-dependency update; skipping automatic release.',
     }
   }
 

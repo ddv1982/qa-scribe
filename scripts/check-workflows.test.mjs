@@ -386,3 +386,37 @@ test('audit executable cache is exact and always passes through version verifica
   assert.equal(install.run, 'node scripts/install-cargo-audit.mjs')
   assert.equal(install.if, undefined, 'Cache hits must still verify the executable pin')
 })
+
+test('dependabot covers actions, frontend bun, and cargo with cooldowns, groups, and coupled-pin ignores', () => {
+  const config = parse(readFileSync(resolve(root, '.github/dependabot.yml'), 'utf8'))
+  assert.equal(config.version, 2)
+  const byEcosystem = new Map(config.updates.map(entry => [entry['package-ecosystem'], entry]))
+  assert.deepEqual([...byEcosystem.keys()], ['github-actions', 'bun', 'cargo'])
+
+  assert.equal(byEcosystem.get('github-actions').directory, '/')
+  assert.equal(byEcosystem.get('bun').directory, '/frontend')
+  assert.equal(byEcosystem.get('cargo').directory, '/')
+
+  for (const [ecosystem, entry] of byEcosystem) {
+    assert.equal(entry.schedule?.interval, 'weekly', `${ecosystem} must run weekly`)
+    assert.ok((entry.cooldown?.['default-days'] ?? 0) >= 7, `${ecosystem} must enforce >=7 day cooldown`)
+    assert.ok(Object.keys(entry.groups ?? {}).length >= 1, `${ecosystem} must group routine updates`)
+  }
+
+  assert.equal(byEcosystem.get('github-actions')['commit-message']?.prefix, 'chore(ci)')
+  for (const ecosystem of ['bun', 'cargo']) {
+    const commitMessage = byEcosystem.get(ecosystem)['commit-message']
+    assert.equal(commitMessage?.prefix, 'chore(deps)')
+    assert.equal(commitMessage?.['prefix-development'], 'chore(deps-dev)')
+  }
+
+  const bunIgnores = new Set((byEcosystem.get('bun').ignore ?? []).map(rule => rule['dependency-name']))
+  for (const pin of ['tsc-rs', 'oxlint', 'oxlint-tsgolint', '@wdio/tauri-plugin', '@wdio/tauri-service']) {
+    assert.ok(bunIgnores.has(pin), `bun dependabot config must ignore coupled pin ${pin}`)
+  }
+
+  const cargoIgnores = new Set((byEcosystem.get('cargo').ignore ?? []).map(rule => rule['dependency-name']))
+  for (const pin of ['tauri', 'tauri-build', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
+    assert.ok(cargoIgnores.has(pin), `cargo dependabot config must ignore coupled pin ${pin}`)
+  }
+})
