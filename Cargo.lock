@@ -3055,7 +3055,7 @@ dependencies = [
 name = "qa-scribe-core"
 version = "0.21.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "dom_query 0.30.0",
  "image",
@@ -3074,7 +3074,7 @@ dependencies = [
 name = "qa-scribe-tauri"
 version = "0.21.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "flate2",
  "image",
