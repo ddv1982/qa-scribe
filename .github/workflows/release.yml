@@ -28,6 +28,10 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      since-tag: ${{ steps.release.outputs.since-tag }}
+      auto-bump: ${{ steps.release.outputs.auto-bump }}
+      release-date: ${{ steps.release.outputs.release-date }}
       should-release: ${{ steps.release.outputs.should-release }}
 
     steps:
@@ -50,29 +54,40 @@ jobs:
         run: |
           set -euo pipefail
 
-          version="$(node -p "require('./package.json').version")"
-          tag="v${version}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          plan_file="${RUNNER_TEMP}/auto-release-plan.env"
+          rm -f "${plan_file}"
+          node scripts/auto-release.mjs resolve --github-output "${plan_file}"
 
-          node scripts/check-release-metadata.mjs --expected-tag "${tag}"
+          version="$(awk -F= '$1 == "version" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+          tag="$(awk -F= '$1 == "tag" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+          since_tag="$(awk -F= '$1 == "since-tag" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+          auto_bump="$(awk -F= '$1 == "auto-bump" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+          release_date="$(awk -F= '$1 == "release-date" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+          should_release="$(awk -F= '$1 == "should-release" { print substr($0, index($0, "=") + 1); exit }' "${plan_file}")"
+
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "since-tag=${since_tag}"
+            echo "auto-bump=${auto_bump}"
+            echo "release-date=${release_date}"
+          } >> "${GITHUB_OUTPUT}"
+
+          if [ "${should_release}" != "true" ]; then
+            echo "should-release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if [ "${auto_bump}" != "true" ]; then
+            node scripts/check-release-metadata.mjs --expected-tag "${tag}"
+          fi
 
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            if [ "${GITHUB_REF_NAME}" != "${tag}" ]; then
-              echo "Pushed tag ${GITHUB_REF_NAME} does not match package version ${tag}." >&2
-              exit 1
-            fi
             echo "should-release=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
 
-          if git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
-            tagged_commit="$(git rev-list -n 1 "${tag}")"
-            if [ "${tagged_commit}" != "${GITHUB_SHA}" ]; then
-              echo "${tag} already belongs to ${tagged_commit}; this merge did not bump the release version."
-              echo "should-release=false" >> "${GITHUB_OUTPUT}"
-              exit 0
-            fi
-          else
+          if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
             gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
               --field ref="refs/tags/${tag}" \
               --field sha="${GITHUB_SHA}" >/dev/null
@@ -104,12 +119,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup project
         uses: $/.github/actions/setup-project
         with:
           cache-key: quality-linux
+
+      - name: Stage automatic release version metadata
+        if: needs.release-context.outputs.auto-bump == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
+          RELEASE_SINCE_TAG: ${{ needs.release-context.outputs.since-tag }}
+          RELEASE_DATE: ${{ needs.release-context.outputs.release-date }}
+        run: node scripts/auto-release.mjs apply --version "${RELEASE_VERSION}" --since-tag "${RELEASE_SINCE_TAG}" --date "${RELEASE_DATE}"
 
       - name: Install Linux Tauri desktop dependencies
         uses: $/.github/actions/install-linux-validation-deps
@@ -132,6 +156,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js
@@ -139,6 +164,14 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+
+      - name: Stage automatic release version metadata
+        if: needs.release-context.outputs.auto-bump == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
+          RELEASE_SINCE_TAG: ${{ needs.release-context.outputs.since-tag }}
+          RELEASE_DATE: ${{ needs.release-context.outputs.release-date }}
+        run: node scripts/auto-release.mjs apply --version "${RELEASE_VERSION}" --since-tag "${RELEASE_SINCE_TAG}" --date "${RELEASE_DATE}"
 
       - name: Extract changelog notes
         env:
@@ -193,12 +226,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup project
         uses: $/.github/actions/setup-project
         with:
           cache-key: release-macos-${{ matrix.arch }}
+
+      - name: Stage automatic release version metadata
+        if: needs.release-context.outputs.auto-bump == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
+          RELEASE_SINCE_TAG: ${{ needs.release-context.outputs.since-tag }}
+          RELEASE_DATE: ${{ needs.release-context.outputs.release-date }}
+        run: node scripts/auto-release.mjs apply --version "${RELEASE_VERSION}" --since-tag "${RELEASE_SINCE_TAG}" --date "${RELEASE_DATE}"
 
       - name: Build frontend
         run: bun run frontend:build
@@ -423,6 +465,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup project
@@ -430,6 +473,14 @@ jobs:
         with:
           cache-key: release-linux
           rust-targets: x86_64-unknown-linux-gnu
+
+      - name: Stage automatic release version metadata
+        if: needs.release-context.outputs.auto-bump == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
+          RELEASE_SINCE_TAG: ${{ needs.release-context.outputs.since-tag }}
+          RELEASE_DATE: ${{ needs.release-context.outputs.release-date }}
+        run: node scripts/auto-release.mjs apply --version "${RELEASE_VERSION}" --since-tag "${RELEASE_SINCE_TAG}" --date "${RELEASE_DATE}"
 
       - name: Install Linux Tauri and packaging dependencies
         run: |
@@ -842,7 +893,9 @@ jobs:
       # (idempotent re-run), the version being published. A 404 means
       # first publish and is allowed.
       - name: Check APT Pages deploy is monotonic
-        run: node scripts/check-apt-monotonic.mjs
+        env:
+          RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
+        run: node scripts/check-apt-monotonic.mjs --version "${RELEASE_VERSION}"
 
       - name: Deploy APT repository to GitHub Pages
         id: deployment

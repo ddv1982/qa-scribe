@@ -7,13 +7,11 @@ frontend install/build/test path; Node is used for repository release scripts.
 
 ## When To Release
 
-Releases are batched. Merging a PR does not by itself mean a release.
+Every merge to `main` automatically creates and publishes a release via `.github/workflows/release.yml`:
 
-- Release at most once a week, collecting the user-visible changes merged since the last tag.
-- Release immediately only for a security fix, a data-loss bug, or a crash on startup.
-- Changes that only touch docs, tests, CI or internal refactoring never trigger a release on their own. They ship with the next batch.
-
-From v0.8.0 to v0.8.35 (2026-10 to 2026-11-11) a release followed almost every merged PR, which made each release carry the full release overhead for a single change.
+- If the merged commit bumped `package.json` explicitly (via `bun run bump`), the workflow uses that exact version and its `CHANGELOG.md` notes.
+- Otherwise, `scripts/auto-release.mjs` computes the next stable SemVer version from the latest `vX.Y.Z` tag and the conventional commits since that tag (`feat:` bumps minor; `fix:`/`perf:`/`refactor:`/other bumps patch; breaking changes bump major on `>=1.0.0` or minor on `0.x`), tags the merge commit, stages all release metadata files in the workflow checkout, builds and verifies every desktop artifact, and publishes the release.
+- Include `[skip release]` in a merge commit message to skip automatic release publication for a non-shipping change.
 
 ## 1.0 Criteria
 
@@ -237,12 +235,7 @@ The release workflow exports the archive keyring, repository setup package, setu
 
 ## Release Behavior
 
-Pushing to `main` triggers `.github/workflows/release.yml`, which creates a
-missing version tag at the triggering commit. If that version already belongs
-to another commit, it skips publication because this merge did not bump the
-release version. It also skips an already published release and can resume an
-existing draft. An explicitly authorized `v*` tag push is supported as a
-fallback trigger, but is not the normal release sequence.
+Pushing to `main` triggers `.github/workflows/release.yml`, which resolves the release version (either an explicit manual bump in `package.json` or an automatic SemVer bump computed by `scripts/auto-release.mjs` from the latest `vX.Y.Z` tag and commits since it) and creates the missing version tag at the triggering commit. Commits containing `[skip release]` skip publication. It also skips an already published release and can resume an existing draft. An explicitly authorized `v*` tag push is supported as a fallback trigger, but is not the normal release sequence.
 
 Platform builds and full validation start in parallel after version resolution.
 Draft creation waits for validation; release asset upload waits for validation,
