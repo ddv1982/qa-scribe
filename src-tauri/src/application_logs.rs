@@ -12,7 +12,7 @@ use qa_scribe_core::domain::{QueriedApplicationLogs, ValidatedApplicationLogQuer
 use serde::Serialize;
 
 use crate::{
-    process_io::{configure_process_group, kill_child_group},
+    process_io::{configure_process_group, kill_child_group, spawn_command},
     provider_command::{
         NeutralProviderCwd, ProviderPathMode, provider_executable_path, provider_process_path,
     },
@@ -312,7 +312,7 @@ fn azure_command(az: &Path, cwd: &Path) -> Command {
 
 fn spawn_cli(command: &mut Command) -> Result<Child, LogQueryError> {
     configure_process_group(command);
-    command.spawn().map_err(|error| {
+    spawn_command(command).map_err(|error| {
         LogQueryError::Access(if error.kind() == io::ErrorKind::NotFound {
             ApplicationLogAccess::CliMissing
         } else {

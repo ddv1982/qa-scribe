@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::{
     commands::providers::{ProviderDiscoveryError, ProviderDiscoveryErrorCode},
-    process_io::{configure_process_group, kill_child_group},
+    process_io::{configure_process_group, kill_child_group, spawn_command},
     provider_command::{
         NeutralProviderCwd, ProviderPathMode, apply_provider_path, provider_process_path,
     },
@@ -133,12 +133,13 @@ fn read_codex_app_server_defaults(
     apply_provider_path(&mut command);
     configure_process_group(&mut command);
     let mut child = ProbeChildGuard(
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|error| discovery_error(ProviderDiscoveryErrorCode::SpawnFailed, error))?,
+        spawn_command(
+            command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null()),
+        )
+        .map_err(|error| discovery_error(ProviderDiscoveryErrorCode::SpawnFailed, error))?,
     );
     let Some(mut stdin) = child.0.stdin.take() else {
         return Err(discovery_error(

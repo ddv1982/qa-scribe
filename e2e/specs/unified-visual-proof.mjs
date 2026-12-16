@@ -132,6 +132,7 @@ async function unifiedRouteBody() {
   await browser.waitUntil(async () => (await native('list_findings', { sessionId: session.id })).length === before.length)
   await tab('Test cases')
   await click('button=Create test cases')
+  await $('.creation-composer[aria-label="New test cases"]').waitForDisplayed()
   await openCreationAi('testware')
   await capture('uc3-optional-ai', ['.creation-composer .action-button--primary'])
   const priorDrafts = await native('list_drafts', { sessionId: session.id })
@@ -152,6 +153,10 @@ async function unifiedRouteBody() {
   await model.setValue('uc3-local-override')
   await click('.model-option.custom')
   await click('button=Reset to CLI default')
+  await browser.waitUntil(
+    async () => /CLI default|Use CLI default/.test(await model.getValue()),
+    { timeout: 5_000, timeoutMsg: 'Model combobox did not reset to CLI default' },
+  )
   assert.match(await model.getValue(), /CLI default|Use CLI default/)
   await $('[aria-labelledby="global-ai-instructions-label"]').setValue('UC3 explicit Settings retry evidence.')
   const restoreWrites = failSettingsWrite()
@@ -432,6 +437,7 @@ export async function unifiedWidths(theme) {
     }
     await tab('Test cases')
     await click('button=Create test cases')
+    await $('.creation-composer[aria-label="New test cases"]').waitForDisplayed()
     await capture(`uc3-record-${width}-${theme}`, ['.creation-composer .action-button--primary'])
     await openCreationAi('testware')
     await capture(`uc3-ai-${width}-${theme}`, ['.creation-composer .action-button--primary'])

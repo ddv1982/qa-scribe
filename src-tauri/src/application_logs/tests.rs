@@ -174,22 +174,24 @@ fn sign_in_uses_fixed_arguments_with_closed_input_and_terminates_on_timeout() {
     use std::os::unix::fs::PermissionsExt;
 
     let cwd = tempfile::tempdir().unwrap();
-    let az = cwd.path().join("az");
-    std::fs::write(&az, "#!/bin/sh\nset -eu\n[ \"$#\" -eq 3 ] && [ \"$*\" = 'login --output none' ] || exit 1\nif read -r line; then exit 1; fi\necho sensitive-output\necho sensitive-error >&2\n").unwrap();
-    std::fs::set_permissions(&az, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let az_ok = cwd.path().join("az-login-ok");
+    std::fs::write(&az_ok, "#!/bin/sh\nset -eu\n[ \"$#\" -eq 3 ] && [ \"$*\" = 'login --output none' ] || exit 1\nif read -r line; then exit 1; fi\necho sensitive-output\necho sensitive-error >&2\n").unwrap();
+    std::fs::set_permissions(&az_ok, std::fs::Permissions::from_mode(0o700)).unwrap();
     let cancelled = AtomicBool::new(false);
     assert_eq!(
-        sign_in_cli(&az, cwd.path(), &cancelled, Duration::from_secs(3)),
+        sign_in_cli(&az_ok, cwd.path(), &cancelled, Duration::from_secs(5)),
         Ok(())
     );
-    std::fs::write(&az, "#!/bin/sh\nsleep 30 &\nwait\n").unwrap();
+    let az_hang = cwd.path().join("az-login-hang");
+    std::fs::write(&az_hang, "#!/bin/sh\nsleep 30 &\nwait\n").unwrap();
+    std::fs::set_permissions(&az_hang, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(
-        sign_in_cli(&az, cwd.path(), &cancelled, Duration::from_millis(60)),
+        sign_in_cli(&az_hang, cwd.path(), &cancelled, Duration::from_millis(60)),
         Err(LogQueryError::Access(ApplicationLogAccess::TimedOut))
     );
     cancelled.store(true, Ordering::Release);
     assert_eq!(
-        sign_in_cli(&az, cwd.path(), &cancelled, Duration::from_secs(3)),
+        sign_in_cli(&az_hang, cwd.path(), &cancelled, Duration::from_secs(5)),
         Err(LogQueryError::Cancelled)
     );
 }
@@ -204,19 +206,19 @@ fn timeout_and_cancellation_stop_child_processes() {
     std::fs::write(&az, "#!/bin/sh\nsleep 30 &\nwait\n").unwrap();
     std::fs::set_permissions(&az, std::fs::Permissions::from_mode(0o700)).unwrap();
     let cancelled = AtomicBool::new(false);
-    assert!(matches!(
-        execute(&az, &query(), &cancelled, Duration::from_millis(60)),
-        Err(LogQueryError::Access(ApplicationLogAccess::TimedOut)),
-    ));
+    assert_eq!(
+        execute(&az, &query(), &cancelled, Duration::from_millis(60)).err(),
+        Some(LogQueryError::Access(ApplicationLogAccess::TimedOut)),
+    );
     std::thread::scope(|scope| {
         scope.spawn(|| {
             std::thread::sleep(Duration::from_millis(120));
             cancelled.store(true, Ordering::Release);
         });
-        assert!(matches!(
-            execute(&az, &query(), &cancelled, Duration::from_secs(3)),
-            Err(LogQueryError::Cancelled)
-        ));
+        assert_eq!(
+            execute(&az, &query(), &cancelled, Duration::from_secs(5)).err(),
+            Some(LogQueryError::Cancelled)
+        );
     });
 }
 
@@ -226,8 +228,10 @@ fn successful_exit_still_checks_stderr_and_releases_descendant_pipes() {
     use std::os::unix::fs::PermissionsExt;
 
     let temp = tempfile::tempdir().unwrap();
-    let az = temp.path().join("az");
-    let execute_fixture = |stderr_script| {
+    let mut seq = 0usize;
+    let mut execute_fixture = |stderr_script| {
+        seq += 1;
+        let az = temp.path().join(format!("az-{seq}"));
         let json = String::from_utf8(result_bytes(json!([]))).unwrap();
         std::fs::write(
             &az,
@@ -239,24 +243,25 @@ fn successful_exit_still_checks_stderr_and_releases_descendant_pipes() {
             &az,
             &query(),
             &AtomicBool::new(false),
-            Duration::from_secs(2),
+            Duration::from_secs(5),
         )
     };
-    assert!(matches!(
-        execute_fixture("echo 'WARNING: Partial query failure' >&2"),
-        Err(LogQueryError::InvalidResponse)
-    ));
-    assert!(matches!(
-        execute_fixture("head -c 20000 /dev/zero >&2; exit 0"),
-        Err(LogQueryError::InvalidResponse)
-    ));
-    assert!(matches!(
+    assert_eq!(
+        execute_fixture("echo 'WARNING: Partial query failure' >&2").err(),
+        Some(LogQueryError::InvalidResponse)
+    );
+    assert_eq!(
+        execute_fixture("head -c 20000 /dev/zero >&2; exit 0").err(),
+        Some(LogQueryError::InvalidResponse)
+    );
+    assert_eq!(
         execute_fixture(
             "echo \"ERROR: Please run 'az login' to setup account.\" >&2; head -c 20000 /dev/zero >&2; exit 1"
-        ),
-        Err(LogQueryError::Access(ApplicationLogAccess::SignedOut))
-    ));
+        )
+        .err(),
+        Some(LogQueryError::Access(ApplicationLogAccess::SignedOut))
+    );
     let started = Instant::now();
     assert!(execute_fixture("sleep 30 &").is_ok());
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(5));
 }

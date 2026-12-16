@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::process_io::kill_child_group;
+use crate::process_io::{kill_child_group, spawn_command};
 
 /// Cached PATH snapshots, keyed by mode. `None` means "not computed yet";
 /// the expensive login-shell probe (`Deep`) only runs lazily on first use
@@ -220,7 +220,7 @@ fn read_login_shell_path() -> Option<OsString> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     configure_detached_session(&mut command);
-    let mut child = command.spawn().ok()?;
+    let mut child = spawn_command(&mut command).ok()?;
     let stdout = child.stdout.take()?;
     let reader = thread::spawn(move || {
         let mut buffer = Vec::new();
