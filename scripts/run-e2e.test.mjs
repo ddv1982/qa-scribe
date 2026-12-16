@@ -423,7 +423,7 @@ test('shared and standalone callers build production assets independently when n
   const action = readFileSync('.github/actions/run-built-app-e2e/action.yml', 'utf8')
   const benchmark = readFileSync('scripts/run-startup-benchmark.mjs', 'utf8')
 
-  assert.match(action, /bun run frontend:build && bun run e2e:isolation/)
+  assert.match(action, /bun run --cwd frontend vite build && bun run e2e:isolation/)
   assert.match(benchmark, /if \(!existsSync\(join\(root, 'frontend', 'dist', 'assets'\)\)\)/)
   assert.match(benchmark, /run\('frontend-build', 'bun', \['run', 'frontend:build'\]\)/)
 })

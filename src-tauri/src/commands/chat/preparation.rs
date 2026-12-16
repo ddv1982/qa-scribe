@@ -9,7 +9,7 @@ use qa_scribe_core::{
     },
     chat::{
         ChatInput, ChatInputMessage, ChatPromptMessage, ChatPromptRole, MAX_CHAT_MESSAGES,
-        MAX_CHAT_TRANSCRIPT_BYTES, build_chat_input, build_chat_prompt, notes_session_context,
+        MAX_CHAT_TRANSCRIPT_BYTES, build_chat_input, notes_session_context, validate_chat_messages,
     },
     domain::*,
     services::{SessionService, TestRunChatSnapshot},
@@ -50,11 +50,10 @@ impl ChatPreparationSnapshot {
             return Err(changed());
         }
         let revision = scope(&chat);
-        let session_context = service
+        let session = service
             .get_session(&chat.session_id)?
-            .ok_or_else(|| QaScribeError::NotFound(chat.session_id.clone()))?
-            .session_context
-            .unwrap_or_default();
+            .ok_or_else(|| QaScribeError::NotFound(chat.session_id.clone()))?;
+        let session_context = session.session_context.as_deref().unwrap_or_default();
         // A Notes conversation works on the Session Note, so every turn carries its saved text.
         let note = if matches!(chat.owner, ConversationOwner::Notes { .. }) {
             service
@@ -65,12 +64,13 @@ impl ChatPreparationSnapshot {
             None
         };
         let context = if matches!(chat.owner, ConversationOwner::Notes { .. }) {
-            notes_session_context(
-                &session_context,
+            let context = notes_session_context(
+                session_context,
                 note.as_ref().map_or("", |entry| entry.body.as_str()),
-            )
+            );
+            qa_scribe_core::chat::with_reviewed_context(context, &session)
         } else {
-            session_context
+            session_context.to_owned()
         };
         // A test run conversation reads the run's current results on every turn, Retry included.
         let test_run = match &chat.owner {
@@ -179,7 +179,7 @@ impl ChatPreparationSnapshot {
                 },
             })
             .collect::<Vec<_>>();
-        build_chat_prompt(&context, &projection).map_err(QaScribeError::Validation)?;
+        validate_chat_messages(&context, &projection).map_err(QaScribeError::Validation)?;
         let sources = messages
             .iter()
             .map(|message| {

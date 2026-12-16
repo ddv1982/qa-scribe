@@ -154,7 +154,7 @@ pub fn prepare_ai_action_generation(
     };
     let read_sources = settings.generation_read_sources.clone();
     let output_marker = OutputMarker::new();
-    let prompt = render_action_prompt(
+    let prompt = match render_action_prompt(
         &settings,
         PromptSession {
             session: &session,
@@ -165,7 +165,13 @@ pub fn prepare_ai_action_generation(
         request.action.prompt_kind(),
         &extra_instructions,
         &output_marker,
-    );
+    ) {
+        Ok(prompt) => prompt,
+        Err(error) => {
+            service.fail_ai_run(&ai_run.id, &error.to_string())?;
+            return Err(error);
+        }
+    };
 
     Ok(PreparedGeneration {
         session_id: request.session_id.clone(),

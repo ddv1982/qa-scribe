@@ -147,7 +147,7 @@ export function CopyControls({ snapshot, copyState, onCopy, disabled = false, la
   size?: 'regular' | 'compact'
 }) {
   const identity = snapshot.target.kind === 'note' ? `note ${snapshot.title}` : label
-  const screenshot: ClipboardSnapshot = { ...snapshot, target: { ...snapshot.target, action: 'screenshot' } }
+  const screenshot: ClipboardSnapshot = { title: snapshot.title, get bodyHtml() { return snapshot.bodyHtml }, target: { ...snapshot.target, action: 'screenshot' } }
   const textMatches = copyMatchesSnapshot(copyState, snapshot)
   const screenshotMatches = copyMatchesSnapshot(copyState, screenshot)
   const copied = textMatches && copyState.status === 'succeeded'

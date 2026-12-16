@@ -18,6 +18,12 @@ Installed means the CLI executable responds. Authenticated means the CLI has acc
 
 Choose **Generate** at the top of a new Finding or test-case draft, choose **Summarize** on Note, or send a Chat message to request AI. Review the context before generation. A status refresh checks configuration and can run CLI probes, but does not request generated output. Opening Help or the synthetic example does not refresh providers.
 
+## Source limits and recovery
+
+Summary checks the entire projected Note before sending it. Summary allows 20,000 Note characters, Test cases 12,000 and Finding 10,000. The combined limits including the title and Session data are 40,000, 16,000 and 14,000 respectively. If the source exceeds a limit the app stops and tells you what to shorten. Existing test run reports have their own bounded summary.
+
+After a Summary, **Undo generation** can restore the preceding Note even after reopening the Session, until the next Note edit. If you type while summarizing, the app keeps your authored version as a separate choice. Resolve that choice before starting another Summary. Undo restores the authored version.
+
 ## Create with optional AI
 
 Choose **Create finding** or **Create test cases** from Note or the corresponding collection. Both open the same local, unsaved creation flow with shared starter sections. You can write and Save without a provider.
@@ -90,7 +96,7 @@ Describe an improvement and choose **Send**. The reply shows suggested title, co
 
 If the saved record changed, request a fresh suggestion. Newer edits made while Update is in progress remain in the editor. Retrying the same proposal after a failed response is safe: an already completed update is read back rather than written again. Legacy Notes suggestions retain their existing Apply, Save, and Undo controls.
 
-Record context is limited to 32 KiB per snapshot and 128 KiB across a conversation. An oversized request retains Message and the record edits. Shorten the record or start a fresh conversation as the error directs.
+Record chat preserves the original local editor snapshot for retry and conflict detection. Larger Findings use a Markdown projection when supported. Test cases retain their exact structure so the model can locate a diagram or image for editing. Repeated identical records refer to their first appearance in the request. The provider context allows 32 KiB per Finding, 64 KiB per Test cases draft and 128 KiB for replay, including references. Local snapshots have a separate 128 KiB limit. An oversized request retains Message and the record edits. Shorten the record or start a fresh conversation as the error directs.
 
 ## Prepare a Jira story for testing
 
@@ -110,13 +116,15 @@ Only enabled sources are requested. Comments and subtasks start enabled. Conflue
 
 Check the reference and focus before choosing **Extract requirements**. The first read verifies the site and issue. Optional sources are requested together only when needed. **Skip optional sources** continues with the primary response including any embedded comments. **Cancel import** leaves the Session unchanged. Provider calls use read-only tools for lookups and no tools for extraction. Retrieval uses low reasoning when the selected model advertises support. Extraction keeps your model preference.
 
+If the provider returns invalid review JSON or unverifiable quotations, QA Scribe retries extraction once against the same evidence, without rereading Jira. The extra provider call appears in Import details. The second response must pass the same checks.
+
 **Review and apply**
 
 Check each requirement’s quote and source. Edit wording or deselect requirements. Questions, exclusions and suggested checks stay separate from approved criteria. A matching quote verifies wording but cannot prove the interpretation. **Apply to Note** saves the Session sheet, criteria and reviewed story together. **Apply & prepare tests** also opens the test setup. Generating remains an explicit action. Copilot can generate from approved material.
 
 The managed section above **My testing notes** is rendered from the saved review. It includes the goal, an expandable description excerpt, approved criteria and context. Open a citation for its quotation and source links. **Sources read** also lists gaps. **Import details** shows time and provider-reported token counts per call when available. Repeated passages are sent once while retaining the source names. The clipboard includes the story and your observations. The free-text editor and screenshots stay separate so refreshes preserve them and generation receives the approved criteria once.
 
-**Update from Jira** rechecks access and data. When the evidence, focus, extraction instructions and model settings still match, QA Scribe can reuse the interpretation. Unchanged criteria keep their IDs. Replacements get new IDs and older drafts are flagged for review. Changed or missing criteria default to keeping local work. Check warnings before removing anything. An incomplete read can omit a requirement. A generated Session title follows the Jira summary until you customize it.
+**Update from Jira** rechecks access and data. When the evidence, focus, extraction instructions and model settings still match, QA Scribe can reuse the interpretation. Notes Ask AI includes reviewed criteria and background in the space remaining after editable Note text. Only the editable text can be rewritten. Unchanged criteria keep their IDs. Editing an imported criterion on the Session sheet assigns a fresh ID so existing tests are flagged for review. Replacements get new IDs and older drafts are flagged for review. Changed or missing criteria default to keeping local work. Check warnings before removing anything. An incomplete read can omit a requirement. A generated Session title follows the Jira summary until you customize it.
 
 The provider can receive issue text, relevant comments, the testing focus, selected attachment text and previous requirements for matching. The local review stores extracted points, source names, quotes, a description excerpt of up to 6,000 characters, timestamps, read statistics and review decisions. The evidence budget is 64 KB and the Session sheet allows 8,000 characters for all criteria. An unverifiable primary issue stops the import without saving.
 

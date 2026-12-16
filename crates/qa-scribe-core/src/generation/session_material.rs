@@ -55,19 +55,16 @@ impl SessionMaterial {
         let session = prompt_session.session;
         let summary = matches!(action, ActionPromptKind::Summary);
         Self {
-            jira: session.jira_snapshot.as_ref().filter(|_| matches!(action, ActionPromptKind::Testware)).map(|snapshot| {
-                use crate::domain::JiraPointKind::*;
-                let context: Vec<_> = snapshot.story.points.iter().filter(|p|matches!(p.kind, Precondition|TestData|Dependency|Exclusion|Question)).map(|p|(&p.kind,&p.text)).collect();
-                serde_json::json!({"issue":snapshot.story.key,"focus":snapshot.story.focus,"goal":snapshot.story.goal,"context":context}).to_string()
-            }),
+            jira: matches!(action, ActionPromptKind::Testware)
+                .then(|| jira_context(session))
+                .flatten(),
             sheet: summary.then(|| session_sheet_material(session)).flatten(),
             test_results: summary
                 .then(|| test_results_material(prompt_session.latest_test_runs))
                 .flatten(),
             acceptance_criteria: matches!(action, ActionPromptKind::Testware)
-                .then(|| acceptance_criteria(session))
-                .flatten()
-                .map(str::to_string),
+                .then(|| approved_criteria(session))
+                .flatten(),
         }
     }
 
@@ -121,12 +118,22 @@ impl SessionMaterial {
     }
 }
 
-fn acceptance_criteria(session: &Session) -> Option<&str> {
-    session
-        .acceptance_criteria
-        .as_deref()
-        .map(str::trim)
-        .filter(|criteria| !criteria.is_empty())
+pub(crate) fn approved_criteria(session: &Session) -> Option<String> {
+    let criteria = session.acceptance_criteria.as_deref()?.trim();
+    let outdated = session
+        .jira_snapshot
+        .as_ref()
+        .map(|s| s.needs_review.as_slice())
+        .unwrap_or_default();
+    let active = criteria
+        .lines()
+        .filter(|line| {
+            let id = line.split_whitespace().next().unwrap_or_default();
+            !outdated.iter().any(|old| old.eq_ignore_ascii_case(id))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    (!active.is_empty()).then_some(active)
 }
 
 /// The Session sheet as prompt data, or `None` when the sheet is empty. The
@@ -143,7 +150,7 @@ fn session_sheet_material(session: &Session) -> Option<String> {
     if let Some(minutes) = session.timebox_minutes {
         lines.push(format!("Timebox: {minutes} minutes"));
     }
-    if let Some(criteria) = acceptance_criteria(session) {
+    if let Some(criteria) = approved_criteria(session) {
         lines.push(format!("Acceptance criteria:\n{criteria}"));
     }
     if let Some(debrief) = &session.debrief_notes {
@@ -165,7 +172,7 @@ fn session_sheet_material(session: &Session) -> Option<String> {
 /// summary of the selected note, not the material being summarized, and each
 /// run's totals line already counts every case, so a long list of failed or
 /// blocked cases is cut short instead of crowding out the note. The cap keeps
-/// the block small next to `PromptMaterialBudget`, which bounds the note.
+/// the block small within the shared prompt budget.
 pub(super) const TEST_RESULTS_MAX_CHARS: usize = 8_000;
 
 /// One run's lines: its header (draft title, run date, totals) and each failed
@@ -316,4 +323,21 @@ fn bounded_results(runs: &[RunResults]) -> String {
         blocks.push(runs_not_shown(hidden_runs));
     }
     blocks.join("\n\n")
+}
+
+pub(crate) fn jira_context(session: &crate::domain::Session) -> Option<String> {
+    use crate::domain::JiraPointKind::*;
+    let story = &session.jira_snapshot.as_ref()?.story;
+    let context: Vec<_> = story
+        .points
+        .iter()
+        .filter(|p| {
+            matches!(
+                p.kind,
+                Precondition | TestData | Dependency | Exclusion | Question
+            )
+        })
+        .map(|p| (&p.kind, &p.text))
+        .collect();
+    Some(serde_json::json!({"issue":story.key,"focus":story.focus,"goal":story.goal,"context":context}).to_string())
 }

@@ -79,7 +79,7 @@ pub fn with_immediate_tx<T>(
 /// final time, and settles on a `user_version` this build can trust from then
 /// on. Once every database in the wild has passed through this once, future
 /// bumps can go strictly by increment again.
-pub const SCHEMA_VERSION: i32 = 30;
+pub const SCHEMA_VERSION: i32 = 33;
 
 fn initialize(connection: &Connection) -> Result<()> {
     let initialize_started = Instant::now();
@@ -152,8 +152,7 @@ fn initialize(connection: &Connection) -> Result<()> {
         }
         creation::ensure_note_revision_supported(tx)?;
         tx.execute_batch(chat_images::RELATIONSHIPS)?;
-        tx.execute_batch(chat_context::SCHEMA)?;
-        tx.execute_batch(chat_refinements::SCHEMA)?;
+        chat_refinements::migrate(tx, found)?;
         if found < 18 {
             tx.execute_batch(chat_questions::SCHEMA)?;
         }
@@ -167,6 +166,7 @@ fn initialize(connection: &Connection) -> Result<()> {
             chat_ownership::migrate_test_run_owner(tx)?;
         }
         chat_ownership::install(tx)?;
+        chat_context::migrate(tx, found)?;
         if !is_empty_db && found < 20 {
             session_sheet::migrate(tx)?;
         }
@@ -177,7 +177,6 @@ fn initialize(connection: &Connection) -> Result<()> {
         if found < 29 {
             tx.execute_batch(
                 "CREATE INDEX IF NOT EXISTS idx_test_run_log_captures_session ON test_run_log_captures(session_id);
-                 CREATE INDEX IF NOT EXISTS idx_chat_visual_undo_record ON chat_visual_undo(record_id);
                  CREATE INDEX IF NOT EXISTS idx_chat_suggestion_log_captures_capture_all ON chat_suggestion_log_captures(capture_id);",
             )?;
         }

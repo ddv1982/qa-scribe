@@ -144,7 +144,8 @@ fn finding_prompt_is_note_local_html_and_compact() {
         ActionPromptKind::Finding,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     assert_eq!(prompt.matches("Guest checkout failed.").count(), 1);
     assert!(prompt.contains("clean HTML fragment"));
@@ -181,7 +182,8 @@ fn action_prompts_delimit_note_material_and_restate_rules_last() {
             action,
             "",
             &test_marker(),
-        );
+        )
+        .unwrap();
 
         // The note is wrapped in a per-generation data tag with the title inside.
         let selected_note_open = "<selected_note_html_fragment_test1234>";
@@ -249,7 +251,8 @@ fn action_prompt_places_extra_instructions_before_note_material() {
         ActionPromptKind::Testware,
         "# Testware Generation Preferences\nTarget 3-5 high-value cases.\n",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     let preferences = prompt
         .find("Target 3-5 high-value cases.")
@@ -280,7 +283,8 @@ fn selected_note_marker_cannot_be_closed_by_projected_note_or_title_text() {
         ActionPromptKind::Summary,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     let open = prompt
         .find("<selected_note_html_fragment_test1234_1>\nTitle:")
@@ -321,7 +325,8 @@ fn finding_prompt_includes_selected_note_managed_image_refs() {
         ActionPromptKind::Finding,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     assert!(prompt.contains("Use only h2, h3, p, ul, ol, li, strong, em, a, and img."));
     assert!(prompt.contains("Preserve managed image placeholders"));
@@ -351,7 +356,8 @@ fn testware_prompt_is_note_local_html_and_compact() {
         ActionPromptKind::Testware,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     assert!(prompt.contains("Create test scenarios with test cases"));
     assert!(prompt.contains("Do not create a bug finding"));
@@ -393,7 +399,8 @@ fn testware_prompt_includes_selected_note_managed_image_refs() {
         ActionPromptKind::Testware,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     assert!(prompt.contains("Use only h2, h3, p, ul, ol, li, strong, em, a, img"));
     assert!(prompt.contains("# Managed Images"));
@@ -405,7 +412,7 @@ fn testware_prompt_includes_selected_note_managed_image_refs() {
 }
 
 #[test]
-fn action_prompt_reports_material_truncation() {
+fn summary_rejects_partial_material_before_replacement() {
     let selected = test_entry(
         "entry-selected",
         EntryType::Note,
@@ -421,11 +428,9 @@ fn action_prompt_reports_material_truncation() {
         ActionPromptKind::Summary,
         "",
         &test_marker(),
-    );
-
-    assert!(prompt.contains("[Truncated for prompt budget.]"));
-    assert!(prompt.contains("selected note: truncated"));
-    assert!(prompt.len() < 25_000);
+    )
+    .unwrap_err();
+    assert!(prompt.to_string().contains("Nothing was sent"));
 }
 
 #[test]
@@ -446,7 +451,8 @@ fn summary_prompt_is_note_local_and_uses_compact_managed_image_refs() {
         ActionPromptKind::Summary,
         "",
         &test_marker(),
-    );
+    )
+    .unwrap();
 
     assert!(prompt.contains("Gmail failed."));
     assert!(prompt.contains("qa-scribe-attachment://attachment-1"));
@@ -481,7 +487,8 @@ fn default_action_prompts_do_not_inherit_testware_specific_global_instructions()
             action,
             "",
             &test_marker(),
-        );
+        )
+        .unwrap();
 
         assert!(!prompt.contains(
             "Turn the selected Session material into concise, evidence-grounded Testware."

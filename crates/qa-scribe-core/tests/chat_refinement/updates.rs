@@ -200,3 +200,94 @@ fn title_only_update_includes_unsaved_editor_content_and_user_selected_finding_k
         );
     }
 }
+
+#[test]
+fn compact_findings_accept_title_and_metadata_edits_without_rewriting_the_document() {
+    for (count, patch) in [
+        (450, json!({"kind":"finding","title":"Revised title"})),
+        (
+            1100,
+            json!({"kind":"finding","metadata":{"severity":"high"}}),
+        ),
+    ] {
+        let (service, seed) = setup();
+        let paragraph =
+            json!({"type":"paragraph","content":[{"type":"text","text":"Check the receipt."}]});
+        let document =
+            json!({"schemaVersion":1,"doc":{"type":"doc","content":vec![paragraph;count]}})
+                .to_string();
+        assert!(document.len() > 32 * 1024);
+        let record = service
+            .create_finding(FindingDraft {
+                session_id: seed.session_id.clone(),
+                title: "Checkout".into(),
+                kind: FindingKind::Bug,
+                body: "<p>Check the receipt.</p>".repeat(count),
+                body_json: Some(document.clone()),
+                body_format: Some("tiptap_json".into()),
+                metadata_json: None,
+            })
+            .unwrap();
+        let mut context = target(&record);
+        let ChatTarget::Finding { snapshot } = &mut context else {
+            unreachable!()
+        };
+        snapshot.document_json = document.clone();
+        let chat = service
+            .begin_record_chat(BeginRecordChatRequest {
+                session_id: record.session_id.clone(),
+                draft_id: uuid::Uuid::new_v4().to_string(),
+                record: ConversationRecord::Finding {
+                    record_id: record.id.clone(),
+                },
+            })
+            .unwrap();
+        let chat = service
+            .save_chat_composer(ChatComposerRequest {
+                scope: scope(&chat),
+                intent: ChatComposerIntent::Message,
+                composer: "Update the finding".into(),
+                mode: ChatMode::Chat,
+                attachment_ids: vec![],
+            })
+            .unwrap();
+        let start = service
+            .start_chat_turn_with_response(
+                ChatStartRequest {
+                    scope: scope(&chat),
+                },
+                context,
+                ChatRequestIntent::Message,
+            )
+            .unwrap();
+        let chat = finish(&service, start, json!({"kind":"edit","patch":patch}));
+        assert_eq!(chat.proposals.len(), 1);
+        if count == 1100 {
+            let staged = action(&service, &chat, RefinementAction::Stage);
+            assert!(matches!(
+                staged.proposals[0].state,
+                RefinementState::Staged { .. }
+            ));
+        }
+        let request = update_request(&chat);
+        service.apply_refinement(request.clone()).unwrap();
+        let reopened = service.read_chat(&request.reference).unwrap();
+        assert_eq!(reopened.proposals[0].state, RefinementState::Applied);
+        let saved = service
+            .list_findings(&record.session_id)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.id == record.id)
+            .unwrap();
+        assert_eq!(saved.body_json.as_deref(), Some(document.as_str()));
+        assert_eq!(saved.body, record.body);
+        if count == 450 {
+            assert_eq!(saved.title, "Revised title");
+        } else {
+            assert_eq!(
+                saved.metadata_json.as_deref(),
+                Some(r#"{"severity":"high"}"#)
+            );
+        }
+    }
+}

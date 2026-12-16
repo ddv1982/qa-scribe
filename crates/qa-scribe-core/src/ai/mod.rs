@@ -63,23 +63,6 @@ pub fn provider_capabilities() -> Vec<ProviderCapability> {
     ]
 }
 
-pub fn generation_command(
-    provider: AiProvider,
-    prompt: &str,
-    model: &str,
-    reasoning_effort: Option<&str>,
-    copilot_direct_cli_ready: bool,
-) -> Result<GenerationCommand, String> {
-    generation_command_for_mode(
-        provider,
-        prompt,
-        model,
-        reasoning_effort,
-        copilot_direct_cli_ready,
-        false,
-    )
-}
-
 pub fn streaming_generation_command(
     provider: AiProvider,
     prompt: &str,
@@ -87,37 +70,17 @@ pub fn streaming_generation_command(
     reasoning_effort: Option<&str>,
     copilot_direct_cli_ready: bool,
 ) -> Result<GenerationCommand, String> {
-    generation_command_for_mode(
-        provider,
-        prompt,
-        model,
-        reasoning_effort,
-        copilot_direct_cli_ready,
-        true,
-    )
-}
-
-fn generation_command_for_mode(
-    provider: AiProvider,
-    prompt: &str,
-    model: &str,
-    reasoning_effort: Option<&str>,
-    copilot_direct_cli_ready: bool,
-    stream_events: bool,
-) -> Result<GenerationCommand, String> {
     let model_arg = selected_model_arg(model);
     let reasoning_effort_arg = selected_reasoning_effort_arg(reasoning_effort)?;
     match provider {
         AiProvider::ClaudeCode => {
             let mut args = vec!["-p".to_string()];
-            if stream_events {
-                args.extend([
-                    "--verbose".to_string(),
-                    "--output-format".to_string(),
-                    "stream-json".to_string(),
-                    "--include-partial-messages".to_string(),
-                ]);
-            }
+            args.extend([
+                "--verbose".to_string(),
+                "--output-format".to_string(),
+                "stream-json".to_string(),
+                "--include-partial-messages".to_string(),
+            ]);
             if let Some(model) = model_arg {
                 args.extend(["--model".to_string(), model]);
             }
@@ -128,18 +91,12 @@ fn generation_command_for_mode(
                 program: "claude".to_string(),
                 args,
                 stdin: prompt.to_string(),
-                output_format: if stream_events {
-                    GenerationOutputFormat::ClaudeStreamJson
-                } else {
-                    GenerationOutputFormat::PlainText
-                },
+                output_format: GenerationOutputFormat::ClaudeStreamJson,
             })
         }
         AiProvider::CodexCli => {
             let mut args = vec!["exec".to_string(), "--skip-git-repo-check".to_string()];
-            if stream_events {
-                args.push("--json".to_string());
-            }
+            args.push("--json".to_string());
             if let Some(model) = model_arg {
                 args.extend(["--model".to_string(), model]);
             }
@@ -154,11 +111,7 @@ fn generation_command_for_mode(
                 program: "codex".to_string(),
                 args,
                 stdin: prompt.to_string(),
-                output_format: if stream_events {
-                    GenerationOutputFormat::CodexJsonl
-                } else {
-                    GenerationOutputFormat::PlainText
-                },
+                output_format: GenerationOutputFormat::CodexJsonl,
             })
         }
         AiProvider::CopilotCli => {
@@ -239,6 +192,19 @@ fn selected_reasoning_effort_arg(reasoning_effort: Option<&str>) -> Result<Optio
             "Unsupported reasoning effort \"{trimmed}\"; use a detected provider value or a safe alphanumeric identifier"
         ))
     }
+}
+
+/// Accept a single complete JSON fence. Keep surrounding prose and
+/// incomplete fences invalid so interactive actions still fail closed.
+pub(crate) fn json_body(raw: &str) -> &str {
+    let raw = raw.trim();
+    if let Some((header, body)) = raw.split_once('\n')
+        && matches!(header.trim(), "```" | "```json")
+        && let Some(inner) = body.strip_suffix("\n```")
+    {
+        return inner.trim();
+    }
+    raw
 }
 
 #[cfg(test)]

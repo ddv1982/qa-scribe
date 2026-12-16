@@ -53,7 +53,11 @@ pub(super) fn provider_readiness_with_runners(
         deep_fingerprint,
         &deep_readiness,
     );
-    if deep_readiness.descriptor.available || !fast_readiness.descriptor.available {
+    if deep_readiness.descriptor.available
+        || !fast_readiness.descriptor.available
+        || deep_readiness.descriptor.status == ProviderState::AuthRequired
+        || deep_readiness.descriptor.command.as_deref() == Some("copilot update")
+    {
         deep_readiness
     } else {
         fast_readiness
@@ -161,23 +165,11 @@ fn detect_cli_provider(
     let cli_version =
         (!install.stdout.trim().is_empty()).then(|| install.stdout.trim().to_string());
     let auth = runner.run(capability.executable, descriptor.auth_args);
-    let catalog_snapshot = provider_catalog(capability.id, runner, mode, cli_version.clone());
-    let models = catalog_snapshot.models.clone();
-    let snapshot = default_snapshot(capability.id, runner, &models, cli_version);
-
-    if auth.success {
-        return ready(
-            capability,
-            descriptor.ready_reason_deep,
-            descriptor.ready_command,
-            executable_path,
-            models,
-            catalog_snapshot,
-            snapshot,
-            false,
-        );
-    }
-    if auth.scope_error.is_some() {
+    if auth.scope_error.is_some()
+        || auth.not_found
+        || auth.stderr.contains("timed out")
+        || auth.stderr.contains("cancelled")
+    {
         return not_installed_or_error(
             capability,
             auth,
@@ -186,11 +178,27 @@ fn detect_cli_provider(
         );
     }
 
-    descriptor_readiness(
+    if !auth.success {
+        let reason = descriptor.auth_required_reason;
+        return descriptor_readiness(
+            capability,
+            ProviderState::AuthRequired,
+            reason.to_string(),
+            Some(descriptor.auth_command_display.to_string()),
+            executable_path,
+            vec![],
+            ProviderModelCatalogSnapshot::unavailable(reason),
+            ProviderDefaultSnapshot::unavailable(reason),
+            false,
+        );
+    }
+    let catalog_snapshot = provider_catalog(capability.id, runner, mode, cli_version.clone());
+    let models = catalog_snapshot.models.clone();
+    let snapshot = default_snapshot(capability.id, runner, &models, cli_version);
+    ready(
         capability,
-        ProviderState::AuthRequired,
-        descriptor.auth_required_reason.to_string(),
-        Some(descriptor.auth_command_display.to_string()),
+        descriptor.ready_reason_deep,
+        descriptor.ready_command,
         executable_path,
         models,
         catalog_snapshot,

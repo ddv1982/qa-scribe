@@ -212,3 +212,21 @@ fn cached_deep_failure_falls_back_to_a_working_fast_result_instead_of_blocking()
 
     clear_readiness_cache();
 }
+
+#[test]
+fn fresh_auth_failure_beats_executable_presence() {
+    let _guard = readiness_cache_guard();
+    clear_readiness_cache();
+    let fast = MockRunner::default().with_executable("codex");
+    let deep = MockRunner::default()
+        .with("codex", &["--version"], CommandProbe::success())
+        .with(
+            "codex",
+            &["login", "status"],
+            CommandProbe::failed("not logged in"),
+        );
+    let readiness = provider_readiness_with_runners(AiProvider::CodexCli, &fast, &deep);
+    assert_eq!(readiness.descriptor.status, ProviderState::AuthRequired);
+    assert!(!readiness.descriptor.available);
+    clear_readiness_cache();
+}

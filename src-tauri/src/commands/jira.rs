@@ -205,8 +205,16 @@ fn read(
             usage(output, &mut phase);
         }
         phases.push(phase);
-        let output = result
-            .map_err(|_| "Jira import failed. Check the provider and try again.".to_string())?;
+        let output = result.map_err(|error| {
+            let reason = error.message.to_ascii_lowercase();
+            if reason.contains("timed out") || reason.contains("watchdog") {
+                format!("{name} timed out. Try Quick import or retry with fewer sources.")
+            } else if reason.contains("output exceeded") {
+                format!("{name} exceeded the output limit. Try Quick import.")
+            } else {
+                format!("{name} could not run. Check the selected provider in Settings.")
+            }
+        })?;
         if !output.success()
             || codex_disallowed_tool_call(output.codex_events(), &policy.read_sources).is_some()
         {
@@ -277,14 +285,29 @@ fn read(
     )?;
     policy.read_sources.clear();
     policy.codex_atlassian = None;
-    let extraction = run(
-        &evidence.prompt(&prefs, previous),
-        &policy,
-        &[],
-        "Extraction",
-        &mut evidence.report.phases,
-    )?;
-    evidence.extract_recorded(&extraction.response_text()?, &prefs, &model_key)
+    let mut prompt = evidence.prompt(&prefs, previous);
+    for attempt in 0..=1 {
+        let phase = if attempt == 0 {
+            "Extraction"
+        } else {
+            "Extraction retry"
+        };
+        let output = run(&prompt, &policy, &[], phase, &mut evidence.report.phases)?;
+        match evidence.extract_recorded(&output.response_text()?, &prefs, &model_key) {
+            Ok(story) => return Ok(story),
+            Err(error) if attempt == 0 => {
+                progress(
+                    "Retrying extraction from the same evidence",
+                    false,
+                    &evidence.report.phases,
+                    &evidence.report.details,
+                )?;
+                prompt.push_str(&format!("\nRetry: {error} Return valid JSON. Every quote must be a verbatim substring of the named source. Do not rely on summary fields alone."));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    unreachable!()
 }
 
 // Use only terminal usage, never add streamed deltas to the provider total.

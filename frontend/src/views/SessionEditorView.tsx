@@ -8,7 +8,7 @@ import { RecordCreationActions, type RecordCreationCommands } from './RecordCrea
 import { CopyControls } from './RichRecordView'
 import { FormatToolbar, RichTextEditor, type RichEditorImageUpload } from '../editor/RichTextEditor'
 import type { GenerateAiActionKind, Session } from '../tauri'
-import type { RichEditorDocument } from '../editor/editorDocument'
+import { richEditorDocumentToHtml, type RichEditorDocument } from '../editor/editorDocument'
 import { ActionButton } from '../components/ActionButton'
 import { StatusPill } from '../components/Common'
 import type { Notice } from '../app/types'
@@ -70,7 +70,7 @@ export function SessionEditorView({
   filteredSessions: Session[]
   isBusy: boolean
   noteBody: RichEditorDocument
-  noteBodyHtml: string
+  noteBodyHtml?: string
   noteReadOnly?: boolean
   onRecoverNote?: () => Promise<void>
   noteIsReady: boolean
@@ -164,7 +164,7 @@ export function SessionEditorView({
       </div>
       <ActionButton variant="quiet" size="compact" iconOnly icon={ClipboardList} aria-label="Session sheet" tooltip="Session sheet" onClick={onOpenSessionSheet} />
       <CopyControls
-        snapshot={{ target: { kind: 'note', sessionId: activeSession.id, action: 'jira-text' }, title: sessionTitle, bodyHtml: storyHtml + noteBodyHtml }}
+        snapshot={{ target: { kind: 'note', sessionId: activeSession.id, action: 'jira-text' }, title: sessionTitle, get bodyHtml() { return storyHtml + (noteBodyHtml ?? richEditorDocumentToHtml(noteBody)) } }}
         copyState={copyState} onCopy={onCopy} disabled={isBusy} label="Note" screenshotCount={noteScreenshotCount} size="compact" />
       <ActionButton variant="destructive-quiet" size="compact" iconOnly icon={Trash2} aria-label="Delete Session" tooltip="Delete Session" tooltipAlign="end" loading={deletingSession} disabled={isBusy} onClick={() => void onDeleteSession()} />
     </div>

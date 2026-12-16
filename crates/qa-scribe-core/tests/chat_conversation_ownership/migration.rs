@@ -355,3 +355,31 @@ fn summaries_keep_every_stage_across_notes_and_record_conversations() {
     drop(service);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn refinement_budget_upgrade_keeps_stages_and_undo_rows_intact() {
+    let (dir, service) = frozen_service();
+    let db = service.database().connection();
+    db.execute_batch("
+        INSERT INTO chat_note_undo
+            SELECT id, 'Note', NULL, 'html', 'before', 'applied' FROM chat_refinements LIMIT 1;
+        INSERT INTO chat_visual_undo
+            SELECT id, 'isolation-mixed-tests', 'Diagram', 'Body', NULL, 'html', NULL, 'before', 'base', 'after'
+            FROM chat_refinements LIMIT 1;
+        PRAGMA user_version=32;
+    ").unwrap();
+    let columns = original_columns(db);
+    let before = snapshot(db, &columns);
+    drop(service);
+    let database = Database::open(dir.join("qa-scribe.sqlite")).unwrap();
+    let db = database.connection();
+    assert_eq!(snapshot(db, &columns), before);
+    assert!(
+        db.execute("UPDATE chat_editor_stages SET stage_json='{}'", [])
+            .is_err()
+    );
+    assert_eq!(db.query_row("SELECT count(*) FROM sqlite_schema WHERE name IN
+        ('idx_chat_refinements_draft','idx_chat_visual_undo_record','chat_refinement_editable_update','chat_stage_immutable')", [], |row|row.get::<_, i64>(0)).unwrap(),4);
+    drop(database);
+    std::fs::remove_dir_all(dir).unwrap();
+}

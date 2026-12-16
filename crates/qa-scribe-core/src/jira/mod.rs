@@ -161,7 +161,8 @@ Kinds: acceptance, requirement, precondition, testData, dependency, context, que
     fn parse_review(&self, response: &str) -> Result<JiraStory, String> {
         let invalid =
             "The provider returned an invalid Jira review. Retry with the default prompt.";
-        let mut review: Extraction = serde_json::from_str(response.trim()).map_err(|_| invalid)?;
+        let mut review: Extraction =
+            serde_json::from_str(crate::ai::json_body(response)).map_err(|_| invalid)?;
         if review.goal.trim().is_empty()
             || review.goal.chars().count() > 1000
             || review.points.len() > 100
@@ -262,14 +263,14 @@ impl Evidence {
     }
 
     pub fn extract_recorded(
-        mut self,
+        &mut self,
         response: &str,
         prefs: &JiraPreferences,
         model: &str,
     ) -> Result<JiraStory, String> {
         let mut story = self.parse_review(response)?;
         self.report.fingerprint = self.fingerprint(prefs, model, &story);
-        story.report = Some(self.report);
+        story.report = Some(self.report.clone());
         Ok(story)
     }
 }

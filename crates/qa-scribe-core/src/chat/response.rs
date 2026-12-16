@@ -49,6 +49,7 @@ pub(crate) fn interpret(
     if raw.len() > super::MAX_CHAT_MESSAGE_BYTES {
         return Err(validation("Response is too large"));
     }
+    let raw = crate::ai::json_body(raw);
     let envelope = match contract.version() {
         2 => serde_json::from_str::<CompletedResponse>(raw)
             .map_err(|_| validation("Invalid refinement envelope"))?,
@@ -217,13 +218,19 @@ fn values(
     if let Some(metadata) = metadata {
         after.metadata_json = merge_metadata(before.metadata_json.as_deref(), metadata)?;
     }
-    if serde_json::to_vec(&after)
-        .map_err(|e| validation(e.to_string()))?
-        .len()
-        > super::MAX_CHAT_RECORD_CONTEXT_BYTES
-    {
-        return Err(validation("Proposed record exceeds the context limit"));
-    }
+    let proposed = RecordContextSnapshot {
+        title: after.title.clone(),
+        document_json: after.document_json.clone(),
+        metadata_json: after.metadata_json.clone(),
+        ..snapshot.clone()
+    };
+    let proposed = match target {
+        ChatTarget::Finding { .. } => ChatTarget::Finding { snapshot: proposed },
+        ChatTarget::TestCasesDraft { .. } => ChatTarget::TestCasesDraft { snapshot: proposed },
+        ChatTarget::Session => unreachable!("record snapshot required above"),
+    };
+    super::input::record_frame(&proposed)
+        .map_err(|_| validation("Proposed record exceeds the context limit"))?;
     if before == after {
         return Err(validation("Refinement has no changes"));
     }

@@ -395,7 +395,7 @@ export function runE2e(environment = process.env, { spawnSyncImpl = spawnSync } 
       run(
         'frontend-build',
         'bun',
-        ['run', '--cwd', 'frontend', 'build', '--', '--outDir', frontendDist, '--emptyOutDir'],
+        ['run', '--cwd', 'frontend', ...(environment.QA_SCRIBE_E2E_BUNDLE_ONLY === '1' ? ['vite', 'build'] : ['build', '--']), '--outDir', frontendDist, '--emptyOutDir'],
         { ...isolatedEnvironment, VITE_QA_SCRIBE_E2E: '1' },
         180_000,
       )

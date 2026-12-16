@@ -22,13 +22,20 @@ export function inspectContextInput(input, validateAssistant = true) {
     instructions ??= block.text.split(/\nMESSAGE \S+ (?:User|Assistant)\n/)[0]
     const frames = [...block.text.matchAll(/(?:^|\n)MESSAGE (\S+) (User|Assistant)\n([^\n]*)(?:\nMESSAGE_CONTEXT_JSON\n([^\n]*))?/g)]
     for (const frame of frames) {
-      const context = frame[4] ? JSON.parse(frame[4]) : { kind: 'session' }
+      let context = frame[4] ? JSON.parse(frame[4]) : { kind: 'session' }
+      if (context.unchangedFromMessageId) {
+        const previous = messages.find(message => message.id === context.unchangedFromMessageId)
+        assert.ok(previous && previous.context.snapshot)
+        context = previous.context
+      }
       assert.ok(['session', 'finding', 'test_cases_draft'].includes(context.kind))
-      if (context.kind !== 'session') {
+      if (context.kind === 'finding' && typeof context.snapshot.bodyMarkdown === 'string') {
+        assert.ok(Buffer.byteLength(frame[4]) <= 32 * 1024)
+      } else if (context.kind !== 'session') {
         assert.equal(JSON.parse(context.snapshot.documentJson).schemaVersion, 1)
         assert.equal(context.snapshot.localFingerprint.length, 64)
         assert.equal(context.snapshot.storedBaseToken.length, 64)
-        assert.ok(Buffer.byteLength(frame[4]) <= 32 * 1024)
+        assert.ok(Buffer.byteLength(frame[4]) <= (context.kind === 'test_cases_draft' ? 64 : 32) * 1024)
       }
       current = { id: frame[1], role: frame[2].toLowerCase(), text: JSON.parse(frame[3]), context, images: [] }
       if (validateAssistant && current.role === 'assistant') assert.equal(current.text, contextResponse)

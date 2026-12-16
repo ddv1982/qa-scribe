@@ -181,7 +181,6 @@ export function AppShell(c: AppController) {
             filteredSessions={c.filteredSessions}
             isBusy={c.isBusy}
             noteBody={c.noteBody}
-            noteBodyHtml={c.noteBodyHtml}
             noteIsReady={c.noteIsReady && !c.noteReadOnly}
             sessionTitle={c.sessionTitle}
             sessionTitleValidationError={c.sessionTitleValidationError}

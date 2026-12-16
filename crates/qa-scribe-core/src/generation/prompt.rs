@@ -112,12 +112,23 @@ pub fn render_action_prompt<'a>(
     action: ActionPromptKind,
     extra_instructions: &str,
     marker: &OutputMarker,
-) -> String {
+) -> crate::Result<String> {
     let spec = action_spec(action, settings);
     let session = session.into();
     let session_title = session.session.title.as_str();
     let session_material = SessionMaterial::for_action(session, action);
     let [sheet_text, results_text, criteria_text, jira_text] = session_material.texts();
+    let projected = note_entry.map(|e| project_html_to_prompt_text(&e.body));
+    let note = projected.as_deref().unwrap_or_default();
+    let blocks = session_material.data_blocks();
+    let note_len = note.chars().count();
+    let context_len = blocks.chars().count() + session_title.chars().count();
+    if note_len > spec.note_limit || note_len + context_len > spec.total_limit {
+        return Err(crate::error::validation(format!(
+            "Nothing was sent. The Note has {note_len} projected characters and the Session adds {context_len}. This action allows {} Note characters and {} combined. Shorten the Note or reduce the selected context and try again.",
+            spec.note_limit, spec.total_limit
+        )));
+    }
     let selected_note_marker = selected_note_marker(
         marker,
         &[
@@ -127,9 +138,8 @@ pub fn render_action_prompt<'a>(
             criteria_text,
             jira_text,
         ],
-        note_entry,
+        note,
     );
-    let mut budget = PromptMaterialBudget::with_limit(spec.total_limit);
     let mut prompt = String::new();
     prompt.push_str(&settings.generation_system_prompt);
     prompt.push_str("\n\n");
@@ -202,15 +212,12 @@ pub fn render_action_prompt<'a>(
     ));
     append_selected_note(
         &mut prompt,
-        &mut budget,
         session_title,
-        &session_material.data_blocks(),
-        note_entry,
-        spec.note_limit,
+        &blocks,
+        projected.as_deref(),
         &selected_note_marker,
     );
     append_managed_images(&mut prompt, note_entry, attachments);
-    budget.append_omissions(&mut prompt);
     prompt.push_str(&with_prompt_markers(
         if lookup_rule.is_empty() {
             FINAL_REMINDER
@@ -220,7 +227,7 @@ pub fn render_action_prompt<'a>(
         marker,
         &selected_note_marker,
     ));
-    prompt
+    Ok(prompt)
 }
 
 /// Instruction constants are written with the generic `<html_fragment>`
@@ -257,11 +264,8 @@ impl SelectedNoteMarker {
 fn selected_note_marker(
     output_marker: &OutputMarker,
     session_material: &[&str],
-    note_entry: Option<&Entry>,
+    note_material: &str,
 ) -> SelectedNoteMarker {
-    let note_material = note_entry
-        .map(|entry| project_html_to_prompt_text(&entry.body))
-        .unwrap_or_default();
     let base = format!("selected_note_{}", output_marker.tag_name());
     for suffix in 0usize.. {
         let tag_name = if suffix == 0 {
@@ -273,7 +277,7 @@ fn selected_note_marker(
         let close_tag = format!("</{tag_name}>");
         let collides = session_material
             .iter()
-            .chain([&note_material.as_str()])
+            .chain([&note_material])
             .any(|material| material.contains(&open_tag) || material.contains(&close_tag));
         if !collides {
             return SelectedNoteMarker { tag_name };
@@ -310,11 +314,9 @@ fn append_managed_images(
 
 fn append_selected_note(
     prompt: &mut String,
-    budget: &mut PromptMaterialBudget,
     session_title: &str,
     session_data_blocks: &str,
-    note_entry: Option<&Entry>,
-    item_limit: usize,
+    note_entry: Option<&str>,
     marker: &SelectedNoteMarker,
 ) {
     prompt.push_str(&format!(
@@ -323,12 +325,11 @@ fn append_selected_note(
     ));
     prompt.push_str(session_data_blocks);
     match note_entry {
-        Some(entry) => {
-            let note = budget.take("selected note", &entry.body, item_limit);
+        Some(note) => {
             if note.is_empty() {
                 prompt.push_str("(No note text available.)\n");
             } else {
-                prompt.push_str(&note);
+                prompt.push_str(note);
                 prompt.push('\n');
             }
         }
@@ -336,67 +337,6 @@ fn append_selected_note(
     }
     prompt.push_str(&marker.close_tag());
     prompt.push('\n');
-}
-
-struct PromptMaterialBudget {
-    remaining: usize,
-    omissions: Vec<String>,
-}
-
-impl PromptMaterialBudget {
-    fn with_limit(remaining: usize) -> Self {
-        Self {
-            remaining,
-            omissions: Vec::new(),
-        }
-    }
-
-    fn take(&mut self, label: &str, body: &str, item_limit: usize) -> String {
-        if self.remaining == 0 {
-            self.omissions.push(format!(
-                "{label}: omitted because prompt material budget was exhausted."
-            ));
-            return String::new();
-        }
-
-        let material = project_html_to_prompt_text(body);
-        let material_len = material.chars().count();
-        let limit = item_limit.min(self.remaining);
-        if material_len <= limit {
-            self.remaining -= material_len;
-            return material;
-        }
-
-        let truncated = truncate_chars(&material, limit);
-        self.remaining = self.remaining.saturating_sub(truncated.chars().count());
-        self.omissions.push(format!(
-            "{label}: truncated from {material_len} to {} characters.",
-            truncated.chars().count()
-        ));
-        truncated
-    }
-
-    fn append_omissions(&self, prompt: &mut String) {
-        if self.omissions.is_empty() {
-            return;
-        }
-
-        prompt.push_str("\n# Prompt Material Notes\n");
-        for omission in &self.omissions {
-            prompt.push_str("- ");
-            prompt.push_str(omission);
-            prompt.push('\n');
-        }
-    }
-}
-
-fn truncate_chars(value: &str, max_chars: usize) -> String {
-    let mut truncated = value.chars().take(max_chars).collect::<String>();
-    truncated = truncated.trim().to_string();
-    if !truncated.is_empty() {
-        truncated.push_str("\n[Truncated for prompt budget.]");
-    }
-    truncated
 }
 
 pub fn managed_attachment_ids_from_html(value: &str) -> Vec<String> {

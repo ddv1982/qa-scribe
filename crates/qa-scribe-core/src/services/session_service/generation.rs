@@ -12,10 +12,11 @@ use crate::{
     error::validation,
 };
 
-use super::super::session_rows::{map_ai_run, map_draft, map_entry, map_finding};
+use super::super::session_rows::{map_ai_run, map_draft, map_finding};
 use super::{
-    SessionService, new_id, now, require_row_in_session, require_session,
-    rich_body::{ExistingRichBody, ResolvedRichBody, RichBodyPatch, resolve_rich_body_patch},
+    SessionService,
+    entries::{entry, write_entry},
+    new_id, now, require_row_in_session, require_session,
 };
 
 mod context;
@@ -181,7 +182,7 @@ impl SessionService {
     ) -> Result<(AiRun, Entry)> {
         let now = now();
         self.database.with_immediate_tx(|tx| {
-            let existing = entry_by_id(tx, entry_id)?
+            let existing = entry(tx, entry_id)?
                 .ok_or_else(|| QaScribeError::NotFound(entry_id.to_string()))?;
             require_row_in_session(
                 tx,
@@ -197,42 +198,11 @@ impl SessionService {
                 ));
             }
 
-            let ResolvedRichBody {
-                body,
-                body_json,
-                body_format,
-            } = resolve_rich_body_patch(
-                "Entry body",
-                TEXT_BODY_MAX_LENGTH,
-                ExistingRichBody::from(&existing),
-                RichBodyPatch {
-                    body: patch.body,
-                    body_json: patch.body_json,
-                    body_format: patch.body_format,
-                },
-            )?;
-            let title = match patch.title {
-                Some(title) => validate_optional_text("Entry title", title, TITLE_MAX_LENGTH)?,
-                None => existing.title,
-            };
-            let metadata_json = match patch.metadata_json {
-                Some(metadata_json) => validate_metadata_json(metadata_json)?,
-                None => existing.metadata_json,
-            };
-            let excluded = patch
-                .excluded_from_generation
-                .unwrap_or(existing.excluded_from_generation);
-
-            tx.execute(
-                "UPDATE entries
-                 SET title = ?1, body = ?2, body_json = ?3, body_format = COALESCE(?4, 'html'), metadata_json = ?5, excluded_from_generation = ?6, updated_at = ?7
-                 WHERE id = ?8",
-                params![title, body, body_json, body_format, metadata_json, excluded, now, entry_id],
-            )?;
-
+            let original=serde_json::to_string(&existing).map_err(|_|validation("Cannot preserve the previous Note."))?;
+            let entry=write_entry(tx, existing, patch, &now)?;
+            tx.execute("INSERT OR REPLACE INTO summary_undo (entry_id,original,applied_revision)
+                SELECT id,?1,revision FROM entries WHERE id=?2", params![original,entry_id])?;
             let ai_run = complete_running_ai_run_tx(tx, ai_run_id, &now)?;
-            let entry = entry_by_id(tx, entry_id)?
-                .ok_or_else(|| QaScribeError::NotFound(entry_id.to_string()))?;
             Ok((ai_run, entry))
         })
     }
@@ -357,19 +327,6 @@ fn finding_by_id(connection: &Connection, id: &str) -> Result<Option<Finding>> {
              WHERE id = ?1",
             [id],
             map_finding,
-        )
-        .optional()
-        .map_err(Into::into)
-}
-
-fn entry_by_id(connection: &Connection, id: &str) -> Result<Option<Entry>> {
-    connection
-        .query_row(
-            "SELECT id, session_id, type, title, body, body_json, body_format, metadata_json, excluded_from_generation, created_at, updated_at
-             FROM entries
-             WHERE id = ?1",
-            [id],
-            map_entry,
         )
         .optional()
         .map_err(Into::into)

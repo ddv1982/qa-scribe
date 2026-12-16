@@ -11,7 +11,7 @@ import { usePendingChangeProtection } from './usePendingChangeProtection'
 import { flushPendingTestRunNotes, hasPendingTestRunNotes } from '../testware/useTestRuns'
 import { useSessionWorkspace } from './useSessionWorkspace'
 import { useWorkflowFeedback } from './useWorkflowFeedback'
-import { useDeletionWorkspace } from './useDeletionWorkspace'
+import type { DeleteConfirmation } from '../workflows/deleteConfirmation'
 import { useOutputLibraries } from './useOutputLibraries'
 import { parseNavigationRoute } from './navigationRoute'
 import { createOpenGenerationPreflight } from './generationPreflightAction'
@@ -32,7 +32,6 @@ import { useAppSettlement } from './appSettlement'
 import { useAppControllerNavigation } from './useAppController.navigation'
 import { useAttachmentCleanup } from './useAttachmentCleanup'
 import { useRecordSelection } from './useRecordSelection'
-import { useSummaryRecovery } from './useSummaryRecovery'
 import { captureAvailableRecordContext } from './conversationPresentation'
 import { useSessionChat } from './useSessionChat'
 import { findingFromTestCase } from '../findings/fromTestCase'
@@ -45,7 +44,6 @@ export function useAppController() {
     sessionLibraryComplete,
     sessionTitle,
     noteBody,
-    noteBodyHtml,
     serializedNoteBody,
     savedTitleRef,
     savedBodyRef,
@@ -55,7 +53,7 @@ export function useAppController() {
   } = useSessionWorkspace()
   const { busyAction, notice, error, setBusyAction, setNotice, setWarning, setError, feedback } = useWorkflowFeedback()
   const {
-    generationJobs,
+    summaryRecovery, generationJobs,
     pendingGenerationAction,
     latestNoteGenerationUndo,
     latestNoteGenerationUndoRef,
@@ -63,7 +61,8 @@ export function useAppController() {
     setLatestNoteGenerationUndo,
     coordinatedGenerationWorkspace,
   } = useCoordinatedGenerationWorkspace()
-  const { deleteConfirmation, setDeleteConfirmation, workspace: deletion } = useDeletionWorkspace()
+  const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmation | null>(null)
+  const deletion = { deleteConfirmation, setDeleteConfirmation }
   const [searchQuery, setSearchQuery] = useState('')
   const [activeView, setActiveView] = useState<MainView>('sessions')
   const [pendingNavigationView, setPendingNavigationView] = useState<MainView | null>(null)
@@ -75,7 +74,6 @@ export function useAppController() {
   const [initialNavigationRoute] = useState(() => parseNavigationRoute(window.location.hash))
   const settingsReturnViewRef = useRef<MainView>('sessions')
   const outputLibraries = useOutputLibraries(activeView)
-  const summaryRecovery = useSummaryRecovery()
   const {
     activeProvider,
     captureSettingsCheckpoint,
@@ -107,7 +105,7 @@ export function useAppController() {
     recordsView,
   } = records
   const presentationState = useAppControllerPresentationState({
-    drafts, findings, noteBodyHtml, searchQuery, sessionTitle, sessions,
+    drafts, findings, noteBody, searchQuery, sessions,
   })
   const openGenerationPreflight = createOpenGenerationPreflight(
     activeProvider, refreshProviderStatus, setBusyAction, setPendingGenerationAction,
@@ -231,7 +229,7 @@ export function useAppController() {
       if (creation.hasPendingChanges() && !await creation.settle()) return false
       if (!await settlement.flush()) return false
       if (await flushPendingTestRunNotes()) return true
-      setError('Some result notes could not be saved. Reopen the test run to retry.')
+      setError('Some test results or notes could not be saved. Reopen the test run to retry.')
       return false
     },
   })
@@ -282,7 +280,7 @@ export function useAppController() {
     focusedRecordId, selectedRecordIds, selectRecord,
     isBusy, canSwitchSession,
     latestNoteGenerationUndo,
-    noteBody, noteBodyHtml,
+    noteBody,
     noteEntry,
     noteIsReady,
     sessionTitle,

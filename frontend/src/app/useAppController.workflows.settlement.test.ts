@@ -1,3 +1,4 @@
+import { richEditorDocumentFromHtml } from '../editor/editorDocument'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { draftFixture, entryFixture, findingFixture, generationStatusFixture } from '../test/fixtures'
@@ -306,6 +307,25 @@ describe('useAppController workflows and record hydration', () => {
     expect(result.current.testwareDrafts[0].body).toContain('attachment-retained')
   })
 
+  it('retains authored evidence typed just before live Summary completion', async () => {
+    let finish!: () => void
+    const status = generationStatusFixture({ jobId: 'live-summary', action: 'summary', state: 'running' })
+    tauriMock.startAiActionJob.mockImplementationOnce(async (_request: unknown, emit: (event: unknown) => void) => {
+      finish = () => emit({ type: 'completed', status: { ...status, state: 'completed' }, job_id: status.jobId,
+        result: { aiRun: { provider: 'codex_cli' }, unavailableReadSources: [{ source: 'jira', reason: 'needsSignIn' }], noteEntry: entryFixture({ body: '<p>Summary</p>' }) } })
+      return { jobId: status.jobId, status }
+    })
+    const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
+    await act(async () => { await result.current.handleAiAction('summary') })
+    act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Latest evidence</p>')))
+    act(() => finish())
+    expect(result.current.notice).toEqual({ warning: expect.stringMatching(/Undo generation.*sign in to Atlassian/) })
+    expect(result.current.pendingRecoveredSummaryDecision).toBe(true)
+    act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Summary edited</p>')))
+    await act(async () => { await result.current.handleUndoLatestNoteGeneration() })
+    expect(tauriMock.updateEntry).toHaveBeenLastCalledWith('entry-1', expect.objectContaining({ body: '<p>Latest evidence</p>' }))
+  })
+
   it('compensates a late generation image write after a newer undo succeeds', async () => {
     const originalBody = '<p>Original Note.</p><p><img data-attachment-id="attachment-1" src="qa-scribe-attachment://attachment-1" alt="Evidence"></p>'
     tauriMock.openSessionNoteState.mockResolvedValueOnce(sessionNoteStateFixture({
@@ -366,6 +386,7 @@ describe('useAppController workflows and record hydration', () => {
     const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
     expect(result.current.activeSession?.id).toBe('session-1')
     await act(async () => { await result.current.handleAiAction('testware') })
+    await waitFor(() => expect(tauriMock.updateDraft).toHaveBeenCalledTimes(1))
     act(() => result.current.updateLocalDraft(generated.id, { body: '<p>Newer dirty Draft.</p>' }))
     act(() => rejectCanonicalization(new Error('canonicalization failed')))
 

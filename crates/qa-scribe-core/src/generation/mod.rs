@@ -6,6 +6,7 @@ mod preferences;
 mod prompt;
 mod response;
 mod session_material;
+pub(crate) use session_material::{approved_criteria, jira_context};
 mod workflow;
 
 pub use html::managed_attachment_protocol;

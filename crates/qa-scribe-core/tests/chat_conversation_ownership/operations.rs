@@ -344,3 +344,128 @@ fn test_cases_owner_is_typed_and_archived_launch_replay_is_an_exact_read() {
     drop(service);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn large_visual_draft_round_trips_after_context_table_upgrade() {
+    let dir = std::env::temp_dir().join(format!("qa-context-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("chat.sqlite");
+    let open = || SessionService::new(Database::open(&path).unwrap()).unwrap();
+    let service = open();
+    let id = session(&service);
+    let draft = service
+        .create_draft(DraftCreate {
+            session_id: id.clone(),
+            ai_run_id: None,
+            kind: DraftKind::Testware,
+            title: "Synthetic test cases".into(),
+            body: "Original".into(),
+            body_json: None,
+            body_format: None,
+            metadata_json: None,
+        })
+        .unwrap();
+    let record = ConversationRecord::TestCasesDraft {
+        record_id: draft.id,
+    };
+    let chat = service.begin_record_chat(launch(&id, &record)).unwrap();
+    let saved = complete(&service, &chat);
+    // Reproduce the old byte constraint with a completed, immutable message.
+    service
+        .database()
+        .connection()
+        .execute_batch(
+            "
+        CREATE TABLE old_contexts (
+          message_id TEXT PRIMARY KEY REFERENCES chat_messages(id) ON DELETE CASCADE,
+          version INTEGER NOT NULL CHECK(version = 1),
+          context_json TEXT NOT NULL CHECK(length(CAST(context_json AS BLOB)) <= 32768)
+        );
+        INSERT INTO old_contexts SELECT * FROM chat_message_contexts;
+        DROP TABLE chat_message_contexts;
+        ALTER TABLE old_contexts RENAME TO chat_message_contexts;
+        PRAGMA user_version=30;",
+        )
+        .unwrap();
+    drop(service);
+    let service = open();
+    let chat = service.read_chat(&reference(&saved)).unwrap();
+    assert_eq!(chat, saved);
+    let db = service.database().connection();
+    assert!(
+        db.execute("UPDATE chat_message_contexts SET version=1", [])
+            .is_err()
+    );
+    assert!(db.execute("DELETE FROM chat_message_contexts", []).is_err());
+    assert!(
+        db.execute(
+            "INSERT INTO chat_message_contexts VALUES (?1,1,'{}')",
+            [&chat.messages[1].id]
+        )
+        .is_err()
+    );
+    let chat = service
+        .save_chat_composer(composer(
+            &chat,
+            "Revise diagram",
+            ChatComposerIntent::Message,
+        ))
+        .unwrap();
+    let document = |size| {
+        serde_json::json!({"schemaVersion":1,"doc":{"type":"doc","content":[
+            {"type":"paragraph","content":[{"type":"text","text":"Step ".repeat(size)}]},
+            {"type":"image","attrs":{"visualSource":{"nodes":[{"label":"Checkout"}],"edges":[]}}}
+        ]}})
+        .to_string()
+    };
+    let send = |size| {
+        let ChatTarget::TestCasesDraft { mut snapshot } = owned_context(&chat) else {
+            unreachable!()
+        };
+        snapshot.document_json = document(size);
+        service.start_chat_turn_with_context(
+            ChatStartRequest {
+                scope: scope(&chat),
+            },
+            ChatTarget::TestCasesDraft { snapshot },
+        )
+    };
+    let oversized = send(14000).unwrap_err();
+    assert!(oversized.to_string().contains("64 KiB"));
+    assert_eq!(service.read_chat(&reference(&chat)).unwrap(), chat);
+    let started = send(7000).unwrap();
+    let expected = document(7000);
+    assert_eq!(
+        started
+            .chat
+            .messages
+            .last()
+            .unwrap()
+            .context
+            .snapshot()
+            .unwrap()
+            .document_json,
+        expected
+    );
+    let persisted = service
+        .finish_chat_turn(ChatFinishRequest {
+            scope: scope(&started.chat),
+            turn_id: started.turn_id,
+            assistant_text: "Answer".into(),
+        })
+        .unwrap();
+    drop(service);
+    let service = open();
+    let reopened = service.read_chat(&reference(&persisted)).unwrap();
+    assert_eq!(
+        reopened.messages[2]
+            .context
+            .snapshot()
+            .unwrap()
+            .document_json,
+        expected
+    );
+    service.delete_session(&id).unwrap();
+    drop(service);
+    std::fs::remove_dir_all(dir).unwrap();
+}

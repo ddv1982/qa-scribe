@@ -31,6 +31,7 @@ fn render(session: &crate::domain::Session, action: ActionPromptKind) -> String 
         "",
         &test_marker(),
     )
+    .unwrap()
 }
 
 #[test]
@@ -111,7 +112,8 @@ fn read_sources_qualify_note_only_rules_for_testware_and_findings() {
             action,
             "",
             &test_marker(),
-        );
+        )
+        .unwrap();
         let only = prompt.find(note_only_rule).expect("note-only action rule");
         let rule = prompt.find("look up Jira issues").expect("lookup rule");
         let note = prompt

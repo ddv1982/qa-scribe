@@ -113,7 +113,9 @@ export function createSessionActions(ctx: SessionActionsContext) {
       // A Session opened by search, a deep link or the Library may be older than the loaded list; keep it in the sidebar.
       ctx.session.setSessions((previous) => mergeSessions(previous, [reopened]))
       ctx.session.setNoteEntry(editableNote)
-      ctx.generation.setLatestNoteGenerationUndo(null)
+      const original = opened.summaryOriginal
+      ctx.generation.setLatestNoteGenerationUndo(original && original.id === editableNote.id && !recoveredSummaryEntry
+        ? { kind: 'undo', entryId: original.id, before: richEditorDocumentFromStoredBody(original) } : null)
       ctx.records.setDrafts([])
       ctx.records.setFindings([])
       ctx.records.setTestwareDraftCount(opened.testwareDraftCount)

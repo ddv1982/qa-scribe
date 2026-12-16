@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { richEditorDocumentFromHtml } from '../editor/editorDocument'
+import { richEditorDocumentFromHtml, richEditorDocumentToHtml } from '../editor/editorDocument'
 import { draftFixture, findingFixture } from '../test/fixtures'
 import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest, useAppController } from './useAppController.testHarness'
 
@@ -34,7 +34,7 @@ describe('copy and workflow isolation', () => {
     for (const command of [tauri.updateSession, tauri.updateEntry, tauri.updateDraft, tauri.updateFinding, tauri.openSessionNoteState, tauri.reopenSession, tauri.listDrafts, tauri.listFindings, tauri.listDraftLibrary, tauri.listFindingLibrary]) expect(command).not.toHaveBeenCalled()
     expect({ activeSession: result.current.activeSession, activeView: result.current.activeView, note: result.current.noteBody, title: result.current.sessionTitle, drafts: result.current.testwareDrafts, findings: result.current.findings, notice: result.current.notice }).toEqual(before)
     expect(result.current.pendingNavigationView).toBeNull()
-    expect(result.current.noteBodyHtml).toBe('<p>Local unsaved Note</p>')
+    expect(richEditorDocumentToHtml(result.current.noteBody)).toBe('<p>Local unsaved Note</p>')
     expect(result.current.error).toBe('Unrelated workflow error')
     expect(result.current.busyAction).toBeNull()
     expect(result.current.isBusy).toBe(false)

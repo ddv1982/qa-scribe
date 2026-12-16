@@ -69,6 +69,13 @@ fn catalog_budget_exhaustion_preserves_the_real_authentication_observation() {
             }
         );
         assert_eq!(readiness.descriptor.available, authenticated);
+        if !authenticated {
+            assert_eq!(
+                runner.observed.borrow().as_slice(),
+                &["version", "authentication"]
+            );
+            continue;
+        }
         assert_eq!(
             readiness.descriptor.catalog_snapshot.state,
             ProviderCatalogState::Failed

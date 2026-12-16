@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JiraPoint, JiraStory } from '../bindings'
-import { applyReview, jiraIntent, jiraReference, reviewRows } from './requirements'
+import { versionEditedCriteria, applyReview, jiraIntent, jiraReference, reviewRows } from './requirements'
 import { normalizeCriteria } from '../testware/acceptanceCriteria'
 
 function story(...points: Partial<JiraPoint>[]): JiraStory {
@@ -100,4 +100,14 @@ it('keeps independent decisions for two behaviours quoted from one sentence', ()
   const first = applyReview(combined, null, '', rows)
   const again = reviewRows(combined, first.snapshot, first.criteria)
   expect(again.map(r => r.action)).toEqual(['skip', 'keep'])
+})
+
+it('retires locally changed Jira IDs so old cases cannot cover new wording', () => {
+  const source = story({text: 'Expire after 15 min'})
+  const saved = applyReview(source, null, '', reviewRows(source, null, ''))
+  const edited = versionEditedCriteria(saved.snapshot, 'AC-1 Expire after 30 min\nAC-2 Local')
+  expect(edited.acceptanceCriteria).toBe('AC-3 Expire after 30 min\nAC-2 Local')
+  expect(edited.jiraSnapshot.retired).toEqual(['AC-1'])
+  const rows = reviewRows(source, edited.jiraSnapshot, edited.acceptanceCriteria!)
+  expect(rows[0]).toMatchObject({ oldId: 'AC-3', local: 'Expire after 30 min', action: 'keep' })
 })

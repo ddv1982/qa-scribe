@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import type { Entry, Session } from '../tauri'
 import {
   emptyRichEditorDocument,
-  richEditorDocumentToHtml,
   serializeRichEditorDocument,
 } from '../editor/editorDocument'
 import type { SessionWorkspace } from './types'
@@ -26,7 +25,6 @@ export function useSessionWorkspace() {
   const noteEntryIdRef = useRef<string | null>(null)
   const suppressAmbientNoteSaveRef = useRef(false)
   const forcedPendingSaveRef = useRef<Promise<boolean> | null>(null)
-  const noteBodyHtml = useMemo(() => richEditorDocumentToHtml(noteBody), [noteBody])
   const serializedNoteBody = useMemo(() => serializeRichEditorDocument(noteBody), [noteBody])
 
   useEffect(() => {
@@ -52,7 +50,6 @@ export function useSessionWorkspace() {
     sessions,
     sessionTitle,
     noteBody,
-    noteBodyHtml,
     serializedNoteBody,
     savedTitleRef,
     savedBodyRef,

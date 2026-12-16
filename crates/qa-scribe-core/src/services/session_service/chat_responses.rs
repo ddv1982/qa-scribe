@@ -168,8 +168,8 @@ pub(super) fn completed(
         Ok(response)
     }) {
         Ok(response) => response,
-        Err(_) => {
-            result.markdown = serde_json::from_str::<serde_json::Value>(raw)
+        Err(error) => {
+            result.markdown = serde_json::from_str::<serde_json::Value>(crate::ai::json_body(raw))
                 .ok()
                 .and_then(|value| {
                     value
@@ -194,7 +194,21 @@ pub(super) fn completed(
                 question: None,
                 local_edit: contract.local_edit(),
                 note_source_needs_refresh: false,
-                warning: Some(warning.into()),
+                warning: Some(match error {
+                    crate::QaScribeError::Validation(reason)
+                        if matches!(
+                            reason.as_str(),
+                            "Proposed record exceeds the context limit"
+                                | "Refinement has no changes"
+                                | "Response is too large"
+                                | "Proposed content is blank"
+                                | "Refinement is empty"
+                        ) =>
+                    {
+                        format!("{warning} {reason}.")
+                    }
+                    _ => warning.into(),
+                }),
             });
             return Ok(result);
         }

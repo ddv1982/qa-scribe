@@ -116,7 +116,7 @@ export function applyReview(story: JiraStory, previous: JiraSnapshot | null, cri
       const prior = previous?.bindings.find(b => b.id === row.oldId)
       if (!prior || !previous) throw new Error('Review the story again before applying.')
       // Keep the original evidence for a local override or a removed requirement.
-      if (row.status !== 'unchanged') needsReview.push(row.oldId)
+      if (row.status !== 'unchanged' || old.text !== prior.approved) needsReview.push(row.oldId)
       const point = row.status === 'unchanged' ? row.index : points.push(previous.story.points[prior.point]) - 1
       bindings.push({ id: row.oldId, point, approved: prior.approved })
       continue
@@ -149,4 +149,32 @@ export function jiraTitle(session: Session, story: JiraStory) {
   const previous = session.jiraSnapshot?.story
   if (previous ? session.title !== format(previous) : !/^Untitled session(?: \d+)?$/i.test(session.title)) return undefined
   return format(story)
+}
+
+// A saved Jira criterion is a revision. Older cases must not inherit changed wording.
+export function versionEditedCriteria(snapshot: JiraSnapshot, criteria: string) {
+  const lines = parseCriteria(criteria)
+  const retired = new Set(snapshot.retired)
+  const review = new Set(snapshot.needsReview)
+  const used = new Set([...lines.map(c => c.id.toUpperCase()), ...snapshot.bindings.map(b => b.id), ...retired])
+  let next = 1
+  const excluded = [...(snapshot.excluded ?? [])]
+  const bindings = snapshot.bindings.flatMap(binding => {
+    const current = lines.find(line => line.id.toUpperCase() === binding.id)
+    if (current && current.text === binding.approved) return [binding]
+    retired.add(binding.id)
+    review.delete(binding.id)
+    if (!current) {
+      const point = snapshot.story.points[binding.point]
+      if (point) excluded.push(point)
+      return []
+    }
+    while (used.has(`AC-${next}`)) next++
+    current.id = `AC-${next++}`
+    return [{ ...binding, id: current.id, approved: current.text }]
+  })
+  return {
+    jiraSnapshot: { ...snapshot, bindings, excluded, retired: [...retired], needsReview: [...review] },
+    acceptanceCriteria: lines.map(line => [line.id, line.text].filter(Boolean).join(' ')).join('\n') || null,
+  }
 }

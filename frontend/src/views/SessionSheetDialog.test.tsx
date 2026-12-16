@@ -12,7 +12,9 @@ import { recordCreationCommandsFixture, sessionFixture } from '../test/fixtures'
 import { richEditorDocumentFromHtml } from '../editor/editorDocument'
 import type { Session } from '../tauri'
 import { SessionEditorView } from './SessionEditorView'
-import { SessionSheetDialog } from './SessionSheetDialog'
+import { CoverageLine } from './CoverageLine'
+import { reviewRows } from '../jira/requirements'
+import { SessionSheetDialog, type SessionSheetPatch } from './SessionSheetDialog'
 
 afterEach(cleanup)
 
@@ -192,4 +194,25 @@ describe('Session sheet in the Session editor', () => {
     expect(row).toHaveTextContent('30 min')
     expect(row).not.toHaveTextContent('Debriefed')
   })
+})
+
+it('flags test cases referencing the last deleted Jira criterion and keeps it excluded on refresh', async () => {
+  const title = 'Checkout'
+  const story = { key: 'SHOP-412', url: 'https://shop.atlassian.net/browse/SHOP-412', title,
+    updated: null, retrievedAt: '2026-12-01', focus: '', goal: 'Pay by card', warnings: [], sources: ['SHOP-412/description'],
+    points: [{ kind: 'acceptance' as const, text: 'Accept cards', source: 'SHOP-412/description', quote: 'Accept cards' }] }
+  const session = sessionFixture({ relatedReference: story.url, acceptanceCriteria: 'AC-1 Accept cards',
+    jiraSnapshot: { story, bindings: [{ id: 'AC-1', approved: 'Accept cards', point: 0 }], retired: [], needsReview: ['AC-1'] } })
+  const onSave = vi.fn(async (_patch: SessionSheetPatch) => undefined)
+  const { unmount } = render(<SessionSheetDialog session={session} onSave={onSave} onCancel={vi.fn()} />)
+  type(field('Acceptance criteria'), '')
+  save()
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+  const patch = onSave.mock.calls[0][0]
+  unmount()
+  expect(patch.jiraSnapshot).toMatchObject({ bindings: [], retired: ['AC-1'], needsReview: [] })
+  expect(reviewRows(story, patch.jiraSnapshot!, '')[0].action).toBe('skip')
+  render(<CoverageLine acceptanceCriteria={patch.acceptanceCriteria} jiraSnapshot={patch.jiraSnapshot}
+    records={[{ title, body: '<p>Covers: AC-1</p>', aiRunId: 'run' }]} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Checkout (AC-1)')
 })
