@@ -16,8 +16,9 @@ import '../styles/ask-ai.css'
 
 const utf8Encoder = new TextEncoder()
 
-export function AppChat({ c, recordVisible = c.askAi.visible, narrowDocument = false, onConfigureAi, onShowDocument }: {
+export function AppChat({ c, onJira, recordVisible = c.askAi.visible, narrowDocument = false, onConfigureAi, onShowDocument }: {
   c: AppController
+  onJira?: (intent: import('../jira/requirements').JiraIntent) => void
   /** Whether a record's Ask AI shows: never beside a new draft, where the Note takes its place. */
   recordVisible?: boolean
   narrowDocument?: boolean
@@ -68,7 +69,7 @@ export function AppChat({ c, recordVisible = c.askAi.visible, narrowDocument = f
         restoreNotesFocus.current = true
         c.setSessionMode('write_note')
       }}>
-      <SessionChatView {...c.sessionChat} {...common} kind="notes" hidden={!notesVisible} proposalControls={noteControls}
+      <SessionChatView onJira={onJira} {...c.sessionChat} {...common} kind="notes" hidden={!notesVisible} proposalControls={noteControls}
         onOpenOptions={() => openOptionsForPanel(notesRef.current)}
         onOpenNote={() => { restoreNotesFocus.current = true; c.setSessionMode('write_note'); c.setActiveView('sessions') }} />
     </AskAiPanel>

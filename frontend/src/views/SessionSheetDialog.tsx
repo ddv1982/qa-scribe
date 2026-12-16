@@ -3,13 +3,15 @@ import { ActionButton } from '../components/ActionButton'
 import { Badge } from '../components/Badge'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
-import type { Session } from '../tauri'
+import type { Session, AppSettings, JiraSnapshot } from '../tauri'
+import { JiraReview } from '../jira/JiraReview'
+import { jiraReference, type JiraIntent } from '../jira/requirements'
 import { ACCEPTANCE_CRITERIA_MAX_LENGTH, normalizeCriteria, parseCriteria } from '../testware/acceptanceCriteria'
 import { formatError } from '../ui/format'
 
 /** The Session fields the sheet edits. The charter is stored as Objective Notes. */
 export type SessionSheetPatch = Pick<Session,
-  'objectiveNotes' | 'relatedReference' | 'acceptanceCriteria' | 'timeboxMinutes' | 'debriefNotes' | 'testingPercent' | 'bugPercent' | 'setupPercent'>
+  'objectiveNotes' | 'relatedReference' | 'acceptanceCriteria' | 'timeboxMinutes' | 'debriefNotes' | 'testingPercent' | 'bugPercent' | 'setupPercent'> & { jiraSnapshot?: JiraSnapshot | null; expectedSheetVersion?: string }
 
 type SheetValues = {
   charter: string
@@ -39,8 +41,8 @@ function hasSessionSheet(session: Session): boolean {
 type SheetErrorField = 'criteria' | 'timebox' | 'split'
 
 /** Turns the form into a patch, or explains the first problem. Blank fields clear. */
-function sheetPatch(values: SheetValues): { patch: SessionSheetPatch } | { error: string; field: SheetErrorField } {
-  const acceptanceCriteria = normalizeCriteria(values.criteria)
+function sheetPatch(values: SheetValues, snapshot?: JiraSnapshot | null): { patch: SessionSheetPatch } | { error: string; field: SheetErrorField } {
+  const acceptanceCriteria = normalizeCriteria(values.criteria, snapshot?.retired, snapshot?.bindings.map(b => b.id))
   if ([...acceptanceCriteria].length > ACCEPTANCE_CRITERIA_MAX_LENGTH) {
     return { error: `Acceptance criteria must be at most ${ACCEPTANCE_CRITERIA_MAX_LENGTH} characters.`, field: 'criteria' }
   }
@@ -80,15 +82,19 @@ function sheetPatch(values: SheetValues): { patch: SessionSheetPatch } | { error
 }
 
 /** The Session sheet: an optional charter, reference, timebox and debrief, saved explicitly. */
-export function SessionSheetDialog({ session, onSave, onCancel }: {
+export function SessionSheetDialog({ session, onSave, onCancel, jira, settings = null }: {
+  jira?: JiraIntent | null
+  settings?: AppSettings | null
   session: Session
   /** Persists the patch. Rejects to keep the dialog open with the error. */
-  onSave: (patch: SessionSheetPatch) => Promise<void>
+  onSave: (patch: SessionSheetPatch, generate?: boolean) => Promise<void>
   onCancel: () => void
 }) {
+  const [request, setRequest] = useState(jira)
+  const [original] = useState(session)
   const [values, setValues] = useState<SheetValues>(() => ({
     charter: text(session.objectiveNotes),
-    reference: text(session.relatedReference),
+    reference: text(session.relatedReference) || jira?.reference || '',
     criteria: text(session.acceptanceCriteria),
     timebox: number(session.timeboxMinutes),
     debrief: text(session.debriefNotes),
@@ -112,7 +118,7 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
   )
 
   async function save() {
-    const result = sheetPatch(values)
+    const result = sheetPatch(values, original.jiraSnapshot)
     if ('error' in result) {
       setError({ message: result.error, field: result.field })
       return
@@ -120,12 +126,23 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
     setError(null)
     setSaving(true)
     try {
-      await onSave(result.patch)
+      if (original.jiraSnapshot && result.patch.relatedReference !== original.relatedReference) {
+        throw new Error('This reference belongs to the saved Jira review. Start a new Session for another story.')
+      }
+      await onSave(original.jiraSnapshot ? { ...result.patch, expectedSheetVersion: original.updatedAt } : result.patch)
     } catch (cause) {
       setError({ message: formatError(cause) })
       setSaving(false)
     }
   }
+
+  if (request) return <JiraReview session={original} criteria={values.criteria} initial={request} settings={settings}
+    onBack={() => setRequest(null)}
+    onApply={async (snapshot, criteria, generate) => {
+      const result = sheetPatch({ ...values, reference: snapshot.story.url, criteria }, snapshot)
+      if ('error' in result) throw new Error(result.error)
+      await onSave({ ...result.patch, jiraSnapshot: snapshot, expectedSheetVersion: original.updatedAt }, generate)
+    }} />
 
   return (
     <Dialog
@@ -145,8 +162,12 @@ export function SessionSheetDialog({ session, onSave, onCancel }: {
           <textarea ref={charterRef} aria-label="Charter" rows={2} placeholder="Explore … to find …" {...bind('charter')} />
         </Field>
         <Field label="Ticket or reference">
-          <input type="text" placeholder="Issue ID or URL" {...bind('reference')} />
+          <input type="text" readOnly={Boolean(original.jiraSnapshot)} placeholder="Issue ID or URL" {...bind('reference')} />
         </Field>
+        <ActionButton variant="quiet" disabled={saving} onClick={() => setRequest({
+          reference: original.jiraSnapshot?.story.url ?? jiraReference(values.reference) ?? values.reference,
+          focus: original.jiraSnapshot?.story.focus ?? '',
+        })}>{original.jiraSnapshot ? 'Review or refresh Jira story' : 'Import Jira story'}</ActionButton>
         <Field label="Acceptance criteria" hint="One per line. Lines without an id are numbered AC-1, AC-2, … when you save.">
           <textarea aria-label="Acceptance criteria" aria-invalid={error?.field === 'criteria' ? true : undefined} rows={3} placeholder="AC-1 Empty street shows an error" {...bind('criteria')} />
         </Field>
@@ -181,7 +202,7 @@ export function SessionSheetRow({ session, onOpen }: { session: Session; onOpen:
     <button type="button" className="session-sheet-row" aria-label="Edit Session sheet" onClick={onOpen}>
       {session.objectiveNotes ? <span className="session-sheet-charter">{session.objectiveNotes}</span> : null}
       {typeof session.timeboxMinutes === 'number' ? <Badge>{session.timeboxMinutes} min</Badge> : null}
-      {session.relatedReference ? <Badge><span className="session-sheet-reference">{session.relatedReference}</span></Badge> : null}
+      {session.relatedReference ? <Badge><span className="session-sheet-reference" title={session.relatedReference}>{session.jiraSnapshot?.story.key ?? session.relatedReference}</span></Badge> : null}
       {criteriaCount > 0 ? <Badge>{criteriaCount} {criteriaCount === 1 ? 'criterion' : 'criteria'}</Badge> : null}
       {hasDebrief(session) ? <Badge>Debriefed</Badge> : null}
     </button>

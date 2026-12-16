@@ -7,6 +7,7 @@ import { useCreationNoteVisible } from '../hooks/useCreationNoteVisible'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { FindingsView } from '../views/FindingsView'
 import { SessionEditorView } from '../views/SessionEditorView'
+import { jiraReference, type JiraIntent } from '../jira/requirements'
 import { SessionSheetDialog } from '../views/SessionSheetDialog'
 import { AppChat } from './AppChat'
 import { ChatAddedToNote } from '../views/ChatHandoff'
@@ -34,7 +35,15 @@ export function AppShell(c: AppController) {
   const [noteActionsTarget, setNoteActionsTarget] = useState<HTMLDivElement | null>(null)
   const [narrowPeekKey, setNarrowPeekKey] = useState<string | null>(null)
   const narrowReturnButtonRef = useRef<HTMLButtonElement>(null)
-  const commands = createCommandRegistry(c, () => setOverlay('help'), () => setOverlay('session-sheet'))
+  const [jira, setJira] = useState<(JiraIntent & { sessionId: string }) | null>(null)
+  function showSheet(intent: JiraIntent | null = null) {
+    setJira(intent && c.activeSession ? { ...intent, sessionId: c.activeSession.id } : null)
+    setOverlay('session-sheet')
+  }
+  const commands = createCommandRegistry(c, () => setOverlay('help'), () => showSheet(), () => showSheet({
+    reference: jiraReference(c.activeSession?.relatedReference ?? '') ?? '',
+    focus: c.activeSession?.jiraSnapshot?.story.focus ?? '',
+  }))
   const commandById = (id: AppCommandId) => commands.find((command) => command.id === id)
   const runCommand = (id: AppCommandId) => commandById(id)?.run()
   const creationCommands = (kind: 'testware' | 'finding') => ({
@@ -191,6 +200,7 @@ export function AppShell(c: AppController) {
             canCreateSession={Boolean(commandById('session.new')?.available)}
             onDeleteSession={c.requestDeleteSession}
             onOpenSessionSheet={() => runCommand('session.sheet')}
+            onJira={showSheet}
             onOpenSession={c.openSession}
             onSetNoteBody={c.setNoteBody}
             onSetSessionTitle={c.setSessionTitle}
@@ -205,7 +215,7 @@ export function AppShell(c: AppController) {
         ) : null}
 
         {c.activeView === 'testware' ? (
-          <TestwareView recordChat={c.askAi} sessionId={c.activeSession?.id ?? null} acceptanceCriteria={c.activeSession?.acceptanceCriteria ?? null}
+          <TestwareView jiraSnapshot={c.activeSession?.jiraSnapshot} recordChat={c.askAi} sessionId={c.activeSession?.id ?? null} acceptanceCriteria={c.activeSession?.acceptanceCriteria ?? null}
             onCreateFinding={(testCase) => void c.handleFindingFromTestCase(testCase)} onOpenFinding={(findingId) => void c.openSessionFinding(findingId)}
             composer={c.creationIntent?.kind === 'testware' ? composer : null}
             creationCommands={creationCommands('testware')}
@@ -307,7 +317,7 @@ export function AppShell(c: AppController) {
         ) : null}
         </div>
         {shownDraft && noteVisible ? <CreationNotePanel intent={shownDraft} records={referenceRecords} reference={reference} onReferenceChange={setReference} generating={generatingFromNote} noteReadOnly={c.noteReadOnly} onReadNote={() => void c.creation.reviewSource()} onClose={toggleNote} /> : null}
-        <AppChat c={c} recordVisible={askAiVisible} narrowDocument={showNarrowDocument} onConfigureAi={() => runCommand('ai.configure')} onShowDocument={() => setNarrowPeekKey(activeChatKey)} />
+        <AppChat c={c} onJira={showSheet} recordVisible={askAiVisible} narrowDocument={showNarrowDocument} onConfigureAi={() => runCommand('ai.configure')} onShowDocument={() => setNarrowPeekKey(activeChatKey)} />
         </div>
       </section>
 
@@ -341,10 +351,11 @@ export function AppShell(c: AppController) {
 
       {overlay === 'session-sheet' && c.activeSession ? (() => {
         const sessionId = c.activeSession.id
-        return <SessionSheetDialog key={sessionId} session={c.activeSession} onCancel={() => setOverlay(null)}
-          onSave={async (patch) => {
+        return <SessionSheetDialog key={sessionId} jira={jira?.sessionId === sessionId ? jira : null} settings={c.savedSettings} session={c.activeSession} onCancel={() => setOverlay(null)}
+          onSave={async (patch, generate) => {
             await c.saveSessionSheet(sessionId, patch)
             setOverlay(null)
+            if (generate) void c.openGenerationPreflight('testware')
           }} />
       })() : null}
 

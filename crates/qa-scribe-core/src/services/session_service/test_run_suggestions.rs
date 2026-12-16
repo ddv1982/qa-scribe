@@ -8,7 +8,7 @@ use crate::{Result, chat::test_run::SuggestionDraft, domain::*, error::validatio
 
 pub(super) fn fingerprint(result: &str, notes_json: Option<&str>, remark: Option<&str>) -> String {
     let bytes = serde_json::to_vec(&(result, notes_json, remark)).expect("serializable fields");
-    format!("{:x}", Sha256::digest(bytes))
+    hex::encode(Sha256::digest(bytes))
 }
 
 pub(super) fn capture_sources(

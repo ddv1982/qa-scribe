@@ -54,6 +54,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::creation::commit_creation_save,
             commands::creation::abort_creation_save,
             commands::files::copy_local_image_to_clipboard,
+            commands::jira::read_jira_story,
             commands::settings::get_settings,
             commands::settings::update_settings,
             commands::sessions::list_sessions,
@@ -147,6 +148,10 @@ pub fn builder() -> Builder<tauri::Wry> {
         // copies from these bindings constants instead of restating the
         // literals, so the sanitizer and the response-repair pass can never
         // silently diverge.
+        .constant(
+            "JIRA_DEFAULTS",
+            qa_scribe_core::domain::JiraPreferences::default(),
+        )
         .constant("MANAGED_ATTACHMENT_PROTOCOL", managed_attachment_protocol())
         .constant("EDITOR_HTML_TAGS", editor_html_tags())
         .constant(

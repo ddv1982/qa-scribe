@@ -23,8 +23,10 @@ pub struct AppSettings {
     pub finding_template: String,
     #[serde(default = "default_note_summary_template")]
     pub note_summary_template: String,
-    /// Read-only sources Generate may look up. Empty means Generate runs with
-    /// no tools at all.
+    #[serde(default)]
+    #[specta(optional)]
+    pub jira_import: Option<super::JiraPreferences>,
+    /// Empty means Generate runs without tools.
     #[serde(default)]
     pub generation_read_sources: Vec<GenerationReadSource>,
     #[serde(default)]
@@ -64,6 +66,7 @@ impl Default for AppSettings {
             testware_template: default_testware_template(),
             finding_template: default_finding_template(),
             note_summary_template: default_note_summary_template(),
+            jira_import: None,
             generation_read_sources: Vec::new(),
             application_log_sources: Vec::new(),
             application_log_subscription: None,

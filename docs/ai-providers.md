@@ -92,6 +92,26 @@ If the saved record changed, request a fresh suggestion. Newer edits made while 
 
 Record context is limited to 32 KiB per snapshot and 128 KiB across a conversation. An oversized request retains Message and the record edits. Shorten the record or start a fresh conversation as the error directs.
 
+## Prepare a Jira story for testing
+
+In **Settings → Generate may read**, enable **Jira issues**. Choose Codex and sign in to Atlassian for Codex, or choose Claude Code with its Atlassian connector. Save Settings. Under **Jira story requirements**, you can edit the extraction prompt, restore the defaults, or choose which sources to request. Comments and subtasks start enabled. Parent and linked issues are optional. Reading directly referenced Confluence pages requires enabling both Confluence settings.
+
+Start in a Session. Any of these opens the same review.
+
+- Type `I want to test SHOP-412. Focus on expired links.` in the Note's **Ask AI** panel and choose **Review Jira story**. **Send as chat** keeps the ordinary conversation flow.
+- Type `/jira SHOP-412` on its own line in the Note and press Enter, or paste a Jira Cloud browse link into an empty Note.
+- Open **Import Jira story** in the command palette or enter the key in **Session sheet → Ticket or reference** and choose **Import Jira story**.
+
+Check the reference and focus before choosing **Extract requirements**. Use an HTTPS link such as `https://example.atlassian.net/browse/SHOP-412` when you have more than one Jira site. One Session tracks one story. A different story needs another Session.
+
+The saved provider reads Jira with the app's read-only connector policy. QA Scribe checks the returned site, issue key and tool results, then sends the selected evidence to a second run with tools disabled. The editable prompt guides interpretation. QA Scribe verifies source names and quoted substrings against the extracted text. This cannot prove that the interpretation is correct.
+
+The review separates requirements from context, open questions, dependencies, exclusions and suggested checks. Read the source notes and warnings, edit or deselect requirements, then choose **Apply to Session** or **Apply and set up tests**. Applying also saves any edits in the Session sheet. Generating test cases remains an explicit action. It uses the Note, approved criteria and snapshot context without a fresh connector lookup. Copilot can generate from that saved material.
+
+**Review or refresh Jira story** shows the saved review and offers a new read. Unchanged criteria keep their IDs. Replacements receive new IDs so previously written tests do not count as covering the changed behaviour. Removed or changed items default to keeping local work. Drafts that reference retired IDs or still need review appear in the coverage line. A missing item may reflect an incomplete read, so confirm removals against Jira. Existing drafts and recorded runs stay intact.
+
+The provider can receive issue text, relevant comments, the testing focus, and previous requirements for matching. The local snapshot contains source names, quotes, extracted text, timestamps and review decisions. The app does not download attachment binaries. You can explicitly supply up to four local text copies (TXT, CSV, JSON or Markdown, 16 KB each) with filenames listed on the issue. Contents come from your chosen files. Review any sensitive data before sending. The import considers up to 100 comments, eight related issues and a 64 KB evidence budget. The Session sheet limit is 8,000 characters for all criteria. If the connector cannot provide a verifiable primary issue, the import stops without saving.
+
 ## Draft Jira work in chat
 
 Ask the coding agent to draft Jira content from the selected record. Review the content, then answer its missing-detail questions. Follow-ups can cover a new issue or subtask, project or parent, configured issue type, and required fields. For Findings, request the exact configured type **Finding subtask**. For Test cases, choose the type you want.

@@ -44,7 +44,7 @@ pub(super) fn stored(
     )?;
     let bytes =
         serde_json::to_vec(&(table, session, id, row)).map_err(|e| validation(e.to_string()))?;
-    Ok(format!("{:x}", Sha256::digest(bytes)))
+    Ok(hex::encode(Sha256::digest(bytes)))
 }
 
 pub(super) fn matches(

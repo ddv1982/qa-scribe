@@ -243,7 +243,7 @@ fn legacy_note_suggestion_can_be_regenerated_from_its_original_request() {
     use sha2::{Digest, Sha256};
     connection.execute(
         "UPDATE chat_response_contracts SET contract_json=json_set(contract_json, '$.noteSource', ?1) WHERE message_id=?2",
-        rusqlite::params![format!("{:x}", Sha256::digest(note.body.as_bytes())), proposal.user_message_id],
+        rusqlite::params![hex::encode(Sha256::digest(note.body.as_bytes())), proposal.user_message_id],
     ).unwrap();
     let refreshed = service.load_chat(&session_id).unwrap();
     assert!(

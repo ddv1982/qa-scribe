@@ -132,3 +132,11 @@ describe('Coverage line in the Test cases view', () => {
     await vi.waitFor(() => expect(line()).toHaveTextContent(/^All 2 criteria covered\.$/))
   })
 })
+
+it('counts only explicit Covers lines in generated cases and flags retired Jira references', () => {
+  const generated = { ...record('AC-2 needs clarification', '<p>Question about AC-2</p><p><strong>Covers:</strong> AC-1, AC-3</p>'), aiRunId: 'ai' }
+  render(<CoverageLine acceptanceCriteria={'AC-1 Country\nAC-2 Postcode'} jiraSnapshot={{ retired: ['AC-3'] }} records={[generated]} />)
+  expect(screen.getByRole('status')).toHaveTextContent('1 of 2 criteria covered')
+  expect(screen.getByRole('status')).toHaveTextContent('Review test cases after Jira changes')
+  expect(screen.getByRole('status')).toHaveTextContent('Not covered: AC-2')
+})

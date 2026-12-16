@@ -46,6 +46,7 @@ export function SessionEditorView({
   onExploreExample,
   onDeleteSession,
   onOpenSessionSheet,
+  onJira,
   onOpenSession,
   onSetNoteBody,
   onSetSessionTitle,
@@ -87,6 +88,7 @@ export function SessionEditorView({
   onDeleteSession: () => void
   /** Opens the Session sheet dialog: charter, reference, timebox and debrief. */
   onOpenSessionSheet: () => void
+  onJira?: (intent: import('../jira/requirements').JiraIntent) => void
   onOpenSession: (session: Session) => Promise<void>
   onSetNoteBody: (value: RichEditorDocument) => void
   onSetSessionTitle: (value: string) => void
@@ -186,7 +188,7 @@ export function SessionEditorView({
             {onRecoverNote ? <ActionButton variant="secondary" type="button" disabled={isBusy} onClick={() => void onRecoverNote()}>Recover Session Note</ActionButton> : null}
           </div> : null}
           {sessionMode === 'write_note' && !noteReadOnly ? noteHandoffContent : null}
-          <RichTextEditor editorId={editorId} value={noteBody} readOnly={noteReadOnly} onChange={onSetNoteBody} className="note-rich-editor" />
+          <RichTextEditor onJira={onJira} editorId={editorId} value={noteBody} readOnly={noteReadOnly} onChange={onSetNoteBody} className="note-rich-editor" />
         </div>
         <footer className="editor-footer">
           <StatusPill notice={notice} error={sessionTitleValidationError ?? error} busyAction={busyAction} saveState={sessionSaveState} />

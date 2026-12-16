@@ -12,6 +12,7 @@ import {
 import { richTextEditorExtensions } from './editorExtensions'
 import { normalizeRichEditorDocument, richEditorDocumentsEqual, type RichEditorDocument } from './editorDocument'
 import { positionAfterTable } from './editorTables'
+import { jiraIntent, jiraReference, type JiraIntent } from '../jira/requirements'
 import { SlashMenu } from './slashMenu'
 import { notifyRichEditorRegistry, registerRichEditor, setActiveRichEditor, type RichEditorImageInserter } from './richEditorRegistry'
 
@@ -19,6 +20,7 @@ export { FormatToolbar } from './FormatToolbar'
 export type { RichEditorImageInserter, RichEditorImageUpload } from './richEditorRegistry'
 
 type RichTextEditorProps = {
+  onJira?: (intent: JiraIntent) => void
   value: RichEditorDocument
   onChange?: (value: RichEditorDocument) => void
   ariaLabel?: string
@@ -33,6 +35,7 @@ type RichTextEditorProps = {
 
 export function RichTextEditor({
   value,
+  onJira,
   onChange,
   ariaLabel = 'Note body',
   placeholder = 'Write testing notes...',
@@ -47,6 +50,8 @@ export function RichTextEditor({
   const previewRetryTimerRef = useRef<number | null>(null)
   const [previewCache] = useState(() => createManagedAttachmentPreviewCache())
   const onChangeRef = useRef(onChange)
+  const jiraRef = useRef(onJira)
+  useEffect(() => { jiraRef.current = onJira }, [onJira])
   const historyScopeRef = useRef(historyScope)
   const editorIdRef = useRef(editorId)
   const lastEmittedRef = useRef<RichEditorDocument | null>(null)
@@ -74,6 +79,25 @@ export function RichTextEditor({
       editorProps: {
         transformPastedHTML,
         attributes: editorAttributes({ editorId, className, ariaLabel, placeholder, readOnly }),
+        handlePaste(view, event) {
+          if (!jiraRef.current || !view.editable || view.state.doc.textContent.trim() || event.clipboardData?.files.length) return false
+          const reference = jiraReference(event.clipboardData?.getData('text/plain') ?? '')
+          if (!reference?.startsWith('https://')) return false
+          jiraRef.current({ reference, focus: '' })
+          return true
+        },
+        handleKeyDown(view, event) {
+          if (!jiraRef.current || !view.editable || event.key !== 'Enter' || event.isComposing || event.shiftKey) return false
+          const { $from, empty } = view.state.selection
+          if (!empty || $from.parent.type.name !== 'paragraph' || $from.parentOffset !== $from.parent.content.size) return false
+          const command = $from.parent.textContent
+          if (!/^\/jira(?:\s|$)/i.test(command)) return false
+          const intent = jiraIntent(command)
+          if (!intent) return false
+          view.dispatch(view.state.tr.delete($from.start(), $from.pos))
+          jiraRef.current(intent)
+          return true
+        },
         handleDOMEvents: {
           focus: () => {
             if (editorId) {

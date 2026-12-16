@@ -121,6 +121,7 @@ fn schema_20_database_gains_empty_acceptance_criteria_and_keeps_its_sheet() {
             bug_percent: Some(25),
             setup_percent: Some(15),
             acceptance_criteria: None,
+            jira_snapshot: None,
             created_at: "t1".to_string(),
             updated_at: "t2".to_string(),
             last_opened_at: "t3".to_string(),

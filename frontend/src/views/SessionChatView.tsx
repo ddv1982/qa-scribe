@@ -1,3 +1,4 @@
+import { jiraIntent, type JiraIntent } from '../jira/requirements'
 import { ChatLogActivity } from './ChatLogActivity'
 import { ActionButton } from '../components/ActionButton'
 import { primaryShortcutLabel } from '../app/platformShortcuts'
@@ -18,6 +19,7 @@ import { MarkdownContent } from '../content/MarkdownContent'
 import { useChatTranscriptScroll } from './useChatTranscriptScroll'
 
 export type SharedChatViewProps = {
+  onJira?: (intent: JiraIntent) => void
   responseStarting?: ChatSendIntent | ChatComposerIntent
   activeTarget?: ChatContextPresentation
   onSuggestEdit?: (assistantMessageId: string | null) => Promise<void>
@@ -178,6 +180,11 @@ export function SessionChatView(props: SessionChatViewProps) {
     : composerBytes > messageLimit ? 'Message exceeds the 16 KiB limit. Shorten it before sending.'
     : atLimit ? (record && !testRun ? 'Conversation limit reached. Close and reopen Ask AI to start a new conversation.' : 'Conversation limit reached. Submit completed messages or start a new conversation.')
     : !composer.trim() && !composerImages.length ? 'Write a message or attach an image to send.' : '')
+  const story = props.onJira && !mixedHistory && !composerImages.length && !imageFailures.length && !locked && !retryable && !inputRecoveryPending ? jiraIntent(composer) : null
+  const send = () => {
+    if (story) props.onJira?.(story)
+    else if (!sendReason) void onSend()
+  }
   const retryReason = modelSelectionPending ? 'Wait for the model preference to finish saving.' : locked ? 'Wait until the conversation is ready.'
     : !providerAvailable ? providerReason || 'Configure an available AI provider to retry.'
     : inputRecoveryPending ? 'Recheck status to recover the previous send before continuing.'
@@ -397,7 +404,7 @@ export function SessionChatView(props: SessionChatViewProps) {
           onKeyDown={(event) => {
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              if (!sendReason && !event.repeat) void onSend()
+              if (!event.repeat) send()
             }
           }}
           placeholder={testRun ? 'Ask about this test run…' : record ? "Tell AI what you'd like to improve…" : 'Ask about this note or what to improve…'}
@@ -409,7 +416,7 @@ export function SessionChatView(props: SessionChatViewProps) {
             if (!attachmentsLocked && files.length) void onAttachImages?.(files)
           }} />
         <div className="chat-compose-actions">
-          <span id={`${id}-shortcut`} className="chat-help">Paste or attach images · {primaryShortcutLabel('Enter')} to send</span>
+          <span id={`${id}-shortcut`} className="chat-help">{story ? 'Review requirements before importing' : `Paste or attach images · ${primaryShortcutLabel('Enter')} to send`}</span>
           <div className="chat-buttons">
             {permissionAttention ? <ActionButton variant="secondary" type="button" onClick={() => { revealPermission(); permissionHeadingRef.current?.focus({ preventScroll: true }) }}>Review permission</ActionButton> : activeJob ? <ActionButton variant="secondary" type="button" disabled={job?.state === 'cancelling'} onClick={() => void onCancel()}>{record ? 'Stop' : 'Cancel response'}</ActionButton> : null}
             {retryable && !submitted && composer.trim() && !composerImages.length && !locked ? <ActionButton variant="quiet" type="button" onClick={() => onSetComposer('')}>Clear draft</ActionButton> : null}
@@ -417,9 +424,10 @@ export function SessionChatView(props: SessionChatViewProps) {
             <div className="chat-send-buttons">
             <ActionButton variant="quiet" type="button" iconOnly icon={Paperclip} aria-label="Attach images"
               title="Attach up to 4 images, 10 MiB each" disabled={attachmentsLocked} onClick={() => fileInput.current?.click()} />
-            {!testRun && !submitted && props.onSuggestEdit ? <ActionButton variant="secondary" type="button" disabled={Boolean(sendReason)}
+            {!story && !testRun && !submitted && props.onSuggestEdit ? <ActionButton variant="secondary" type="button" disabled={Boolean(sendReason)}
               onClick={() => { if (!sendReason) void props.onSuggestEdit?.(null) }}>Suggest edit</ActionButton> : null}
-            <ActionButton variant="primary" type="button" disabled={Boolean(sendReason)} aria-describedby={`${id}-send-reason`} onClick={() => { if (!sendReason) void onSend() }}>Send</ActionButton>
+            {story ? <ActionButton variant="quiet" disabled={Boolean(sendReason)} onClick={() => void onSend()}>Send as chat</ActionButton> : null}
+            <ActionButton variant="primary" type="button" disabled={!story && Boolean(sendReason)} aria-describedby={story ? undefined : `${id}-send-reason`} onClick={send}>{story ? 'Review Jira story' : 'Send'}</ActionButton>
             </div>
           </div>
         </div>

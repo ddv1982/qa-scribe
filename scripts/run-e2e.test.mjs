@@ -400,15 +400,10 @@ test('default execution preserves migrated pair state through restart and isolat
 
 test('sharding partitions the Linux plan completely while keeping every restart pair together', () => {
   const full = createWdioInvocationPlan({}, '/tmp/root', '/tmp/artifacts', 'linux')
-  const shard1 = createWdioInvocationPlan({ QA_SCRIBE_E2E_SHARD: '1/2' }, '/tmp/root', '/tmp/artifacts', 'linux')
-  const shard2 = createWdioInvocationPlan({ QA_SCRIBE_E2E_SHARD: '2/2' }, '/tmp/root', '/tmp/artifacts', 'linux')
-  assert.ok(shard1.length > 0 && shard2.length > 0)
-  assert.equal(shard1.length + shard2.length, full.length)
-  assert.deepEqual(
-    [...shard1, ...shard2].map(({ id }) => id).sort(),
-    full.map(({ id }) => id).sort(),
-  )
-  for (const shard of [shard1, shard2]) {
+  const shards = [1, 2, 3].map(index => createWdioInvocationPlan({ QA_SCRIBE_E2E_SHARD: `${index}/3` }, '/tmp/root', '/tmp/artifacts', 'linux'))
+  assert.ok(shards.every(shard => shard.length > 0))
+  assert.deepEqual(shards.flat().map(({ id }) => id).sort(), full.map(({ id }) => id).sort())
+  for (const shard of shards) {
     const ids = shard.map(({ id }) => id)
     for (const invocation of shard) {
       if (!invocation.restartOf) continue
@@ -417,8 +412,8 @@ test('sharding partitions the Linux plan completely while keeping every restart 
       assert.ok(parentIndex >= 0 && parentIndex < childIndex, `${invocation.id} must stay after ${invocation.restartOf} in the same shard`)
     }
   }
-  const shard1Ids = new Set(shard1.map(({ id }) => id))
-  assert.notEqual(shard1Ids.has('ui-polish'), shard1Ids.has('ask-ai-isolation-initial'), 'heaviest E2E specs should balance across opposite shards')
+  const bucket = name => shards.findIndex(shard => shard.some(({ id }) => id === name))
+  assert.equal(new Set([bucket('ui-polish'), bucket('model-selection'), 2]).size, 3, 'balance both longest units and the benchmark')
   for (const invalid of ['0/2', '3/2', '1/0', 'first', '1/2/3']) {
     assert.throws(() => shardWdioInvocationPlan(full, invalid), /Invalid QA_SCRIBE_E2E_SHARD/)
   }

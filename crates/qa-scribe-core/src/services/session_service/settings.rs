@@ -127,6 +127,9 @@ impl SessionService {
             &settings.note_summary_template,
             12_000,
         )?;
+        if let Some(preferences) = &settings.jira_import {
+            validate_required_text("Jira extraction instructions", &preferences.prompt, 8_000)?;
+        }
         let mut generation_read_sources = settings.generation_read_sources.clone();
         generation_read_sources.sort();
         generation_read_sources.dedup();

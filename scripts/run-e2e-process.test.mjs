@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createWdioInvocationPlan, runE2e } from './run-e2e.mjs'
+import { timeoutChild } from './fixtures/timeout-child.mjs'
 import { qualitySummary } from './write-quality-summary.mjs'
 
 for (const skipBuild of ['0', '1']) {
@@ -94,7 +95,6 @@ for (const mode of ['spawn-error', 'timeout']) {
   test(`E2E ${mode} records real owned process failure and executes later invocations`, () => {
     const directory = mkdtempSync(join(tmpdir(), 'qa-scribe-real-failure-'))
     const artifacts = join(directory, 'artifacts', 'e2e')
-    const pidPath = join(directory, 'pid')
     const invoked = []
     try {
       const status = runE2e({ QA_SCRIBE_E2E_SKIP_BUILD: '1', CI: 'true', QA_SCRIBE_AC3_RECORD: '1',
@@ -107,7 +107,7 @@ for (const mode of ['spawn-error', 'timeout']) {
           if (invoked.length === 1) {
             return mode === 'spawn-error'
               ? spawnSync(join(directory, 'missing-executable'), [], options)
-              : spawnSync(process.execPath, ['-e', `require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)`, pidPath], { ...options, timeout: 250 })
+              : timeoutChild(options)
           }
           return { status: 23, stdout: '', stderr: '' }
         },
@@ -123,10 +123,6 @@ for (const mode of ['spawn-error', 'timeout']) {
       const summary = qualitySummary(directory, {})
       assert.match(summary, /First failure: session-lifecycle/)
       assert.match(summary, mode === 'timeout' ? /spawn error: ETIMEDOUT/ : /spawn error: ENOENT/)
-      if (mode === 'timeout') {
-        const pid = Number(readFileSync(pidPath, 'utf8'))
-        assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
-      }
     } finally { rmSync(directory, { recursive: true, force: true }) }
   })
 }

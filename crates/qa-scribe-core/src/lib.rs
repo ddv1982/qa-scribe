@@ -4,6 +4,7 @@ pub mod chat;
 pub mod domain;
 mod error;
 pub mod generation;
+pub mod jira;
 pub mod services;
 pub mod storage;
 

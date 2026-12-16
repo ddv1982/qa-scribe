@@ -37,6 +37,7 @@ export function useCreationGenerate(intent: CreationIntent, c: AppController) {
     const authored = creationIsAuthored(intent)
     const screenshots = `${setup.noteScreenshotCount} screenshot${setup.noteScreenshotCount === 1 ? '' : 's'}`
     const withCriteria = intent.kind === 'testware' && Boolean(sessionCriteria(intent, c))
+    const story = intent.kind === 'testware' && c.activeSession?.id === intent.sessionId ? c.activeSession.jiraSnapshot?.story : null
     const confirm = () => {
       if (busy || !ready) return
       setConfirming(true)
@@ -46,6 +47,7 @@ export function useCreationGenerate(intent: CreationIntent, c: AppController) {
     return {
       form: <>
         <p className="creation-generate-source">Generates from: <strong>Note</strong> ({setup.noteWordCount} words, {screenshots}){withCriteria ? ' and the acceptance criteria' : ''}</p>
+        {story ? <p className="field-description">Using the reviewed {story.key} snapshot from {new Date(story.retrievedAt).toLocaleString()}. No live lookups.{story.focus ? ` Focus · ${story.focus}` : ''}</p> : null}
         <p className="field-description">The AI result is saved as {intent.kind === 'finding' ? 'a new finding' : 'new test cases'} and opens for you to review.{authored
           ? ' What you wrote under Write is discarded when that succeeds, and kept if it fails or you cancel.' : ''}</p>
         <GenerationSetup {...setup} testwarePreferences={preferences} onTestwarePreferencesChange={setPreferences} modelSelectionControl={<>

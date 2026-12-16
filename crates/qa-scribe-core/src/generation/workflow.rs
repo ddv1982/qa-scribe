@@ -135,6 +135,9 @@ pub fn prepare_ai_action_generation(
         effective_read_sources(request.provider, &settings.generation_read_sources);
     let captured = service.capture_action_material(request)?;
     let session = captured.session;
+    if matches!(request.action, GenerateAiActionKind::Testware) && session.jira_snapshot.is_some() {
+        settings.generation_read_sources.clear();
+    }
     let note_entry = captured.note.as_ref();
     let attachments = captured.attachments;
     let generation_context = captured.context;

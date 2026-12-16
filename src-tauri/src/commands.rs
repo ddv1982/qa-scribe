@@ -11,6 +11,7 @@ pub mod error;
 pub(crate) mod files;
 pub(crate) mod findings;
 pub(crate) mod generation;
+pub(crate) mod jira;
 pub(crate) mod providers;
 pub(crate) mod sessions;
 pub(crate) mod settings;

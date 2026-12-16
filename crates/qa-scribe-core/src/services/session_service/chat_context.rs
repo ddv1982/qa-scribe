@@ -171,7 +171,7 @@ pub(super) fn capture(
 }
 
 fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    hex::encode(Sha256::digest(bytes))
 }
 
 fn encoded(context: &ChatTarget) -> Result<String> {

@@ -11,6 +11,8 @@ mod creation;
 mod draft;
 mod entry;
 mod finding;
+mod jira;
+pub use jira::*;
 mod log_evidence;
 mod model_selection;
 mod record_write;

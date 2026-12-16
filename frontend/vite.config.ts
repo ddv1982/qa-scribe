@@ -11,6 +11,7 @@ const unitTestFiles = [
   'src/app/sessionChat.recoveryIsolation.test.ts',
   'src/settings/settings.test.ts',
   'src/tauri.test.ts',
+  'src/jira/requirements.test.ts',
   'src/testware/acceptanceCriteria.test.ts',
   'src/testware/caseSaveQueue.test.ts',
   'src/testware/testRunReport.test.ts',
@@ -42,6 +43,7 @@ export default defineConfig({
     // hosts have stalled single tests past ten. This ceiling only catches hangs;
     // assertion failures still surface through waitFor's own one-second limit.
     testTimeout: 30_000,
+    pool: 'threads',
     projects: [
       {
         extends: true,

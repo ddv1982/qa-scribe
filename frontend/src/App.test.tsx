@@ -151,7 +151,7 @@ describe('App workflows', () => {
 
     const sidebarTitle = await screen.findByText(title, { selector: '.session-picker-title' })
     expect(sidebarTitle).toHaveAttribute('title', title)
-    expect(sidebarTitle.closest('[role="option"]')).toHaveAccessibleName(expect.stringContaining(title))
+    expect(sidebarTitle.closest('[role="option"]')).toHaveAccessibleName(new RegExp(title))
   })
 
   it('opens the first Session before provider status resolves', async () => {

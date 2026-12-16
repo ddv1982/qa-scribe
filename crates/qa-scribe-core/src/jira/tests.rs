@@ -1,0 +1,303 @@
+use super::*;
+use crate::{
+    ai::{GenerationOutputFormat, ProviderGenerationOutput},
+    domain::{JiraBinding, SessionDraft, SessionPatch},
+    services::SessionService,
+};
+use serde_json::{Value, json};
+
+fn request() -> JiraRequest {
+    JiraRequest {
+        session_id: "s".into(),
+        reference: "SHOP-12".into(),
+        focus: "expiry".into(),
+        attachments: vec![],
+    }
+}
+fn result(events: Vec<Value>, output_format: GenerationOutputFormat) -> ProviderGenerationOutput {
+    ProviderGenerationOutput {
+        exit_success: Some(true),
+        stdout: events
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .into_bytes(),
+        stderr: vec![],
+        assistant_text: Some("SHOP-12".into()),
+        output_format,
+        cancelled: false,
+        model_report: None,
+    }
+}
+fn tool(name: &str, args: Value, value: Value) -> Value {
+    json!({"type":"item.completed","item":{"type":"mcp_tool_call","server":"qa_scribe_atlassian","tool":name,"arguments":args,"status":"completed","result":{"content":[{"type":"text","text":value.to_string()}]}}})
+}
+fn events() -> Vec<Value> {
+    vec![
+        tool(
+            "getAccessibleAtlassianResources",
+            json!({}),
+            json!([{"id":"shop","url":"https://shop.atlassian.net"}]),
+        ),
+        tool(
+            "getJiraIssue",
+            json!({"cloudId":"shop","issueIdOrKey":"SHOP-12"}),
+            json!({"key":"SHOP-12","names":{"customfield_10":"Acceptance criteria"},"fields":{
+            "summary":"Reset password","customfield_10":"Expire links after 15 minutes.",
+            "description":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Reject reused links."}]}]},
+            "subtasks":[{"key":"SHOP-13"}],"attachment":[{"filename":"example.csv"}]}}),
+        ),
+        tool(
+            "listJiraIssueComments",
+            json!({"cloudId":"shop","issueIdOrKey":"SHOP-12"}),
+            json!({"total":2,"comments":[{"id":"101","body":"Maybe 30 minutes?"}]}),
+        ),
+        tool(
+            "getJiraIssue",
+            json!({"cloudId":"shop","issueIdOrKey":"SHOP-13"}),
+            json!({"key":"SHOP-13","fields":{"summary":"Track retries","description":"No duplicate sends"}}),
+        ),
+    ]
+}
+fn collect(
+    events: Vec<Value>,
+    req: &JiraRequest,
+    prefs: &JiraPreferences,
+) -> Result<Evidence, String> {
+    Evidence::collect(
+        &result(events, GenerationOutputFormat::CodexJsonl),
+        &reference(&req.reference)?,
+        req,
+        prefs,
+    )
+}
+fn review() -> Value {
+    json!({"goal":"Reject used reset links","points":[{"kind":"requirement","source":"SHOP-12/description","quote":"Reject reused links.","text":"Reject reused links."}]})
+}
+#[test]
+fn normalizes_trusted_links_and_rejects_ambiguous_or_command_like_references() {
+    assert_eq!(
+        reference("https://example.atlassian.net/browse/shop-412?x=3")
+            .unwrap()
+            .key,
+        "SHOP-412"
+    );
+    assert_eq!(reference("app_2-1").unwrap().key, "APP_2-1");
+    for invalid in [
+        "SHOP-1 SHOP-2",
+        "AC-0",
+        "X-2; echo unsafe",
+        "https://evil.test/browse/SHOP-1",
+        "https://user@site.atlassian.net/browse/SHOP-1",
+        "https://site.atlassian.net/browse/KEY-1/extra",
+    ] {
+        assert!(reference(invalid).is_err());
+    }
+}
+#[test]
+fn a_claim_without_a_verified_issue_read_is_never_an_import() {
+    let req = request();
+    let prefs = JiraPreferences::default();
+    assert!(collect(vec![], &req, &prefs).is_err());
+    for (field, value) in [
+        ("status", "failed"),
+        ("server", "other"),
+        ("tool", "searchJiraIssuesUsingJql"),
+    ] {
+        let mut data = events();
+        data[1]["item"][field] = json!(value);
+        assert!(collect(data, &req, &prefs).is_err());
+    }
+    let mut data = events();
+    data[1]["item"]["arguments"]["cloudId"] = json!("another");
+    assert!(collect(data, &req, &prefs).is_err());
+    let mut data = events();
+    data[1]["item"]["result"]["isError"] = json!(true);
+    assert!(collect(data, &req, &prefs).is_err());
+    let mut data = events();
+    data[0] = tool(
+        "getAccessibleAtlassianResources",
+        json!({}),
+        json!([{"id":"shop","url":"https://shop.atlassian.net"},{"id":"other","url":"https://other.atlassian.net"}]),
+    );
+    assert!(collect(data.clone(), &req, &prefs).is_err());
+    assert!(
+        collect(
+            data.clone(),
+            &JiraRequest {
+                reference: "https://shop.atlassian.net/browse/SHOP-12".into(),
+                ..request()
+            },
+            &prefs
+        )
+        .is_ok()
+    );
+    assert!(
+        collect(
+            data,
+            &JiraRequest {
+                reference: "https://other.atlassian.net/browse/SHOP-12".into(),
+                ..request()
+            },
+            &prefs
+        )
+        .is_err()
+    );
+}
+#[test]
+fn includes_only_selected_context_and_exposes_incomplete_reads() {
+    let mut req = request();
+    let mut prefs = JiraPreferences::default();
+    let e = collect(events(), &req, &prefs).unwrap();
+    let prompt = e.prompt(&prefs, None);
+    for expected in [
+        "Reject reused links.",
+        "15 minutes",
+        "Maybe 30 minutes",
+        "No duplicate sends",
+        "expiry",
+    ] {
+        assert!(prompt.contains(expected));
+    }
+    assert!(e.warnings.iter().any(|w| w.contains("discussion")));
+    assert!(e.warnings.iter().any(|w| w.contains("example.csv")));
+    prefs.comments = false;
+    prefs.subtasks = false;
+    req.attachments.push(JiraAttachment {
+        name: "example.csv".into(),
+        text: "sample input".into(),
+    });
+    let e = collect(events(), &req, &prefs).unwrap();
+    let prompt = e.prompt(&prefs, None);
+    assert!(!prompt.contains("Maybe 30 minutes"));
+    assert!(!prompt.contains("No duplicate sends"));
+    assert!(prompt.contains("sample input"));
+    req.attachments[0].name = "unrelated.csv".into();
+    assert!(collect(events(), &req, &prefs).is_err());
+}
+#[test]
+fn claude_requires_the_corresponding_successful_atlassian_tool_result() {
+    let mut log = vec![];
+    for (i, e) in events().iter().enumerate() {
+        let item = &e["item"];
+        let name = format!(
+            "mcp__claude_ai_Atlassian_MCP__{}",
+            item["tool"].as_str().unwrap()
+        );
+        log.push(json!({"type":"assistant","message":{"content":[{"type":"tool_use","id":i.to_string(),"name":name,"input":item["arguments"]}]}}));
+        log.push(json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":i.to_string(),"content":item["result"]["content"]}]}}));
+    }
+    let read = |log| {
+        Evidence::collect(
+            &result(log, GenerationOutputFormat::ClaudeStreamJson),
+            &reference("SHOP-12").unwrap(),
+            &request(),
+            &JiraPreferences::default(),
+        )
+    };
+    assert!(read(log.clone()).is_ok());
+    log[3]["message"]["content"][0]["tool_use_id"] = json!("unrelated");
+    assert!(read(log).is_err());
+}
+#[test]
+fn ungrounded_quotes_and_malformed_reviews_are_rejected() {
+    let parse = |response: &str| {
+        collect(events(), &request(), &JiraPreferences::default())
+            .unwrap()
+            .extract(response)
+    };
+    assert!(parse("not json").is_err());
+    for (field, value) in [
+        ("quote", "Expire after 24 hours."),
+        ("kind", "assistant"),
+        ("source", "SHOP-99/description"),
+        ("text", "one\ntwo"),
+    ] {
+        let mut invalid = review();
+        invalid["points"][0][field] = json!(value);
+        assert!(parse(&invalid.to_string()).is_err());
+    }
+}
+#[test]
+fn snapshot_and_criteria_save_together_and_reject_stale_refreshes() {
+    let service = SessionService::in_memory().unwrap();
+    let session = service
+        .create_session(SessionDraft {
+            title: "Reset".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let story = collect(events(), &request(), &JiraPreferences::default())
+        .unwrap()
+        .extract(&review().to_string())
+        .unwrap();
+    let snap = JiraSnapshot {
+        story,
+        bindings: vec![JiraBinding {
+            id: "AC-1".into(),
+            point: 0,
+            approved: "Reject reused links.".into(),
+        }],
+        retired: vec![],
+        needs_review: vec![],
+        excluded: vec![],
+    };
+    let patch = SessionPatch {
+        acceptance_criteria: Some(Some("AC-1 Reject reused links.".into())),
+        related_reference: Some(Some(snap.story.url.clone())),
+        jira_snapshot: Some(Some(snap.clone())),
+        expected_sheet_version: Some(session.updated_at),
+        ..Default::default()
+    };
+    service.update_session(&session.id, patch).unwrap();
+    assert!(
+        service
+            .update_session(
+                &session.id,
+                SessionPatch {
+                    expected_sheet_version: Some("stale".into()),
+                    jira_snapshot: Some(None),
+                    acceptance_criteria: Some(None),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+    let saved = service.reopen_session(&session.id).unwrap();
+    assert_eq!(saved.jira_snapshot, Some(snap));
+    assert_eq!(
+        saved.acceptance_criteria.as_deref(),
+        Some("AC-1 Reject reused links.")
+    );
+}
+
+#[test]
+fn formatted_identifiers_survive_jira_extraction_and_quote_verification() {
+    let mut data = events();
+    data[1] = tool(
+        "getJiraIssue",
+        json!({"cloudId":"shop", "issueIdOrKey":"SHOP-12"}),
+        json!({"key":"SHOP-12","fields":{"summary":"Error messages","description":{
+            "type":"doc","content":[
+                {"type":"paragraph","content":[
+                    {"type":"text","text":"Return ERR_"},
+                    {"type":"text","text":"AUTH","marks":[{"type":"strong"}]},
+                    {"type":"text","text":"."},
+                    {"type":"hardBreak"},
+                    {"type":"text","text":"Retry."}
+                ]},
+                {"type":"paragraph","content":[{"type":"text","text":"Stop."}]}
+            ]
+        }}}),
+    );
+    let evidence = collect(data, &request(), &JiraPreferences::default()).unwrap();
+    let mut draft = review();
+    draft["points"][0]["quote"] = json!("Return ERR_AUTH. Retry. Stop.");
+    draft["points"][0]["text"] = json!("Return ERR_AUTH.");
+    assert_eq!(
+        evidence.fragments["SHOP-12/description"],
+        "Return ERR_AUTH. Retry. Stop."
+    );
+    assert!(evidence.extract(&draft.to_string()).is_ok());
+}

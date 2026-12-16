@@ -202,3 +202,14 @@ describe('slash menu', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })
+
+it('opens Jira review on /jira and leaves the rest of the Note intact', async () => {
+  const onJira = vi.fn()
+  render(<RichTextEditor editorId="editor-one" value={richEditorDocumentFromHtml('<p>Keep this</p><p></p>')} onJira={onJira} />)
+  const editor = await screen.findByRole('textbox', { name: 'Note body' })
+  await waitFor(() => expect(richEditorControllerForId('editor-one')).toBeTruthy())
+  typeAt('', '/jira SHOP-412')
+  press(editor, 'Enter')
+  expect(onJira).toHaveBeenCalledWith({ reference: 'SHOP-412', focus: '' })
+  expect(editor.textContent).toBe('Keep this')
+})

@@ -117,10 +117,16 @@ pub fn render_action_prompt<'a>(
     let session = session.into();
     let session_title = session.session.title.as_str();
     let session_material = SessionMaterial::for_action(session, action);
-    let [sheet_text, results_text, criteria_text] = session_material.texts();
+    let [sheet_text, results_text, criteria_text, jira_text] = session_material.texts();
     let selected_note_marker = selected_note_marker(
         marker,
-        &[session_title, sheet_text, results_text, criteria_text],
+        &[
+            session_title,
+            sheet_text,
+            results_text,
+            criteria_text,
+            jira_text,
+        ],
         note_entry,
     );
     let mut budget = PromptMaterialBudget::with_limit(spec.total_limit);

@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(root.join("attachments/perf-session"))?;
     let image = include_bytes!("../../../e2e/fixtures/chat-image-pixels.png");
     use sha2::{Digest, Sha256};
-    let image_hash = format!("{:x}", Sha256::digest(image));
+    let image_hash = hex::encode(Sha256::digest(image));
     let timestamp = "2026-01-01T00:00:00Z";
     let paragraph = "Deterministic rich record evidence. ".repeat(16);
     let mut nodes = vec![];

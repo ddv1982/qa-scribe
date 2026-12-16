@@ -41,15 +41,13 @@ function editorRichContentInvocations(temporaryRoot, artifacts) {
   }))
 }
 
-const HEAVY_UNIT_WEIGHTS = Object.freeze({
-  'ui-polish': 5,
-  'ask-ai-isolation-initial': 4,
-  'model-selection': 3,
-  'model-evidence': 3,
-  'editor-rich-content': 2,
-  'test-run-log-evidence': 2,
-  'chat-images': 2,
-  'session-lifecycle': 2,
+// Approximate Linux seconds per unit (including restarts) from CI 49681607063.
+const UNIT_SECONDS = Object.freeze({
+  'ui-polish': 80, 'model-selection': 80, 'chat-images': 72, 'ask-ai-isolation-initial': 59,
+  'manual-formats': 51, 'chat-tool-authorization-codex': 48, 'ask-ai-logs-claude': 47,
+  'model-management': 44, 'chat-tool-authorization-claude': 37, 'chat-tool-authorization-copilot': 37,
+  'ask-ai-logs-codex': 35, 'model-evidence': 34, 'generation-cancellation': 29,
+  'session-lifecycle': 29, 'provider-qualification-selector': 25, 'test-runs': 16,
 })
 
 export function shardWdioInvocationPlan(plan, shardSpec) {
@@ -74,9 +72,10 @@ export function shardWdioInvocationPlan(plan, shardSpec) {
     }
     unit.invocations.push(invocation)
   }
-  const buckets = Array.from({ length: total }, () => ({ weight: 0, units: [] }))
+  // CI also builds the production binary and runs the startup benchmark on shard three.
+  const buckets = Array.from({ length: total }, (_, i) => ({ weight: total === 3 && i === 2 ? 80 : 0, units: [] }))
   const weighted = units
-    .map((unit) => ({ ...unit, weight: HEAVY_UNIT_WEIGHTS[unit.rootId] ?? unit.invocations.length }))
+    .map((unit) => ({ ...unit, weight: UNIT_SECONDS[unit.rootId] ?? 9 * unit.invocations.length }))
     .sort((left, right) => right.weight - left.weight || left.order - right.order)
   for (const unit of weighted) {
     let target = buckets[0]

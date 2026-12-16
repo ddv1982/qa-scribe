@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const server = 'qa_scribe_atlassian'
+const cloudId = 'shop-cloud'
+const key = 'SHOP-412'
+const url = 'https://shop.atlassian.net'
+const emit = item => process.stdout.write(JSON.stringify({ type: 'item.completed', item }) + '\n')
+const answer = text => emit({ type: 'agent_message', text })
+const read = (tool, args, data) => emit({
+  type: 'mcp_tool_call', server, tool, arguments: args, status: 'completed',
+  result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
+})
+
+export async function jiraStoryFixture(args) {
+  if (args.includes('mcp') && args.includes('get')) {
+    process.stderr.write('No MCP server named qa_scribe_atlassian\n')
+    process.exitCode = 1
+    return
+  }
+  const enabled = args.some(arg => arg.includes('qa_scribe_atlassian.url'))
+  if (args.includes('mcp') && args.includes('list')) {
+    process.stdout.write(JSON.stringify(enabled ? [{ name: server, enabled, auth_status: 'o_auth',
+      transport: { type: 'streamable_http', url: 'https://mcp.atlassian.com/v2/mcp?tools=all' } }] : []))
+    return
+  }
+  let prompt = ''
+  for await (const chunk of process.stdin) prompt += chunk
+  const flag = join(process.env.QA_SCRIBE_E2E_FIXTURE_DIR, 'jira-retrieved')
+  if (prompt.startsWith('QA_SCRIBE_JIRA_READ_V1')) {
+    assert.equal(enabled, true)
+    assert.ok(args.some(arg => arg.endsWith('enabled_tools=["getAccessibleAtlassianResources","getJiraIssue","listJiraIssueComments"]')))
+    assert.match(prompt, /SHOP-412/)
+    read('getAccessibleAtlassianResources', {}, [{ id: cloudId, url }])
+    const refreshed = existsSync(flag)
+    read('getJiraIssue', { cloudId, issueIdOrKey: key }, {
+      key, fields: { summary: 'Reset a password', description: refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.' },
+    })
+    read('listJiraIssueComments', { cloudId, issueIdOrKey: key }, { comments: [{ id: '18', body: 'Do we also revoke active sessions?' }], total: 1 })
+    writeFileSync(flag, 'read')
+    answer('done')
+    return
+  }
+  assert.equal(enabled, false)
+  if (prompt.startsWith('QA_SCRIBE_JIRA_EXTRACT_V1')) {
+    const refreshed = prompt.includes('Expire links after 30 minutes.')
+    const text = refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.'
+    assert.ok(prompt.includes(text))
+    answer(JSON.stringify({ goal: 'Ensure reset links expire.', points: [
+      { kind: 'acceptance', source: 'SHOP-412/description', text, quote: text, previousId: refreshed ? 'AC-1' : null },
+      { kind: 'question', source: 'SHOP-412/comment/18', text: 'Should sessions be revoked?', quote: 'Do we also revoke active sessions?' },
+    ] }))
+    return
+  }
+  assert.match(prompt, /AC-1 Expire links after 15 minutes/)
+  assert.match(prompt, /jira_context/)
+  const tag = prompt.match(/<html_fragment_[a-f0-9]+>/)?.[0]
+  assert.ok(tag)
+  answer(`${tag}<h2>Password reset</h2><h3>Expired link</h3><p>Open the link after 16 minutes.</p><p>Expected result: Link rejected.</p><p>Covers: AC-1</p>${tag.replace('<', '</')}`)
+}

@@ -52,13 +52,23 @@ impl JobStore {
                 limit: MAX_ACTIVE_GENERATION_JOBS,
             });
         }
+        let lookup = action == "jira";
         let status = GenerationJobStatus {
             job_id: job_id.clone(),
             session_id,
             action,
             chat,
-            state: GenerationJobState::Starting,
-            progress_message: "Preparing generation".to_string(),
+            state: if lookup {
+                GenerationJobState::Running
+            } else {
+                GenerationJobState::Starting
+            },
+            progress_message: if lookup {
+                "Reading Jira story"
+            } else {
+                "Preparing generation"
+            }
+            .to_string(),
             ai_run_id: None,
             error_message: None,
             partial_text: None,

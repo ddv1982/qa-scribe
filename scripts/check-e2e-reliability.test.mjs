@@ -148,3 +148,12 @@ test('artifact discovery continues paging when a sharded run in the window still
   assert.equal(requested.length, 2)
   assert.equal(assessReliability(artifacts, 20, 'linux').ready, true)
 })
+
+test('three-way Linux runs require every shard and preserve earlier two-way evidence', () => {
+  const marker = i => ({ ...artifact(1), name: `qa-scribe-e2e-shard-${i}-of-3-passed-42-1` })
+  for (const missing of [1, 2, 3]) {
+    const partial = [1, 2, 3].filter(i => i !== missing).map(marker)
+    assert.deepEqual(assessReliability(partial, 1).executions[0].missingShards, [String(missing)])
+  }
+  assert.equal(assessReliability([1, 2, 3].map(marker), 1).ready, true)
+})

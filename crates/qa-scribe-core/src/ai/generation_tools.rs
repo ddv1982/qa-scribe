@@ -124,6 +124,26 @@ pub fn generation_command_with_tool_policy(
     copilot_direct_cli_ready: bool,
     policy: &GenerationToolPolicy,
 ) -> Result<GenerationCommand, String> {
+    generation_command_filtered(
+        provider,
+        prompt,
+        model,
+        reasoning_effort,
+        copilot_direct_cli_ready,
+        policy,
+        None,
+    )
+}
+
+pub fn generation_command_filtered(
+    provider: AiProvider,
+    prompt: &str,
+    model: &str,
+    reasoning_effort: Option<&str>,
+    copilot_direct_cli_ready: bool,
+    policy: &GenerationToolPolicy,
+    only: Option<&[&str]>,
+) -> Result<GenerationCommand, String> {
     let mut command = streaming_generation_command(
         provider,
         prompt,
@@ -132,7 +152,7 @@ pub fn generation_command_with_tool_policy(
         copilot_direct_cli_ready,
     )?;
     let read_sources = effective_read_sources(provider, &policy.read_sources);
-    let mut args = tool_policy_args(provider, &read_sources);
+    let mut args = filtered_args(provider, &read_sources, only);
     if provider == AiProvider::CodexCli {
         for server in &policy.codex_mcp_servers {
             args.extend([
@@ -140,7 +160,8 @@ pub fn generation_command_with_tool_policy(
                 format!("mcp_servers.{server}.enabled=false"),
             ]);
         }
-        let tools = codex_atlassian_tools(&read_sources);
+        let mut tools = codex_atlassian_tools(&read_sources);
+        tools.retain(|tool| only.is_none_or(|names| names.contains(tool)));
         // A signed-out run leaves the server out. No user server can share
         // its name: the preflight refuses one before listing.
         if !tools.is_empty() && policy.codex_atlassian == Some(CodexAtlassianStatus::SignedIn) {
@@ -160,6 +181,14 @@ pub fn generation_command_with_tool_policy(
 pub(super) fn tool_policy_args(
     provider: AiProvider,
     read_sources: &[GenerationReadSource],
+) -> Vec<String> {
+    filtered_args(provider, read_sources, None)
+}
+
+fn filtered_args(
+    provider: AiProvider,
+    read_sources: &[GenerationReadSource],
+    only: Option<&[&str]>,
 ) -> Vec<String> {
     let args: Vec<String> = match provider {
         // https://code.claude.com/docs/en/cli-reference
@@ -195,6 +224,7 @@ pub(super) fn tool_policy_args(
                     .flat_map(|source| {
                         read_tools(*source)
                             .iter()
+                            .filter(|tool| only.is_none_or(|names| names.contains(tool)))
                             .map(|tool| format!("{}{tool}", server(*source)))
                     })
                     .collect();

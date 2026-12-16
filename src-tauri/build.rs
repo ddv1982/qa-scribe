@@ -11,6 +11,7 @@ fn main() {
         "commit_creation_save",
         "abort_creation_save",
         "copy_local_image_to_clipboard",
+        "read_jira_story",
         "get_settings",
         "update_settings",
         "list_sessions",
