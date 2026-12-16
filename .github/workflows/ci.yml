@@ -232,7 +232,7 @@ jobs:
 
       - name: Install Linux Tauri and packaging dependencies
         run: |
-          sudo apt-get update
+          bash scripts/update-ci-apt.sh
           sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y \
             pkg-config \
             libayatana-appindicator3-dev \

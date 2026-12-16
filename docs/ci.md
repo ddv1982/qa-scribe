@@ -106,13 +106,16 @@ file modes, and ownership remain intact. Security and ports hosts, third-party
 repositories, and other mirror-list references remain unchanged. An eligible
 Azure archive URI retains its security suite when normalized.
 
-This selects the official archive after slow Azure HTTP package downloads
-exhausted Linux CI budgets. It adds no retry, probe, or APT trust override.
-Existing TLS, signature, hash, and expiry checks still apply. Logs report changed
-file and URI counts without source contents. Hosted package throughput remains
-unproved until the fixed source completes the existing CI and release jobs.
-The current affected Linux callers use x64. This does not establish archive
-compatibility for future Ubuntu ports or ARM runners.
+The official archive replaced the Azure mirror after slow downloads exhausted
+Linux CI budgets on x64 runners. The helper logs file and URI counts without
+printing source contents.
+
+Linux validation and packaging run `scripts/update-ci-apt.sh` before installing
+packages. If APT reports a mirror sync or hash mismatch, the script refreshes
+the indexes again after 10 seconds and, if necessary, after another 20 seconds.
+Each attempt requires a complete update with the usual signature, hash, and
+expiry checks. A persistent mismatch or an unrelated failure stops the job.
+Package installation and tests run only once.
 
 The pinned Rust cache action hashes every installed compiler. Normalization
 prevents an unused preinstalled compiler update from invalidating the cache.

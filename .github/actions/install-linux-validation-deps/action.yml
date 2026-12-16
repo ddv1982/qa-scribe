@@ -6,7 +6,7 @@ runs:
     - name: Install Linux Tauri desktop dependencies
       shell: bash
       run: |
-        sudo apt-get update
+        bash scripts/update-ci-apt.sh
         sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends \
           pkg-config \
           libayatana-appindicator3-dev \
