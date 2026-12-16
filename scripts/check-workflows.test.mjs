@@ -257,7 +257,7 @@ test('Linux quality stays unconditional, E2E and platform jobs gate on changes, 
   }
   assert.equal(jobs['e2e-linux'].needs, 'changes')
   assert.equal(jobs['e2e-linux'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
-  assert.deepEqual(jobs['e2e-linux'].strategy, { 'fail-fast': false, matrix: { shard: [1, 2] } })
+  assert.deepEqual(jobs['e2e-linux'].strategy, { 'fail-fast': false, matrix: { shard: [1, 2, 3] } })
   assert.equal(jobs['e2e-macos'].needs, 'changes')
   assert.equal(jobs['e2e-macos'].if, "needs.changes.outputs.run_e2e_ci == 'true'")
   assert.equal(jobs['e2e-macos']['continue-on-error'], true)

@@ -2,9 +2,8 @@
 
 import { pathToFileURL } from 'node:url'
 
-const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?(?:-shard-(\d+))?-(passed|failed)-(\d+)-(\d+)$/
+const ARTIFACT_PATTERN = /^qa-scribe-e2e(?:-(macos))?(?:-shard-(\d+)(?:-of-3)?)?-(passed|failed)-(\d+)-(\d+)$/
 const SUPPORTED_PLATFORMS = new Set(['linux', 'macos'])
-const REQUIRED_SHARDS = Object.freeze({ linux: ['1', '2'] })
 
 function parseEvidence(artifact) {
   const match = ARTIFACT_PATTERN.exec(artifact.name)
@@ -12,6 +11,7 @@ function parseEvidence(artifact) {
   return {
     platform: match[1] ?? 'linux',
     shard: match[2] ?? 'all',
+    shardCount: artifact.name.includes('-of-3-') ? 3 : 2,
     status: match[3],
     runId: match[4],
     runAttempt: Number(match[5]),
@@ -42,15 +42,16 @@ function aggregateRuns(artifacts, platform) {
       continue
     }
     existing.shards.add(record.shard)
+    existing.shardCount = Math.max(existing.shardCount, record.shardCount)
     if (record.status !== 'passed') existing.status = 'failed'
     if (record.runAttempt > existing.runAttempt) existing.runAttempt = record.runAttempt
     if (record.createdAt > existing.createdAt) existing.createdAt = record.createdAt
   }
-  const required = REQUIRED_SHARDS[platform] ?? []
   return [...byRun.values()]
     .map((entry) => ({
       ...entry,
-      missingShards: entry.shards.has('all') ? [] : required.filter((shard) => !entry.shards.has(shard)),
+      missingShards: entry.shards.has('all') ? [] : Array.from({ length: entry.shardCount }, (_, i) => String(i + 1))
+        .filter((shard) => !entry.shards.has(shard)),
     }))
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 }

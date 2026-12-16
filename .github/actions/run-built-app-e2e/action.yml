@@ -46,7 +46,8 @@ runs:
 
     - name: Build and check production frontend independently
       shell: bash
-      if: ${{ always() }}
+      # Only the benchmark shard needs a second, production build. Standalone callers still check it.
+      if: ${{ always() && (inputs.shard == '' || inputs.run_startup_benchmark == 'true') }}
       run: bun run frontend:build && bun run e2e:isolation
 
     - name: Measure large-fixture startup

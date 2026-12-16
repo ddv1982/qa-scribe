@@ -98,7 +98,8 @@ runs:
 
     - name: Build frontend
       shell: bash
-      run: bun run frontend:build
+      # The required frontend check already typechecked both projects on this runner.
+      run: bun run --cwd frontend vite build
 
     - name: Prove production build excludes E2E bridge
       shell: bash

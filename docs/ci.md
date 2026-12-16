@@ -13,9 +13,9 @@ The CI workflow is deliberately divided by responsibility:
   and smoke harness. This job always runs so changes cannot accidentally fall
   outside a path filter.
 - **Built application E2E (Linux)** runs the built-application WebdriverIO
-  suite sharded across two parallel runners (keeping restart pairs together,
+  suite sharded across three parallel runners (keeping restart pairs together,
   balancing heavy specs across shards, and running the deterministic
-  large-fixture startup budget on shard 2) through the shared
+  production isolation and large-fixture startup budget on shard 3) through the shared
   `run-built-app-e2e` action when app, E2E, workflow, or script inputs
   change. It runs in parallel with the quality gate and is required through
   `CI success`.
