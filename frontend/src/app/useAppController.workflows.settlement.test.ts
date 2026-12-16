@@ -386,6 +386,7 @@ describe('useAppController workflows and record hydration', () => {
     const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
     expect(result.current.activeSession?.id).toBe('session-1')
     await act(async () => { await result.current.handleAiAction('testware') })
+    await waitFor(() => expect(tauriMock.updateDraft).toHaveBeenCalledTimes(1))
     act(() => result.current.updateLocalDraft(generated.id, { body: '<p>Newer dirty Draft.</p>' }))
     act(() => rejectCanonicalization(new Error('canonicalization failed')))
 
