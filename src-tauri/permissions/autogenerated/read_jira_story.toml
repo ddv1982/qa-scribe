@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-jira-story"
+description = "Enables the read_jira_story command without any pre-configured scope."
+commands.allow = ["read_jira_story"]
+
+[[permission]]
+identifier = "deny-read-jira-story"
+description = "Denies the read_jira_story command without any pre-configured scope."
+commands.deny = ["read_jira_story"]

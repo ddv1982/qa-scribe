@@ -23,6 +23,9 @@ pub struct Session {
     /// Session sheet: the acceptance criteria under test, one per line, each
     /// line starting with an id such as `AC-1`.
     pub acceptance_criteria: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub jira_snapshot: Option<super::JiraSnapshot>,
     pub created_at: String,
     pub updated_at: String,
     pub last_opened_at: String,
@@ -108,6 +111,11 @@ pub struct SessionPatch {
     #[specta(optional, type = Option<String>)]
     #[serde(default, deserialize_with = "clearable")]
     pub acceptance_criteria: Option<Option<String>>,
+    #[specta(optional, type = Option<super::JiraSnapshot>)]
+    #[serde(default, deserialize_with = "clearable")]
+    pub jira_snapshot: Option<Option<super::JiraSnapshot>>,
+    #[specta(optional)]
+    pub expected_sheet_version: Option<String>,
 }
 
 /// Deserializes a present field into `Some`, so an explicit JSON `null`

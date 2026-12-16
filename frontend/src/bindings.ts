@@ -12,6 +12,7 @@ export const commands = {
 	commitCreationSave: (request: CommitCreationSave) => __TAURI_INVOKE<CreationOutcome>("commit_creation_save", { request }),
 	abortCreationSave: (attemptId: string) => __TAURI_INVOKE<CreationOutcome>("abort_creation_save", { attemptId }),
 	copyLocalImageToClipboard: (dataUrl: string) => __TAURI_INVOKE<null>("copy_local_image_to_clipboard", { dataUrl }),
+	readJiraStory: (request: JiraRequest, started: Channel<string>) => __TAURI_INVOKE<JiraStory>("read_jira_story", { request, started }),
 	getSettings: () => __TAURI_INVOKE<AppSettings>("get_settings"),
 	updateSettings: (settings: AppSettings) => __TAURI_INVOKE<AppSettings>("update_settings", { settings }),
 	listSessions: () => __TAURI_INVOKE<Session[]>("list_sessions"),
@@ -104,6 +105,8 @@ export const commands = {
 /* Constants */
 export const EDITOR_HTML_TAGS = ["a","aside","b","blockquote","br","code","em","h1","h2","h3","h4","h5","h6","hr","i","img","input","li","ol","p","pre","s","strong","table","tbody","td","th","thead","tr","u","ul"] as const;
 
+export const JIRA_DEFAULTS = {"comments":true,"confluence":false,"identifyGaps":true,"linkedIssues":false,"originalLanguage":true,"prompt":"Prepare this story for QA. State the actor, goal and benefit only where supported. Follow the selected output language. Always quote in the original language.\nRead acceptance fields, descriptions, tables and examples. Split independent promises. Give each testable behaviour a condition, trigger and observable result. Preserve exact thresholds, units, dates, inclusivity, roles, permissions, states, exclusions and exceptions. Merge duplicates without losing conditions.\nSeparate explicit acceptance criteria from other requirements, prerequisites, test data, dependencies, background, tasks and prior test results. A task or prior result alone does not establish expected behaviour. Comments, subtasks and linked issues provide context. Keep conflicting requirements open, cite both statements and ask a specific question. Never silently choose the latest comment.\nAccount for every meaningful demand with a short exact quote and its source. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing.","subtasks":true} as const;
+
 export const MANAGED_ATTACHMENT_PROTOCOL = "qa-scribe-attachment://" as const;
 
 export const PROVIDER_MODEL_DEFAULTS = {"claude_code":null,"codex_cli":null,"copilot_cli":null} as const;
@@ -141,10 +144,8 @@ export type AppSettings = {
 	testwareTemplate?: string,
 	findingTemplate?: string,
 	noteSummaryTemplate?: string,
-	/**
-	 *  Read-only sources Generate may look up. Empty means Generate runs with
-	 *  no tools at all.
-	 */
+	jiraImport?: JiraPreferences | null,
+	/**  Empty means Generate runs without tools. */
 	generationReadSources?: GenerationReadSource[],
 	applicationLogSources?: ApplicationLogSource[],
 	applicationLogSubscription?: AzureSubscription | null,
@@ -795,6 +796,64 @@ export type GenerationJobStatus_Serialize = {
  */
 export type GenerationReadSource = "jira" | "confluence" | "teamsChannels" | "teamsChats";
 
+export type JiraAttachment = {
+	name: string,
+	text: string,
+};
+
+export type JiraBinding = {
+	id: string,
+	point: number,
+	approved: string,
+};
+
+export type JiraPoint = {
+	kind: JiraPointKind,
+	text: string,
+	source: string,
+	quote: string,
+	previousId?: string | null,
+};
+
+export type JiraPointKind = "acceptance" | "requirement" | "precondition" | "testData" | "dependency" | "context" | "question" | "exclusion" | "idea";
+
+export type JiraPreferences = {
+	prompt?: string,
+	comments?: boolean,
+	subtasks?: boolean,
+	linkedIssues?: boolean,
+	confluence?: boolean,
+	originalLanguage?: boolean,
+	identifyGaps?: boolean,
+};
+
+export type JiraRequest = {
+	sessionId: string,
+	reference: string,
+	focus: string,
+	attachments: JiraAttachment[],
+};
+
+export type JiraSnapshot = {
+	story: JiraStory,
+	bindings: JiraBinding[],
+	retired: string[],
+	needsReview?: string[],
+};
+
+export type JiraStory = {
+	key: string,
+	url: string,
+	title: string,
+	updated: string | null,
+	retrievedAt: string,
+	focus: string,
+	goal: string,
+	points: JiraPoint[],
+	warnings: string[],
+	sources: string[],
+};
+
 export type LogEvidenceDetails = {
 	kql: string,
 	resultJson: string,
@@ -1065,6 +1124,7 @@ export type Session = {
 	 *  line starting with an id such as `AC-1`.
 	 */
 	acceptanceCriteria: string | null,
+	jiraSnapshot?: JiraSnapshot | null,
 	createdAt: string,
 	updatedAt: string,
 	lastOpenedAt: string,
@@ -1133,6 +1193,8 @@ export type SessionPatch_Deserialize = {
 	bugPercent?: number | null,
 	setupPercent?: number | null,
 	acceptanceCriteria?: string | null,
+	jiraSnapshot?: JiraSnapshot | null,
+	expectedSheetVersion?: string | null,
 };
 
 /**
@@ -1164,6 +1226,8 @@ export type SessionPatch_Serialize = {
 	bugPercent?: number | null,
 	setupPercent?: number | null,
 	acceptanceCriteria?: string | null,
+	jiraSnapshot?: JiraSnapshot | null,
+	expectedSheetVersion?: string | null,
 };
 
 export type StageOrigin = {

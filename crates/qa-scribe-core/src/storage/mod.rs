@@ -79,7 +79,7 @@ pub fn with_immediate_tx<T>(
 /// final time, and settles on a `user_version` this build can trust from then
 /// on. Once every database in the wild has passed through this once, future
 /// bumps can go strictly by increment again.
-pub const SCHEMA_VERSION: i32 = 29;
+pub const SCHEMA_VERSION: i32 = 30;
 
 fn initialize(connection: &Connection) -> Result<()> {
     let initialize_started = Instant::now();
@@ -179,6 +179,14 @@ fn initialize(connection: &Connection) -> Result<()> {
                 "CREATE INDEX IF NOT EXISTS idx_test_run_log_captures_session ON test_run_log_captures(session_id);
                  CREATE INDEX IF NOT EXISTS idx_chat_visual_undo_record ON chat_visual_undo(record_id);
                  CREATE INDEX IF NOT EXISTS idx_chat_suggestion_log_captures_capture_all ON chat_suggestion_log_captures(capture_id);",
+            )?;
+        }
+        if found < 30 {
+            ensure_column(
+                tx,
+                "sessions",
+                "jira_snapshot",
+                "ALTER TABLE sessions ADD COLUMN jira_snapshot TEXT",
             )?;
         }
         assert_no_foreign_key_violations(tx)?;

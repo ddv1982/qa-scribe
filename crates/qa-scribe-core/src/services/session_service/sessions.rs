@@ -128,6 +128,17 @@ impl SessionService {
         self.database.with_immediate_tx(|tx| {
             let previous =
                 session(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))?;
+            if patch
+                .expected_sheet_version
+                .as_ref()
+                .is_some_and(|v| *v != previous.updated_at)
+            {
+                return Err(crate::error::validation(
+                    "The Session changed. Reopen its sheet before applying Jira requirements.",
+                ));
+            }
+            let jira_snapshot = patch.jira_snapshot.unwrap_or(previous.jira_snapshot);
+            let jira_json = jira_snapshot.as_ref().map(|s| s.encode()).transpose()?;
             let title = match patch.title {
                 Some(title) => validate_required_text("Session title", &title, TITLE_MAX_LENGTH)?,
                 None => previous.title,
@@ -196,8 +207,8 @@ impl SessionService {
                     testing_percent = ?10,
                     bug_percent = ?11,
                     setup_percent = ?12,
-                    acceptance_criteria = ?13
-                 WHERE id = ?14",
+                    acceptance_criteria = ?13, jira_snapshot = ?14
+                 WHERE id = ?15",
                 params![
                     title,
                     session_context,
@@ -212,6 +223,7 @@ impl SessionService {
                     bug_percent,
                     setup_percent,
                     acceptance_criteria,
+                    jira_json,
                     id
                 ],
             )?;
