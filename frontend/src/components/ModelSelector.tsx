@@ -227,7 +227,7 @@ export function ModelCombobox({
         setQuery('')
       }}>
       <div className="model-combobox-trigger">
-        <label className="model-combobox-label" htmlFor={inputId}>
+        <label className="ai-choice-heading" htmlFor={inputId}>
           <span className="ai-choice-icon"><Cpu size={17} /></span>
           <span>
             <strong>Model</strong>

@@ -29,20 +29,28 @@
 }
 
 @media (max-width: 1080px) and (min-width: 761px) {
+  .ai-choice-card,
+  .ai-choice-card :is(.ai-choice-control, .model-combobox-trigger) {
+    grid-template-columns: minmax(135px, 32%) minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .ai-choice-card > :is(.field-description, .ai-choice-note, .action-button) { grid-column: 2; }
+  .ai-choice-card > :is(.ai-choice-control, .model-combobox) { grid-column: 1 / -1; }
+  .ai-choice-card .model-combobox-popover {
+    right: 0;
+    left: auto;
+    width: 64%;
+    transform: none;
+    animation: none;
+  }
+
+
   .settings-grid,
   .ai-execution-grid,
   .execution-run-preview,
   .cli-details dl {
     grid-template-columns: 1fr;
-  }
-
-  .ai-choice-card {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-default);
-  }
-
-  .ai-choice-card:last-child {
-    border-bottom: 0;
   }
 
   .execution-status-row {
@@ -86,6 +94,10 @@
   }
 }
 
+@media (min-width: 761px) and (max-width: 1000px) {
+  .record-actions .action-button:not(.action-button--icon-only) { padding-inline: var(--space-3); }
+}
+
 @media (max-width: 760px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -111,7 +123,6 @@
     gap: var(--space-1);
     margin: 0;
     padding: 0;
-    border: 0;
   }
 
   .rail-head {
@@ -151,8 +162,8 @@
     height: var(--control-lg);
     padding-left: var(--space-2);
     color: var(--text-primary);
-    background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    background-color: var(--surface-control);
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
   }
 
@@ -242,9 +253,8 @@
     justify-content: flex-start;
   }
 
-  /* Stays a step above body H2 (20px) so the hierarchy survives at 640px. */
   .session-title-input {
-    font-size: 24px;
+    font-size: var(--font-size-3xl);
   }
 
   .format-toolbar {
@@ -252,7 +262,7 @@
   }
 
   .settings-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .collection-workspace {
@@ -261,7 +271,7 @@
 
   /* The list toggle stays beside search; sort, filters and the count wrap cleanly at full width. */
   .collection-toolbar > .collection-sort {
-    flex: 1 1 160px;
+    flex: 1 1 200px;
   }
 
   .collection-toolbar > p {
@@ -290,15 +300,6 @@
     grid-template-columns: 1fr;
   }
 
-  .ai-choice-card {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-default);
-  }
-
-  .ai-choice-card:last-child {
-    border-bottom: 0;
-  }
-
   .model-combobox-popover {
     top: auto;
     bottom: calc(100% + 6px);
@@ -312,14 +313,23 @@
     grid-column: 1 / -1;
   }
 
-  .settings-header-actions,
-  .settings-section-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
+  .settings-view,
+  .collection-view { padding-inline: var(--space-4); }
+  .settings-header-actions { margin-left: auto; }
+  .test-run-actions { justify-content: flex-start; }
+  .record-detail-pane .editable-record,
+  .test-run { padding-left: 0; }
 }
 
 @media (max-width: 480px) {
+  .settings-view,
+  .collection-view { padding-inline: var(--space-3); }
+  .settings-title-group { gap: var(--space-2); }
+  .segmented-option, .segmented-tabs button { padding-inline: var(--space-2); gap: var(--space-1); }
+  .creation-composer { padding: 0; }
+  .settings-view .action-button { padding-inline: var(--space-2); }
+  .settings-header-actions .action-button { font-size: var(--font-size-sm); }
+
   .preflight-technique-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -354,7 +364,6 @@
     display: none;
   }
 
-  .ai-choice-card,
   .execution-run-preview,
   .execution-status-row {
     padding: var(--space-3);

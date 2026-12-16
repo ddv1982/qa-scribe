@@ -2,7 +2,6 @@
   display: grid;
   gap: 1px;
   padding-top: var(--space-2);
-  border-top: 1px solid var(--border-default);
 }
 
 .rail-head {
@@ -30,7 +29,7 @@
   padding: 0 var(--space-2);
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -44,8 +43,7 @@
 
 .rail-item.active,
 .settings-link.active {
-  color: var(--text-primary);
-  background: var(--surface-tint);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -69,38 +67,9 @@
   font-size: var(--font-size-sm);
 }
 
-.select-shell {
-  gap: var(--space-2);
-  height: var(--control-lg);
-  padding: 0 var(--space-2);
-  color: var(--text-secondary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-}
-
-.select-shell select {
-  width: 100%;
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  color: var(--text-primary);
-  border: 0;
-  outline: 0;
-  background: transparent;
-}
-
-.select-shell:focus-within {
-  border-color: var(--field-focus-border);
-}
-
-.session-picker-list,
-.model-options {
-  display: grid;
-  gap: 1px;
-}
-
 .session-picker-list {
+  display: grid;
+  gap: var(--space-1);
   flex: 1 1 auto;
   grid-auto-rows: max-content;
   align-content: start;
@@ -116,22 +85,13 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 6px var(--space-2);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-primary);
   text-align: left;
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.model-combobox-trigger strong,
-.model-option strong,
-.model-option small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .session-picker-title {
@@ -144,15 +104,6 @@
   font-size: var(--font-size-md);
   line-height: var(--leading-normal);
   white-space: normal;
-}
-
-.session-picker-empty,
-.model-combobox-trigger span,
-.model-option small,
-.model-option em,
-.model-options-empty {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
 }
 
 .session-picker-date {
@@ -171,208 +122,18 @@
   font-weight: 400;
 }
 
-.rail-item.active:hover,
-.settings-link.active:hover {
-  background: var(--surface-tint);
-}
-
 .session-picker-item:focus-visible {
   outline-offset: -2px;
 }
 
-.session-picker-item.active:hover {
-  background: var(--surface-selected);
-}
-
-.session-picker-item:hover,
-.model-option:hover {
-  background: var(--surface-tint);
-}
-
-.session-picker-empty,
-.model-options-empty {
-  margin: 0;
-  line-height: var(--leading-normal);
-}
+.session-picker-item:hover:not(.active),
+.rail-item:hover:not(.active),
+.settings-link:hover:not(.active) { background: var(--surface-tint); }
 
 .session-picker-empty {
+  margin: 0;
   padding: var(--space-1) var(--space-2) 0;
-}
-
-.model-combobox {
-  position: relative;
-}
-
-.model-combobox-trigger {
-  display: grid;
-  gap: var(--space-3);
-  width: 100%;
-  color: var(--text-primary);
-  text-align: left;
-}
-
-.model-combobox-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.model-combobox-label > span:last-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.model-combobox-label strong {
-  color: var(--text-primary);
-  font-size: var(--font-size-md);
-  font-weight: 650;
-  line-height: var(--leading-tight);
-}
-
-.model-combobox-label small {
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--leading-tight);
-}
-
-.model-combobox-control {
-  display: flex;
-  align-items: center;
-  min-height: 42px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.model-combobox-control:focus-within {
-  border-color: var(--field-focus-border);
-  box-shadow: 0 0 0 1px var(--field-focus-border);
-}
-
-.model-combobox-control input {
-  min-width: 0;
-  width: 100%;
-  height: 40px;
-  padding: 0 var(--space-3);
-  color: var(--text-primary);
-  font-weight: 650;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  outline: 0;
-}
-
-.model-combobox-control input:focus {
-  border: 0;
-  box-shadow: none;
-}
-
-.model-combobox-control button {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 40px;
-  padding: 0;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 0;
-}
-
-.model-combobox-popover {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 6px);
-  left: 50%;
-  display: grid;
-  gap: var(--space-1);
-  width: min(360px, calc(100vw - 32px));
-  padding: var(--space-2);
-  background: var(--surface-overlay);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  transform: translateX(-50%);
-  animation: popover-in var(--duration-fast) var(--ease-out);
-}
-
-@keyframes popover-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -2px);
-  }
-}
-
-.model-search-hint {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 550;
-}
-
-.model-options {
-  max-height: 228px;
-  overflow: auto;
-}
-
-.model-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 50px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-primary);
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.model-option-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.model-option-copy small {
   line-height: var(--leading-normal);
-}
-
-.model-option-meta {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: var(--space-2);
-}
-
-.model-option-meta em {
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  color: var(--text-secondary);
-  font-style: normal;
-  line-height: var(--leading-normal);
-  background: transparent;
-  border-radius: 0;
-}
-
-.model-option-meta svg {
-  color: var(--accent);
-}
-
-.model-option.active,
-.model-option.selected {
-  color: var(--accent);
-  background: var(--accent-tint);
-  border-color: color-mix(in oklab, var(--accent) 14%, transparent);
-}
-
-.model-option.custom {
-  border-color: var(--border-default);
 }

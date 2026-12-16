@@ -1,3 +1,188 @@
+.ai-choice-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.ai-choice-heading > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai-choice-heading strong {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.ai-choice-heading small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-tight);
+}
+
+.ai-choice-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.ai-choice-control,
+.model-combobox-trigger {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.model-combobox-control {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: var(--control-lg);
+  background-color: var(--surface-control);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.ai-choice-control select:disabled,
+.model-combobox-control:has(input:disabled) { opacity: 0.6; }
+
+.model-combobox {
+  position: relative;
+  min-width: 0;
+}
+
+.ai-choice-control select,
+.model-combobox-control input { font-weight: 500; }
+
+.model-combobox-control input {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  background: transparent;
+  border: 0;
+}
+
+.model-combobox-control button {
+  display: grid;
+  flex: 0 0 var(--control-lg);
+  place-items: center;
+  height: 100%;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.model-combobox-control button:disabled { cursor: not-allowed; }
+
+.model-combobox-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: grid;
+  gap: var(--space-1);
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--space-2);
+  background: var(--surface-overlay);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+  animation: popover-in var(--duration-fast) var(--ease-out);
+}
+
+.ai-choice-card .model-combobox-popover { max-width: 100%; }
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -2px);
+  }
+}
+
+.model-search-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 550;
+}
+
+.model-options {
+  display: grid;
+  /* The list scrolls. Its rows must still fit wrapped labels and descriptions. */
+  grid-auto-rows: max-content;
+  gap: 1px;
+  max-height: 228px;
+  overflow: auto;
+}
+
+.model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.model-option-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.model-option-copy small,
+.model-option-meta em,
+.model-options-empty {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-normal);
+}
+
+.model-option-meta {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.model-option-meta em {
+  flex: 0 0 auto;
+  font-style: normal;
+}
+
+.model-option-meta svg {
+  color: var(--accent);
+}
+
+/* The checkmark stays on the saved choice as the highlight moves. */
+.model-option.active { background: var(--surface-selected); }
+
 .next-model-selection {
   display: grid;
   gap: var(--space-1);
@@ -33,7 +218,6 @@
 .model-option[aria-disabled="true"]:hover {
   color: var(--text-secondary);
   background: var(--surface-sunken);
-  border-color: var(--border-default);
   cursor: not-allowed;
 }
 .model-option[aria-disabled="true"] strong { color: var(--text-secondary); }

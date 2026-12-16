@@ -43,9 +43,10 @@
   height: 100%;
   min-height: 56px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-default);
+  background: var(--surface-panel);
   border-radius: var(--radius-sm);
 }
+.test-run-list-item:hover { background: var(--surface-tint); }
 .test-run-list-content { display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
 .test-run-list-item > .badge { justify-self: end; }
 .test-run-open-label { color: var(--text-primary); font-weight: 600; }
@@ -120,8 +121,8 @@
   height: var(--control-lg);
   padding-left: var(--space-3);
   color: var(--text-primary);
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-default);
+  background-color: var(--surface-control);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
 
@@ -138,7 +139,7 @@
 .test-run-case {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-3);
   align-items: center;
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -151,13 +152,25 @@
 
 .test-run-outcome {
   display: flex;
-  align-items: start;
+  align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  padding-inline-start: var(--space-6);
 }
 
-.test-run-notes { flex: 1 1 16rem; min-width: 0; }
-.test-run-outcome:has(.test-run-notes-editor) > .test-run-notes { flex-basis: 100%; }
+.test-run-outcome > .action-button,
+.test-run-log-evidence > .action-button {
+  min-height: var(--control-md);
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+@media (pointer: coarse) {
+  .test-run-outcome .action-button { min-height: var(--control-touch); }
+}
+
+.test-run-notes { min-width: 0; }
+.test-run-notes:has(.test-run-notes-editor, .test-run-notes-preview, [role="alert"]) { flex-basis: 100%; }
 .test-run-notes-toggle {
   display: inline-flex;
   align-items: center;
@@ -168,11 +181,11 @@
   padding: 0;
   color: var(--text-secondary);
   font: inherit;
-  font-size: .875rem;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
-.test-run-notes-toggle:hover { color: var(--text-primary); }
+.test-run-notes-toggle:hover { color: var(--text-primary); text-decoration: underline; }
 .test-run-notes-toggle[aria-expanded="true"] > .disclosure-chevron { transform: rotate(90deg); }
 .test-run-notes-preview {
   margin: 0;
@@ -180,11 +193,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-secondary);
-  font-size: .875rem;
+  font-size: var(--font-size-sm);
 }
 
 .test-run-notes-editor {
-  border: 1px solid var(--border-subtle);
+  background: var(--surface-panel);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
   margin-top: var(--space-1);
@@ -202,19 +216,19 @@
 }
 
 .test-run-notes-status {
-  font-size: .8125rem;
+  font-size: var(--font-size-sm);
   color: var(--text-secondary);
 }
 
 .test-run-notes-error {
-  font-size: .8125rem;
+  font-size: var(--font-size-sm);
   color: var(--danger);
 }
 
 .test-run-shortcuts {
   margin: 0;
   color: var(--text-tertiary);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 
 .test-run-notes-status:not(:empty) { padding-top: var(--space-1); }
@@ -229,6 +243,7 @@
   padding: 0;
   color: var(--text-primary);
   font-weight: 600;
+  font-size: var(--font-size-lg);
   text-align: left;
   background: none;
   border: 0;
@@ -247,9 +262,11 @@
 
 @container (max-width: 420px) {
   .test-run-case { grid-template-columns: minmax(0, 1fr); }
+  .test-run-outcome { padding-inline-start: 0; }
 }
 
-.test-run-log-evidence { flex-basis: 100%; min-width: 0; }
+.test-run-log-evidence { min-width: 0; }
+.test-run-log-evidence:has(details) { flex-basis: 100%; }
 .test-run-log-evidence summary { cursor: pointer; }
 .log-evidence-kql, .log-evidence-table { overflow: auto; max-height: 20rem; }
 .log-evidence-table table { border-collapse: collapse; }
@@ -264,4 +281,3 @@
 .test-run-delete-dialog h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-xl); }
 .test-run-delete-dialog p { margin: 0; color: var(--text-secondary); line-height: var(--leading-relaxed); }
 .test-run-delete-dialog p.test-run-delete-retained { margin-top: var(--space-2); color: var(--text-primary); line-height: var(--leading-relaxed); }
-.test-run-delete-dialog .confirmation-actions { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }

@@ -12,10 +12,15 @@ behind it is [ADR 0011](../adr/0011-one-accent-and-shared-components.md).
 2. **Empty means invisible.** A feature with nothing in it shows nothing.
 3. **One component per job.** Compose the shared components below. A screen
    stylesheet lays things out. It does not style a control.
-4. **Colour carries meaning only.** Teal is the accent. Green, amber and red
-   mean a result or a severity. Yellow is the highlighter that marks where you
-   are.
-5. **Tokens only.** Every colour, space, radius, size and duration comes from
+4. **Colour carries meaning.** Teal marks primary actions, links and navigation.
+   Lavender identifies AI tools. Green, amber and red communicate results and
+   severity. Pair colour with a label, icon or change in weight. Mark the current
+   Session and record with a soft fill. Keep the left edge clear.
+5. **Use space before lines.** Separate sections with spacing and headings.
+   Use `--surface-control` for resting fields. Reserve visible lines for focus,
+   errors, table structure and separators where repeated content needs them.
+   Show metadata as text without a container.
+6. **Tokens only.** Every colour, space, radius, size and duration comes from
    `frontend/src/styles/base.css`. `bun run --cwd frontend check` enforces the
    colours and their contrast.
 
@@ -26,20 +31,23 @@ behind it is [ADR 0011](../adr/0011-one-accent-and-shared-components.md).
 | Page, panel, sheet, well, overlay | `--surface-base`, `--surface-panel`, `--surface-raised`, `--surface-sunken`, `--surface-overlay` |
 | Text | `--text-primary`, `--text-secondary`, `--text-tertiary` |
 | Borders | `--border-subtle`, `--border-default`, `--border-strong` |
-| Accent | `--accent`, `--accent-tint`, `--accent-border`, `--on-accent` |
+| Navigation and primary actions | `--accent`, `--accent-tint`, `--on-accent` |
+| AI tools | `--ai`, `--ai-tint` |
+| Focus | `--focus-ring`, `--field-focus-border`, `--field-focus-surface` |
 | Result and severity | `--success`, `--warning`, `--danger` and their `-tint` forms |
-| Panels in a document | `--panel-<kind>-surface`, `--panel-<kind>-border`, `--panel-<kind>-label` for `note`, `info`, `success`, `warning`, `error` |
+| Panels in a document | `--panel-<kind>-surface`, `--panel-<kind>-label` for `note`, `info`, `success`, `warning`, `error` |
 | Space, on a 4px grid | `--space-1` to `--space-8` |
-| Control heights | `--control-sm` 28px, `--control-md` 32px, `--control-lg` 36px |
+| Control heights | `--control-sm` 28px, `--control-md` 32px, `--control-lg` 36px, `--control-touch` 44px |
 | Corners | `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-full` |
 | Type | `--font-size-xs` to `--font-size-3xl`; `--font-display` for titles |
 
 ## Focus
 
-- A button, link, tab or checkbox shows a 2px teal ring, and only after
-  keyboard use.
-- A text field, select or search box turns its own border teal. It has no
-  outline and no glow. An invalid field keeps its red border.
+- Buttons, links, tabs and checkboxes show a 2px neutral ring after keyboard use.
+- A field has one visible focus indicator. Native selects fill the entire field.
+  Search boxes, model pickers and the chat composer change the outer border
+  when their text control is focused. Moving to a nested action such as Attach
+  moves the focus indicator to that action. Invalid fields keep their red border.
 - The Note and the Session title show no box. The caret is their focus sign.
 
 ## Components
@@ -60,8 +68,8 @@ are the next ones to extract; until then, copy the named pattern exactly.
 | Labelled field | `Field` in `components/Field.tsx`: a label above the control, with an optional `hint` linked by `aria-describedby` | Shared |
 | Select | Native `<select>` inside a `Field`. The shared chevron is applied globally | Shared |
 | Tabs | `role="tablist"` with `role="tab"` buttons and `aria-selected` | Pattern, to extract as `Tabs` |
-| Small status label | `Badge` in `components/Badge.tsx`: a quiet pill for a short fact such as a format, a timebox or a state | Shared |
-| One choice from a few, or none | `Segmented` in `components/Segmented.tsx`: toggle buttons on a sunken track with `aria-pressed`. `allowDeselect` lets the pressed option be pressed again to clear it; a `tone` (`success`, `danger`, `warning`) colours a pressed result. Used by the theme setting, test run results and the Write \| Generate switch of a new draft, shown only when an AI provider is ready | Shared |
+| Small status label | `Badge` in `components/Badge.tsx`: plain inline text for format, timebox or state | Shared |
+| One choice from a few, or none | `Segmented` in `components/Segmented.tsx`: toggle buttons with `aria-pressed` and a soft fill on the selected option. `allowDeselect` lets the pressed option be pressed again to clear it; a `tone` (`success`, `danger`, `warning`, `ai`) colours a pressed option. Used by the theme setting, test run results and the Write \| Generate switch of a new draft, shown only when an AI provider is ready | Shared |
 
 ## Editor
 
@@ -76,12 +84,11 @@ are the next ones to extract; until then, copy the named pattern exactly.
   is offered, since every other block would split the table, and in a code
   block `/` is plain text. Image opens the toolbar's upload flow, so it is
   offered only where the toolbar can upload.
-- **Panels.** A panel is a callout block: a tinted surface, a 3px edge in its
-  kind's colour and its kind as a small label (Note, Info, Success, Warning,
+- **Panels.** A panel uses a tinted surface and a short label (Note, Info, Success, Warning,
   Error). Colour keeps its meaning: success, warning and error use the result
   colours, info uses the accent tint and note stays neutral. The label is
   decoration; the panel has role `note` and a name such as "Warning panel".
-  `check:contrast` checks text, label and edge on every panel surface in both
+  `check:contrast` checks text and label on every panel surface in both
   themes.
 
 ## Adding a screen

@@ -220,7 +220,7 @@ function TestRunCaseRow({ onAskAi, editsBlocked, testCase, group, finding, logEv
         <TestRunNotes testCase={testCase} readOnly={editsBlocked} onChange={(patch, imageRead) => onChangeCase(id, patch, imageRead)} />
         {finding}
         {logEvidence}
-        {onAskAi ? <ActionButton variant="quiet" icon={Sparkles} aria-label={`Ask AI about this case: ${title}`} onClick={onAskAi}>Ask AI about this case</ActionButton> : null}
+        {onAskAi ? <ActionButton variant="quiet" className="ask-ai-trigger" icon={Sparkles} aria-label={`Ask AI about this case: ${title}`} onClick={onAskAi}>Ask AI about this case</ActionButton> : null}
       </div>
       {document ? (
         <div className="test-run-case-body">

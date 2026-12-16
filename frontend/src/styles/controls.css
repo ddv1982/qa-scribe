@@ -1,7 +1,7 @@
 .action-button {
   --action-text: var(--text-primary);
-  --action-fill: var(--surface-raised);
-  --action-hover-fill: var(--surface-sunken);
+  --action-fill: var(--surface-tint);
+  --action-hover-fill: var(--surface-selected);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9,7 +9,7 @@
   gap: var(--space-2);
   min-height: var(--control-lg);
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-default);
+  border: 0;
   border-radius: var(--radius-md);
   font-weight: 500;
   line-height: var(--leading-normal);
@@ -23,7 +23,6 @@
   --action-text: var(--action-primary-text);
   --action-fill: var(--action-primary-fill);
   --action-hover-fill: var(--action-primary-hover);
-  border-color: transparent;
   font-weight: 600;
 }
 
@@ -31,7 +30,7 @@
 .action-button--destructive-quiet {
   --action-text: var(--text-secondary);
   --action-fill: transparent;
-  border-color: transparent;
+  --action-hover-fill: var(--surface-tint);
 }
 
 .action-button--destructive-quiet {
@@ -43,20 +42,20 @@
   --action-text: var(--on-accent);
   --action-fill: var(--danger);
   --action-hover-fill: var(--action-danger-hover);
-  border-color: transparent;
   font-weight: 600;
 }
 
 .action-button:enabled:hover { background: var(--action-hover-fill); }
-/* An Ask AI trigger whose panel is open reads as selected (R3). */
+
+.ask-ai-trigger svg,
+.ai-action svg,
+.segmented-option--ai svg { color: var(--ai); }
+
 .ask-ai-trigger[aria-expanded="true"] {
-  --action-text: var(--accent);
-  --action-fill: var(--accent-tint);
-  --action-hover-fill: var(--accent-tint);
-  border-color: var(--accent-border);
+  --action-text: var(--ai);
+  --action-fill: var(--ai-tint);
+  --action-hover-fill: var(--ai-tint);
 }
-.ask-ai-trigger[aria-expanded="true"]:enabled:hover { border-color: var(--accent-border); }
-.action-button--secondary:enabled:hover { border-color: var(--border-strong); }
 
 /* Disabled is a dimmed version of the same control, never a different grey one (F12).
    A busy button keeps full strength so its spinner reads as progress. */
@@ -82,10 +81,10 @@
 .action-button--icon-only { width: var(--control-lg); padding: 0; }
 .action-button--icon-only.action-button--compact { width: var(--control-md); }
 
-/* Hover message (`tooltip` on ActionButton): a small label below the button, after a short wait on hover,
+/* Shared tooltip on actions and toolbar controls, after a short wait on hover,
    at once on keyboard focus or while forced open. Decoration only; the accessible name is the label. */
-.action-button[data-tooltip] { position: relative; }
-.action-button[data-tooltip]::after {
+[data-tooltip] { position: relative; }
+[data-tooltip]::after {
   position: absolute;
   top: calc(100% + var(--space-1));
   left: 50%;
@@ -93,9 +92,8 @@
   padding: var(--space-1) var(--space-2);
   color: var(--text-primary);
   background: var(--surface-overlay);
-  border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   content: attr(data-tooltip);
   font-size: var(--font-size-xs);
   font-weight: 500;
@@ -107,17 +105,19 @@
   transform: translateX(-50%);
   transition: opacity var(--duration-fast) var(--ease-out), visibility 0s linear var(--duration-fast);
 }
-.action-button[data-tooltip-align="end"]::after { left: auto; right: 0; transform: none; }
-.action-button[data-tooltip-align="start"]::after { left: 0; transform: none; }
-.action-button[data-tooltip]:hover::after,
-:root:not([data-input-modality="pointer"]) .action-button[data-tooltip]:focus-visible::after,
-.action-button[data-tooltip][data-tooltip-open]::after {
+/* Hidden hints must not widen a wrapping toolbar. */
+.toolbar-button[data-tooltip]:not(:hover, :focus-visible)::after { content: none; }
+[data-tooltip-align="end"]::after { left: auto; right: 0; transform: none; }
+[data-tooltip-align="start"]::after { left: 0; transform: none; }
+[data-tooltip]:hover::after,
+:root:not([data-input-modality="pointer"]) [data-tooltip]:focus-visible::after,
+[data-tooltip][data-tooltip-open]::after {
   opacity: 1;
   visibility: visible;
   transition-delay: var(--delay-tooltip);
 }
-:root:not([data-input-modality="pointer"]) .action-button[data-tooltip]:focus-visible::after,
-.action-button[data-tooltip][data-tooltip-open]::after { transition-delay: 0s; }
+:root:not([data-input-modality="pointer"]) [data-tooltip]:focus-visible::after,
+[data-tooltip][data-tooltip-open]::after { transition-delay: 0s; }
 
 /* Copy (CopyControls, CopyButton): quiet icons kept together, green while they say Copied. */
 .copy-controls {
@@ -133,7 +133,7 @@
 .pending-change-discard { margin-right: auto; }
 
 @media (pointer: coarse) {
-  .action-button { min-width: 44px; min-height: 44px; }
+  .action-button { min-width: var(--control-touch); min-height: var(--control-touch); }
 }
 
 .attachment-cleanup-warning {
@@ -143,9 +143,8 @@
   gap: var(--space-2) var(--space-3);
   margin: var(--space-3) var(--space-5) 0;
   padding: var(--space-3);
-  color: var(--text-secondary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  background: var(--warning-tint);
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
@@ -154,12 +153,11 @@
 
 /* The Generate setup in a new draft keeps its controls' own look (checkboxes, the model search), as in the dialog. */
 .editable-record input:where(:not(.creation-generate input)),
-.template-field textarea,
 .settings-grid textarea {
   width: 100%;
   color: var(--text-primary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
+  background: var(--surface-control);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   outline: 0;
 }
@@ -187,14 +185,14 @@
 .field :is(input, select, textarea) {
   width: 100%;
   color: var(--text-primary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
+  background: var(--surface-control);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
 
 .field :is(input, select) {
   height: var(--control-lg);
-  padding: 0 var(--space-3);
+  padding-inline: var(--space-3);
 }
 
 .field textarea {
@@ -203,24 +201,62 @@
   line-height: var(--leading-normal);
 }
 
-
 #note-summary-unavailable { margin: 0; text-align: center; }
 
-/* The Note and the Session title read as a page, so the caret is their only focus sign. A record
-   editor sits in a bordered field, which firms up its border like every other text field. */
-.session-title-input:focus,
-.rich-editor[contenteditable="true"]:focus-visible {
-  outline: none;
-  box-shadow: none;
+/* Search, model and chat controls draw focus on the frame around the editable area.
+   Moving to a nested action such as Attach leaves only that button's keyboard ring. */
+.global-search,
+.collection-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-3);
+  color: var(--text-tertiary);
+  background: var(--surface-control);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
 }
-.rich-record-editor-field:not(.rich-record-preview-field):focus-within {
+
+.global-search { background: var(--surface-tint); }
+
+:is(.global-search, .collection-search) input {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+}
+
+:is(.global-search, .collection-search, .collection-sort, .model-combobox-control, .chat-compose-box):has(> :is(input, select, textarea):focus),
+:is(.rich-record-editor-field, .test-run-notes-editor):has(.rich-editor[contenteditable="true"]:focus) {
   border-color: var(--field-focus-border);
+  background-color: var(--field-focus-surface);
 }
+
+.collection-sort select:focus,
+.field :is(input, select, textarea):focus,
+.settings-grid textarea:focus,
+.record-title-row > input:focus {
+  background-color: var(--field-focus-surface);
+}
+
+.rich-editor[contenteditable="true"]:focus-visible { outline: none; }
+
+@media (forced-colors: active) {
+  :is(.action-button, .segmented-option, .preflight-choice) { border: 1px solid ButtonText; }
+  :is(.segmented-option, .preflight-choice)[aria-pressed="true"] { border-color: Highlight; }
+  :is(.global-search, .collection-search, .collection-sort, .model-combobox-control, .chat-compose-box):has(> :is(input, select, textarea):focus),
+  :root .field :is(input, select, textarea):focus { outline: 2px solid Highlight; }
+}
+
 .field-error { color: var(--danger); font-size: var(--font-size-sm); }
 @media (pointer: coarse) {
-  :is(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .preflight-toggle-grid label) {
-    min-height: 44px;
-    min-width: 44px;
+  :is(button, select, .model-combobox-control, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .preflight-toggle-grid label) {
+    min-height: var(--control-touch);
+    min-width: var(--control-touch);
   }
 }
 
@@ -232,6 +268,7 @@ details[open] > summary > .disclosure-chevron { transform: rotate(90deg); }
 
 /* Selects (R7): every native select draws the same lucide chevron instead of the engine's own arrow. */
 select:not([multiple]) {
+  text-overflow: ellipsis;
   appearance: none;
   -webkit-appearance: none;
   padding-right: calc(var(--space-2) + 20px);
@@ -248,55 +285,57 @@ summary:has(> .disclosure-chevron) { display: flex; align-items: center; gap: 6p
 .badge {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
-  padding: 0 var(--space-2);
+  min-width: 0;
   color: var(--text-secondary);
-  /* Translucent so badges stay readable on the highlighted list row in both themes. */
-  background: var(--surface-tint);
-  border-radius: var(--radius-full);
+  font-weight: 500;
   font-size: var(--font-size-sm);
   white-space: nowrap;
 }
 
-/* Segmented (components/Segmented.tsx): toggle buttons on a sunken track; the pressed one is a raised
-   pill, or carries its result colour when it has a tone. */
-.segmented {
+/* Toggle groups share spacing with library tabs. Only the active option has a fill. */
+.segmented,
+.segmented-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   width: fit-content;
   max-width: 100%;
   gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
 }
 
-.segmented-option {
+.segmented-option,
+.segmented-tabs button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: var(--control-sm);
+  min-height: var(--control-sm);
   padding: 0 var(--space-3);
   color: var(--text-secondary);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   font-weight: 500;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .segmented-option:disabled { cursor: not-allowed; opacity: 0.5; }
 
+.segmented-option:enabled:not([aria-pressed="true"]):hover,
+.segmented-tabs button:not(.active):hover {
+  background: var(--surface-tint);
+  color: var(--text-primary);
+}
+
+.segmented-tabs button.active,
 .segmented-option[aria-pressed="true"] {
   color: var(--text-primary);
   font-weight: 600;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+  background: var(--surface-selected);
 }
 
-.segmented-option--success[aria-pressed="true"] { color: var(--success); background: var(--success-tint); box-shadow: none; }
-.segmented-option--danger[aria-pressed="true"] { color: var(--danger); background: var(--danger-tint); box-shadow: none; }
-.segmented-option--warning[aria-pressed="true"] { color: var(--warning); background: var(--warning-tint); box-shadow: none; }
+.segmented-option--ai[aria-pressed="true"] { color: var(--ai); background: var(--ai-tint); }
+.segmented-option--success[aria-pressed="true"] { color: var(--success); background: var(--success-tint); }
+.segmented-option--danger[aria-pressed="true"] { color: var(--danger); background: var(--danger-tint); }
+.segmented-option--warning[aria-pressed="true"] { color: var(--warning); background: var(--warning-tint); }

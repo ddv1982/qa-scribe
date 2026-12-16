@@ -5,7 +5,7 @@ export type SegmentedOption<T extends string> = {
   label: string
   icon?: LucideIcon
   /** A pressed option with a tone shows a result colour instead of the raised pill. */
-  tone?: 'success' | 'danger' | 'warning'
+  tone?: 'success' | 'danger' | 'warning' | 'ai'
 }
 
 /**

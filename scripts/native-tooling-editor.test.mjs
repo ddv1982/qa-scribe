@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, readlinkSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, readlinkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -18,7 +18,7 @@ const edit = (root, file, change) => {
 }
 
 function fixture(t) {
-  const directory = mkdtempSync(join(tmpdir(), 'native-editor-'))
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'native-editor-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const root = join(directory, 'checkout')
   for (const [name, settings] of Object.entries(layouts)) {

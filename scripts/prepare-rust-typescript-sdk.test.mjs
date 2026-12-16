@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
@@ -9,7 +9,7 @@ import { prepareRustSdk } from './prepare-rust-typescript-sdk.mjs'
 const write = (file, value) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value)) }
 const edit = (file, change) => { const value = JSON.parse(readFileSync(file)); change(value); write(file, value) }
 function fixture(t, host = { platform: 'linux', arch: 'x64' }, nested = false) {
-  const root = mkdtempSync(join(tmpdir(), 'rust-sdk-'))
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'rust-sdk-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const frontend = join(root, 'frontend'); const modules = join(frontend, 'node_modules'); const tuple = `${host.platform}-${host.arch}`
   const umbrella = join(modules, nested ? '.bun/tsc-rs@0.8.0/node_modules/tsc-rs' : 'tsc-rs')

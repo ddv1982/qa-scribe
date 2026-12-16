@@ -30,7 +30,7 @@ export function AppRail({ c, commandById, onOpenCommands }: {
           <span className="brand-mark"><BrandMark size={20} /></span>
           <strong>QA Scribe</strong>
         </div>
-        <button className="command-palette-trigger" type="button" aria-label="Open command palette" title="Search and commands" onClick={onOpenCommands}>
+        <button className="command-palette-trigger" type="button" aria-label="Open command palette" data-tooltip="Search and commands" data-tooltip-align="end" onClick={onOpenCommands}>
           <kbd>{primaryShortcutLabel('k')}</kbd>
         </button>
       </div>

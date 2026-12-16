@@ -62,8 +62,19 @@ function ratio(fg, bg) {
 
 // [foreground token, background token, minimum ratio]
 const PAIRS = [
-  ['text-primary', 'surface-base', 4.5],
-  ['accent', 'action-danger-tint', 3],
+  ['ai', 'ai-tint', 4.5],
+  ['text-primary', 'ai-tint', 4.5],
+  ['text-secondary', 'ai-tint', 4.5],
+  ['danger', 'field-focus-surface', 4.5],
+  ['focus-ring', 'field-focus-surface', 3],
+  ['focus-ring', 'ai-tint', 3],
+  ['text-primary', 'surface-control', 4.5],
+  ['text-secondary', 'surface-control', 4.5],
+  ['text-tertiary', 'surface-control', 4.5],
+  ['text-primary', 'field-focus-surface', 4.5],
+  ['text-tertiary', 'field-focus-surface', 4.5],
+  ['field-focus-border', 'field-focus-surface', 3],
+  ['focus-ring', 'action-danger-tint', 3],
   ['text-primary', 'surface-base', 4.5],
   ['text-primary', 'surface-panel', 4.5],
   ['text-primary', 'surface-raised', 4.5],
@@ -80,10 +91,6 @@ const PAIRS = [
   ['text-tertiary', 'surface-raised', 4.5],
   ['text-tertiary', 'surface-sunken', 4.5],
   ['text-tertiary', 'surface-overlay', 4.5],
-  ['accent', 'surface-raised', 4.5], // accent-as-text (rail counts, eyebrows)
-  ['accent', 'surface-panel', 4.5],
-  ['accent', 'surface-sunken', 4.5],
-  ['accent', 'surface-base', 3.0], // focus ring vs page background
   ['success', 'surface-raised', 4.5],
   ['warning', 'surface-raised', 4.5],
   ['danger', 'surface-raised', 4.5],
@@ -96,14 +103,16 @@ const PAIRS = [
   ['action-primary-text', 'action-primary-hover', 4.5],
   ['on-accent', 'action-danger-hover', 4.5],
   ['danger', 'action-danger-tint', 4.5],
-  // Panel text, label and edge on each panel kind's surface.
+  // Panel text and label on each panel surface.
   ...['note', 'info', 'success', 'warning', 'error'].flatMap((kind) => [
     ['text-primary', `panel-${kind}-surface`, 4.5],
     [`panel-${kind}-label`, `panel-${kind}-surface`, 4.5],
-    [`panel-${kind}-border`, `panel-${kind}-surface`, 3],
   ]),
-  ...['surface-base', 'surface-panel', 'surface-raised', 'surface-sunken', 'surface-overlay'].flatMap((surface) => [
-    ['accent', surface, 3],
+  ...['surface-base', 'surface-panel', 'surface-raised', 'surface-sunken', 'surface-overlay', 'surface-control'].flatMap((surface) => [
+    ['accent', surface, 4.5],
+    ['ai', surface, 4.5],
+    ['field-focus-border', surface, 3],
+    ['focus-ring', surface, 3],
     ['danger', surface, 4.5],
     ['success', surface, 4.5],
   ]),

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 import process from 'node:process'
-import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { waitForFile } from '../chat-authorization-common.mjs'
 import { modelManagementEnabled, modelManagementFixture } from '../model-management-provider.mjs'
 import { codexAppServer } from '../chat-authorization-codex.mjs'
 
@@ -50,23 +51,6 @@ function reserveInvocation(controlDirectory) {
     }
   }
   throw new Error('Codex fixture exceeded its coordinated invocation limit')
-}
-
-function waitForFile(path) {
-  if (existsSync(path)) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    const watcher = watch(dirname(path), () => {
-      if (existsSync(path)) {
-        watcher.close()
-        resolve()
-      }
-    })
-    watcher.on('error', reject)
-    if (existsSync(path)) {
-      watcher.close()
-      resolve()
-    }
-  })
 }
 
 // Generate turns off every enabled MCP server; the fixture reports one.

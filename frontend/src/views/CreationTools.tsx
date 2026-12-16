@@ -8,7 +8,7 @@ import { CreationPanelToggle } from './CreationNotePanel'
 import type { CreationIntent, CreationMode } from '../app/creationIntent'
 import type { AppController } from '../app/useAppController'
 
-const creationModes = [{ value: 'write', label: 'Write', icon: PenLine }, { value: 'generate', label: 'Generate', icon: Sparkles }] satisfies ReadonlyArray<SegmentedOption<CreationMode>>
+const creationModes = [{ value: 'write', label: 'Write', icon: PenLine }, { value: 'generate', label: 'Generate', icon: Sparkles, tone: 'ai' }] satisfies ReadonlyArray<SegmentedOption<CreationMode>>
 
 /** The panel beside the draft: what it shows, whether it is open, and its toggle. */
 export type CreationPanel = { label: string; open: boolean; onToggle: () => void }

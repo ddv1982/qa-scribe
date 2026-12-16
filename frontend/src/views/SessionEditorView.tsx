@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ClipboardList, FileText, Loader2, MessageSquare, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ClipboardList, FileText, Loader2, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import type { ClipboardSnapshot, CopyState } from '../app/copyActions'
 import { RecordCreationActions, type RecordCreationCommands } from './RecordCreationActions'
 import { CopyControls } from './RichRecordView'
@@ -198,10 +198,10 @@ export function SessionEditorView({
         <div className="ai-action-buttons">
           <RecordCreationActions commands={creationCommands.finding} secondary />
           <RecordCreationActions commands={creationCommands.testware} secondary />
-          {onSetSessionMode ? <ActionButton variant="secondary" className="ask-ai-trigger" icon={MessageSquare}
+          {onSetSessionMode ? <ActionButton variant="secondary" className="ask-ai-trigger" icon={Sparkles}
             aria-expanded={sessionMode === 'chat'} aria-controls="notes-ask-ai"
             onClick={() => { onSetSessionMode('chat'); document.querySelector<HTMLTextAreaElement>('#notes-ask-ai textarea:not(:disabled)')?.focus({ preventScroll: true }) }}>Ask AI</ActionButton> : null}
-          <ActionButton variant="secondary" type="button" icon={Sparkles} loading={busyAction === 'ai-summary' || summaryPending}
+          <ActionButton variant="secondary" className="ai-action" type="button" icon={Sparkles} loading={busyAction === 'ai-summary' || summaryPending}
             aria-describedby={!activeProviderAvailable ? "note-summary-unavailable" : undefined} disabled={isBusy || !noteIsReady || !activeProviderAvailable} onClick={() => void onAiAction('summary')}>
             {summaryPending ? 'Summarizing' : 'Summarize'}
           </ActionButton>
