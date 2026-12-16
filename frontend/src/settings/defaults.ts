@@ -60,7 +60,7 @@ export function effectiveSelection(
   const model = modelOverride ?? provider?.defaultSnapshot.model.value ?? 'CLI resolves at run time'
   const descriptor = provider?.models.find((candidate) => candidate.id === model)
   const modelRecommendation = descriptor?.defaultReasoningEffort
-    ?? (model === provider?.defaultSnapshot.model.value ? provider.defaultSnapshot.reasoningEffort.recommendedValue : null)
+    ?? (model === provider?.defaultSnapshot.model.value ? provider.defaultSnapshot.reasoningEffort.recommendedValue ?? null : null)
   const reasoning = reasoningOverride === 'model-recommended'
     ? modelRecommendation
     : reasoningOverride ?? provider?.defaultSnapshot.reasoningEffort.value ?? null

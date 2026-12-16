@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import { draftFixture, findingFixture } from '../test/fixtures'
 import { getTauriMock } from './useAppController.testHarness'
+import { isDraftRecord } from './recordActions.coordination'
 import { createRecordPersistence, type RecordPersistenceContext } from './recordPersistence'
 import { recordStorage, type RecordKind } from './recordSaveGuards.storage.testSupport'
 
@@ -12,8 +13,8 @@ export function createOwnerBoundary(kind: RecordKind) {
   const ctx: RecordPersistenceContext = {
     session: { activeSessionIdRef: { current: record.sessionId } },
     records: {
-      draftsRef: { current: 'aiRunId' in record && 'aiRunId' in second ? [record, second] : [] }, findingsRef: { current: !('aiRunId' in record) && !('aiRunId' in second) ? [record, second] : [] },
-      savedDraftsRef: { current: 'aiRunId' in record && 'aiRunId' in second ? [record, second] : [] }, savedFindingsRef: { current: !('aiRunId' in record) && !('aiRunId' in second) ? [record, second] : [] },
+      draftsRef: { current: isDraftRecord(record) && isDraftRecord(second) ? [record, second] : [] }, findingsRef: { current: !isDraftRecord(record) && !isDraftRecord(second) ? [record, second] : [] },
+      savedDraftsRef: { current: isDraftRecord(record) && isDraftRecord(second) ? [record, second] : [] }, savedFindingsRef: { current: !isDraftRecord(record) && !isDraftRecord(second) ? [record, second] : [] },
       dirtyDraftIdsRef: { current: new Set(kind === 'draft' ? [record.id] : []) }, dirtyFindingIdsRef: { current: new Set(kind === 'finding' ? [record.id] : []) },
       setDrafts: next => { ctx.records.draftsRef.current = typeof next === 'function' ? next(ctx.records.draftsRef.current) : next },
       setFindings: next => { ctx.records.findingsRef.current = typeof next === 'function' ? next(ctx.records.findingsRef.current) : next },

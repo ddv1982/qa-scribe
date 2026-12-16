@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf};
 
-use chrono::{Duration, TimeZone, Utc};
+use jiff::{SignedDuration, Timestamp};
 use qa_scribe_core::storage::Database;
 use rusqlite::{OptionalExtension, params};
 use serde_json::json;
@@ -25,10 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = Database::open(&path)?;
     let active_session_id = format!("session-{:04}", SESSION_COUNT - 1);
     let active_entry_id = format!("entry-{:04}", SESSION_COUNT - 1);
-    let base = Utc
-        .with_ymd_and_hms(2026, 1, 1, 0, 0, 0)
-        .single()
-        .ok_or("fixture base timestamp is invalid")?;
+    let base: Timestamp = "2026-01-01T00:00:00Z".parse()?;
     let regular_body = "<p>Deterministic startup fixture note.</p>";
     let large_body = format!("<p>{}</p>", "Large active Note Entry. ".repeat(3_200));
     let record_body = format!("<p>{}</p>", "Deterministic generated content. ".repeat(32));
@@ -37,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for index in 0..SESSION_COUNT {
             let session_id = format!("session-{index:04}");
             let entry_id = format!("entry-{index:04}");
-            let timestamp = (base + Duration::seconds(index as i64)).to_rfc3339();
+            let timestamp = (base + SignedDuration::from_secs(index as i64)).to_string();
             tx.execute(
                 "INSERT INTO sessions (
                     id, title, session_context, objective_notes, environment, build_version,
@@ -68,7 +65,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         for index in 0..AI_RUN_COUNT {
-            let timestamp = (base + Duration::seconds((SESSION_COUNT + index) as i64)).to_rfc3339();
+            let timestamp =
+                (base + SignedDuration::from_secs((SESSION_COUNT + index) as i64)).to_string();
             tx.execute(
                 "INSERT INTO ai_runs (
                     id, session_id, generation_context_id, provider, model, reasoning_effort,
@@ -80,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         for index in 0..ACTIVE_DRAFT_COUNT {
-            let timestamp = (base + Duration::seconds((4_000 + index) as i64)).to_rfc3339();
+            let timestamp = (base + SignedDuration::from_secs((4_000 + index) as i64)).to_string();
             tx.execute(
                 "INSERT INTO drafts (
                     id, session_id, ai_run_id, kind, title, body, body_json, body_format,
@@ -98,7 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         for index in 0..ACTIVE_FINDING_COUNT {
-            let timestamp = (base + Duration::seconds((5_000 + index) as i64)).to_rfc3339();
+            let timestamp = (base + SignedDuration::from_secs((5_000 + index) as i64)).to_string();
             tx.execute(
                 "INSERT INTO findings (
                     id, session_id, title, body, body_json, body_format, kind, metadata_json,

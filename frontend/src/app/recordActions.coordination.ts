@@ -12,6 +12,10 @@ import type { RecordPersistenceContext } from './recordPersistence'
 
 export type RecordAttachmentOwner = { kind: 'draft' | 'finding'; id: string }
 
+export function isDraftRecord(record: Draft | Finding): record is Draft {
+  return record.kind === 'testware' || record.kind === 'session_report'
+}
+
 export type BoundProposalStage = EditorStage & { origin: StageOrigin }
 
 type EditorWriteBase = Pick<RecordWriteGuard, 'sessionId' | 'expectedStoredBase'>
@@ -216,7 +220,7 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
   function adoptConflict(cause: unknown, stageOrigin?: StageOrigin): boolean {
     if (!(cause instanceof RecordWriteConflict)) return false
     const record = cause.current
-    const isDraft = 'aiRunId' in record
+    const isDraft = isDraftRecord(record)
     const kind = isDraft ? 'draft' : 'finding'
     const records = isDraft ? ctx.records.draftsRef.current : ctx.records.findingsRef.current
     const isActiveSession = ctx.session.activeSessionIdRef.current === record.sessionId
@@ -226,7 +230,7 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
         : 'A Save from another Session reported a conflict. Reopen its Session to review the latest saved record.')
       return true
     }
-    if (isDraft) {
+    if (isDraftRecord(record)) {
       ctx.records.savedDraftsRef.current = replaceRecord(ctx.records.savedDraftsRef.current, record)
       ctx.records.dirtyDraftIdsRef.current.add(record.id)
     } else {

@@ -4,6 +4,7 @@ import type { Draft, DraftPatch, Finding, FindingPatch, RecordWriteGuard } from 
 import { draftFixture, findingFixture } from '../test/fixtures'
 import { richEditorDocumentFromPlainText, richEditorDocumentFromStoredBody, richEditorDocumentToStoredBody } from '../editor/editorDocument'
 import { cleanupControllerTest, deferred, getTauriMock, setupControllerTest } from './controllerMock.testHarness'
+import { isDraftRecord } from './recordActions.coordination'
 import { createRecordPersistence, type RecordPersistenceContext } from './recordPersistence'
 import { editorValue, recordWriteGuard, RecordWriteConflict } from './recordWriteGuards'
 
@@ -37,7 +38,7 @@ function subject(kind: Kind) {
     materializeInlineImages: async document => ({ document, importedAttachmentIds: [] }),
     cleanupMaterializedAttachments: cleanup,
   }
-  if ('aiRunId' in a) {
+  if (isDraftRecord(a)) {
     ctx.records.draftsRef.current = [a]; ctx.records.savedDraftsRef.current = [a]; ctx.records.dirtyDraftIdsRef = dirty
   } else {
     ctx.records.findingsRef.current = [a]; ctx.records.savedFindingsRef.current = [a]; ctx.records.dirtyFindingIdsRef = dirty
@@ -47,17 +48,17 @@ function subject(kind: Kind) {
   const key = `${kind}:${a.id}`
   const intents = kind === 'finding' ? c.findingIntents : c.draftIntents
   function install(row: Row) {
-    if ('aiRunId' in row) ctx.records.draftsRef.current = [row]
+    if (isDraftRecord(row)) ctx.records.draftsRef.current = [row]
     else ctx.records.findingsRef.current = [row]
     dirty.current.add(row.id)
   }
   function installSaved(row: Row) {
-    if ('aiRunId' in row) ctx.records.savedDraftsRef.current = [row]
+    if (isDraftRecord(row)) ctx.records.savedDraftsRef.current = [row]
     else ctx.records.savedFindingsRef.current = [row]
   }
   function reserve(operation: 'save' | 'discard' | 'canonicalize' | 'delete', restore: Row | null = null) {
-    if (kind === 'finding') return c.reserveFindingIntent(a.id, operation, restore && !('aiRunId' in restore) ? restore : null)
-    return c.reserveDraftIntent(a.id, operation, restore && 'aiRunId' in restore ? restore : null)
+    if (kind === 'finding') return c.reserveFindingIntent(a.id, operation, restore && !isDraftRecord(restore) ? restore : null)
+    return c.reserveDraftIntent(a.id, operation, restore && isDraftRecord(restore) ? restore : null)
   }
   async function write(_id: string, patch: Patch, guard: RecordWriteGuard) {
     const base = await recordWriteGuard(stored, table)
@@ -72,8 +73,8 @@ function subject(kind: Kind) {
   command.mockImplementation(write)
   const reconcile = () => kind === 'finding' ? c.reconcileFindingIntent(a.id) : c.reconcileDraftIntent(a.id)
   const save = () => kind === 'finding' ? persistence.findings.persistFinding(ctx.records.findingsRef.current[0]) : persistence.drafts.persistDraft(ctx.records.draftsRef.current[0])
-  const canonicalize = (row: Row) => 'aiRunId' in row ? persistence.drafts.canonicalizeGeneratedDraft(row, row) : persistence.findings.canonicalizeGeneratedFinding(row, row)
-  const confirm = (row: Row, guard: RecordWriteGuard, generation: number) => 'aiRunId' in row
+  const canonicalize = (row: Row) => isDraftRecord(row) ? persistence.drafts.canonicalizeGeneratedDraft(row, row) : persistence.findings.canonicalizeGeneratedFinding(row, row)
+  const confirm = (row: Row, guard: RecordWriteGuard, generation: number) => isDraftRecord(row)
     ? c.confirmedWrite({ record: row, kind: 'draft', guard, generation })
     : c.confirmedWrite({ record: row, kind: 'finding', guard, generation })
   const local = () => kind === 'finding' ? ctx.records.findingsRef.current[0] : ctx.records.draftsRef.current[0]

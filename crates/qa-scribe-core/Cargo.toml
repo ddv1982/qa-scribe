@@ -14,7 +14,7 @@ path = "tests/integration.rs"
 [dependencies]
 image.workspace = true
 base64.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 dom_query = { version = "=0.30.0", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
 rusqlite.workspace = true

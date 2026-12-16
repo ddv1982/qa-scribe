@@ -11,7 +11,7 @@ export type FindingMetadata = {
 const severities = new Set<FindingSeverity>(['unspecified', 'low', 'medium', 'high', 'critical'])
 const statuses = new Set<FindingStatus>(['open', 'in_progress', 'resolved', 'closed'])
 
-export function parseFindingMetadata(value: string | null): FindingMetadata {
+export function parseFindingMetadata(value: string | null | undefined): FindingMetadata {
   const parsed = parseObject(value)
   const severity = typeof parsed.severity === 'string' && severities.has(parsed.severity as FindingSeverity)
     ? parsed.severity as FindingSeverity
@@ -28,7 +28,7 @@ export function parseFindingMetadata(value: string | null): FindingMetadata {
 }
 
 export function updateFindingMetadata(
-  current: string | null,
+  current: string | null | undefined,
   patch: Partial<FindingMetadata>,
 ): string | null {
   const source = parseObject(current)
@@ -50,7 +50,7 @@ export function findingStatusLabel(value: FindingStatus): string {
   return `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 }
 
-function parseObject(value: string | null): Record<string, string> {
+function parseObject(value: string | null | undefined): Record<string, string> {
   if (!value) return {}
   try {
     const parsed: unknown = JSON.parse(value)

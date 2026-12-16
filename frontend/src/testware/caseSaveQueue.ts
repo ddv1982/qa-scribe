@@ -205,5 +205,5 @@ export class CaseSaveQueue {
 }
 
 function valueOf(testCase: TestRunCase): CaseValue {
-  return { result: testCase.result, remark: testCase.remark }
+  return { result: testCase.result, remark: testCase.remark ?? null }
 }

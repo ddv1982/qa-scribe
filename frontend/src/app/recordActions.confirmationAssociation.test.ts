@@ -1,7 +1,7 @@
 import { stageOrigin } from './proposalStage.testSupport'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { draftFixture, findingFixture } from '../test/fixtures'
-import { createRecordActionCoordination } from './recordActions.coordination'
+import { createRecordActionCoordination, isDraftRecord } from './recordActions.coordination'
 import type { RecordPersistenceContext } from './recordPersistence'
 import { editorValue, recordWriteGuard } from './recordWriteGuards'
 import { cleanupControllerTest, deferred, setupControllerTest } from './controllerMock.testHarness'
@@ -31,16 +31,16 @@ async function subject(kind: Kind, superseded = false) {
     cleanupMaterializedAttachments: async () => true,
   }
   const c = createRecordActionCoordination(ctx)
-  const generation = 'aiRunId' in a ? c.reserveDraftIntent(a.id, 'save', a) : c.reserveFindingIntent(a.id, 'save', a)
+  const generation = isDraftRecord(a) ? c.reserveDraftIntent(a.id, 'save', a) : c.reserveFindingIntent(a.id, 'save', a)
   if (superseded) {
-    if ('aiRunId' in a) c.reserveDraftIntent(a.id, 'discard', a)
+    if (isDraftRecord(a)) c.reserveDraftIntent(a.id, 'discard', a)
     else c.reserveFindingIntent(a.id, 'discard', a)
   }
   c.bindStage(kind, a.id, a.sessionId, stage)
   const key = `${kind}:${a.id}`
   const source = c.latestWriteGuards.get(key)!
   const intent = kind === 'finding' ? c.findingIntents.get(a.id)! : c.draftIntents.get(a.id)!
-  const confirm = (record = b) => 'aiRunId' in record
+  const confirm = (record = b) => isDraftRecord(record)
     ? c.confirmedWrite({ record, kind: 'draft', guard: source, generation })
     : c.confirmedWrite({ record, kind: 'finding', guard: source, generation })
   return { a, b, c, ctx, key, stage, source, intent, confirmed, confirm }
@@ -184,7 +184,7 @@ it.each(kinds)('%s confirmation notifies the dispatched origin after association
   const changed = vi.fn(); s.c.subscribeChanges(changed)
   const replacement = { ...s.stage, id: 'replacement-stage', origin: { ...s.stage.origin, stageId: 'replacement-stage', proposalId: 'replacement-proposal', reference: { ...s.stage.origin.reference, draftId: 'other-conversation' } } }
   s.c.proposalStages.set(s.key, replacement)
-  if ('aiRunId' in s.b) {
+  if (isDraftRecord(s.b)) {
     const write = { record: s.b, kind: 'draft' as const, guard: s.source, generation: 1, stageOrigin: s.stage.origin }
     await s.c.confirmedWrite(write)
   } else {

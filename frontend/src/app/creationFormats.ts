@@ -51,7 +51,7 @@ export function withCreationFormatMetadata(current: string | null, format: Creat
 }
 
 /** The manual format a record was created with, read back from its metadata; null when unknown. */
-export function manualCreationFormat(current: string | null): CreationFormat | null {
+export function manualCreationFormat(current: string | null | undefined): CreationFormat | null {
   const saved = creationMetadata(current)?.[creationFormatMetadataKey] as { format?: Partial<Record<string, unknown>> } | undefined
   const format = saved?.format
   if (format?.kind === 'testware' && typeof format.outputFormat === 'string') return creationFormatForId('testware', format.outputFormat)
@@ -66,7 +66,7 @@ export function hasAuthoredCreationMetadata(current: string | null): boolean {
   return Object.keys(metadata).some(key => key !== creationFormatMetadataKey)
 }
 
-function creationMetadata(current: string | null): Record<string, unknown> | null {
+function creationMetadata(current: string | null | undefined): Record<string, unknown> | null {
   if (!current) return {}
   try {
     const value: unknown = JSON.parse(current)

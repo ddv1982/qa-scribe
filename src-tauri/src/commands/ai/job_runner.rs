@@ -27,7 +27,6 @@ pub struct StartAiActionJobResult {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn start_ai_action_job(
     app: AppHandle,
     jobs: State<'_, JobStore>,
@@ -53,7 +52,6 @@ pub fn start_ai_action_job(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_ai_action_job_status(
     jobs: State<'_, JobStore>,
     job_id: String,
@@ -68,7 +66,6 @@ pub fn get_ai_action_job_status(
 /// has lost its job map and the original invoke `Channel`. On boot it calls this
 /// to recover the survivors and re-subscribe by polling `get_ai_action_job_status`.
 #[tauri::command]
-#[specta::specta]
 pub fn list_active_ai_action_jobs(
     jobs: State<'_, JobStore>,
 ) -> Result<Vec<GenerationJobStatus>, CommandError> {
@@ -76,7 +73,6 @@ pub fn list_active_ai_action_jobs(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn cancel_ai_action_job(
     jobs: State<'_, JobStore>,
     job_id: String,

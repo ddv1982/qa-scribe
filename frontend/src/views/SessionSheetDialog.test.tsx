@@ -212,7 +212,7 @@ it('flags test cases referencing the last deleted Jira criterion and keeps it ex
   unmount()
   expect(patch.jiraSnapshot).toMatchObject({ bindings: [], retired: ['AC-1'], needsReview: [] })
   expect(reviewRows(story, patch.jiraSnapshot!, '')[0].action).toBe('skip')
-  render(<CoverageLine acceptanceCriteria={patch.acceptanceCriteria} jiraSnapshot={patch.jiraSnapshot}
+  render(<CoverageLine acceptanceCriteria={patch.acceptanceCriteria ?? null} jiraSnapshot={patch.jiraSnapshot}
     records={[{ title, body: '<p>Covers: AC-1</p>', aiRunId: 'run' }]} />)
   expect(screen.getByRole('status')).toHaveTextContent('Checkout (AC-1)')
 })

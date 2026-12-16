@@ -25,13 +25,11 @@ pub fn delete_session_with_jobs(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn list_sessions(state: State<'_, AppState>) -> Result<Vec<Session>, CommandError> {
     state.with_service(|service| service.list_sessions())
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn list_recent_sessions(
     state: State<'_, AppState>,
     limit: u32,
@@ -40,7 +38,6 @@ pub fn list_recent_sessions(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn create_session(
     state: State<'_, AppState>,
     draft: SessionDraft,
@@ -49,13 +46,11 @@ pub fn create_session(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn reopen_session(state: State<'_, AppState>, id: String) -> Result<Session, CommandError> {
     state.with_service(|service| service.reopen_session(&id))
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn open_session_note_state(
     state: State<'_, AppState>,
     id: String,
@@ -64,7 +59,6 @@ pub fn open_session_note_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn update_session(
     state: State<'_, AppState>,
     id: String,
@@ -74,7 +68,6 @@ pub fn update_session(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_session(
     app: AppHandle,
     id: String,
@@ -92,7 +85,6 @@ pub async fn delete_session(
 mod tests;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn retry_attachment_cleanup(
     app: AppHandle,
 ) -> Result<AttachmentCleanupStatus, CommandError> {

@@ -48,7 +48,6 @@ pub fn cancel_active_provider_discovery() {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_provider_status() -> ProviderStatus {
     tauri::async_runtime::spawn_blocking(provider_status_with_system_runner)
         .await
@@ -56,7 +55,6 @@ pub async fn get_provider_status() -> ProviderStatus {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn refresh_provider_status() -> ProviderStatus {
     clear_readiness_cache();
     invalidate_provider_path_cache();

@@ -1,7 +1,6 @@
 use super::*;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_chat_clipboard_image_data_url(
     app: AppHandle,
 ) -> Result<Option<String>, CommandError> {

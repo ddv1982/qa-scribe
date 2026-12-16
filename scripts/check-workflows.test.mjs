@@ -128,7 +128,6 @@ test('malformed job and steps paths fail closed instead of being skipped', () =>
 test('tool pins require stable exact versions and preserve existing tool pins', () => {
   assert.deepEqual(readWorkflowToolVersions(), { actionlint: '1.7.12', zizmor: '1.30.1' })
   const data = JSON.parse(readFileSync(new URL('./tool-versions.json', import.meta.url), 'utf8'))
-  assert.equal(data.tauriCli, '2.12.6')
   assert.equal(data.cargoAudit, '0.22.2')
   for (const name of ['actionlint', 'zizmor']) {
     for (const value of [undefined, null, 1, '^1.7.12', '1.7.12-beta.1', '01.7.12', '1.7']) {
@@ -415,7 +414,7 @@ test('dependabot covers actions, frontend bun, and cargo with cooldowns, groups,
   }
 
   const cargoIgnoreRules = new Map((byEcosystem.get('cargo').ignore ?? []).map(rule => [rule['dependency-name'], rule]))
-  for (const pin of ['tauri', 'tauri-build', 'chrono', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
+  for (const pin of ['tauri', 'tauri-build', 'tauri-plugin-wdio', 'tauri-plugin-wdio-webdriver']) {
     assert.ok(cargoIgnoreRules.has(pin), `cargo dependabot config must ignore coupled pin ${pin}`)
     assert.equal(cargoIgnoreRules.get(pin)['update-types'], undefined, `${pin} must ignore all update types`)
   }

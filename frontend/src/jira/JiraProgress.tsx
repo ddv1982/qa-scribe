@@ -22,7 +22,7 @@ function Phase({ phase }: { phase: JiraPhase }) {
   const tokens = [
     [phase.inputTokens, 'input'], [phase.outputTokens, 'output'], [phase.cacheReadTokens, 'cache read'], [phase.cacheWriteTokens, 'cache write'],
   ] as const
-  const reported = tokens.flatMap(([n, label]) => n === null ? [] : [n.toLocaleString() + ' ' + label])
+  const reported = tokens.flatMap(([n, label]) => n == null ? [] : [n.toLocaleString() + ' ' + label])
   return <li>{phase.name} · {seconds(phase.elapsedMs)}
     <small>{reported.length ? reported.join(' · ') : 'Token usage unavailable'}</small>
   </li>

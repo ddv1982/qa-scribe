@@ -1,4 +1,4 @@
-use chrono::{SecondsFormat, Utc};
+use jiff::{Timestamp, fmt::temporal::DateTimePrinter};
 use rusqlite::OptionalExtension;
 use std::time::Instant;
 use uuid::Uuid;
@@ -120,5 +120,7 @@ fn new_id() -> String {
 }
 
 fn now() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+    DateTimePrinter::new()
+        .precision(Some(3))
+        .timestamp_to_string(&Timestamp::now())
 }

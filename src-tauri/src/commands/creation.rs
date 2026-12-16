@@ -12,7 +12,6 @@ use crate::{
 };
 
 #[tauri::command]
-#[specta::specta]
 pub async fn prepare_creation_save(
     app: AppHandle,
     request: PrepareCreationSave,
@@ -25,7 +24,6 @@ pub async fn prepare_creation_save(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn commit_creation_save(
     app: AppHandle,
     request: CommitCreationSave,
@@ -38,7 +36,6 @@ pub async fn commit_creation_save(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn abort_creation_save(
     app: AppHandle,
     attempt_id: String,
@@ -51,7 +48,6 @@ pub async fn abort_creation_save(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_note_source(
     app: AppHandle,
     session_id: String,

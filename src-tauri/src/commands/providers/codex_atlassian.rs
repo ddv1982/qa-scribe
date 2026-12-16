@@ -36,13 +36,11 @@ impl Drop for SignInGuard {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_codex_atlassian_status() -> Result<CodexAtlassianStatus, String> {
     blocking(status).await
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn sign_in_codex_atlassian() -> Result<CodexAtlassianStatus, String> {
     blocking(|| {
         // One browser sign-in at a time: Settings can remount while a
@@ -58,7 +56,6 @@ pub async fn sign_in_codex_atlassian() -> Result<CodexAtlassianStatus, String> {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn sign_out_codex_atlassian() -> Result<CodexAtlassianStatus, String> {
     blocking(|| {
         run_server_command(

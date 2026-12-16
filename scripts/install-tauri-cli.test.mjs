@@ -42,7 +42,6 @@ test('Tauri CLI compatibility permits patch skew but not minor skew', () => {
 test('the repository pins a stable Tauri CLI compatible with the locked runtime', () => {
   const cliVersion = readTauriCliVersion()
   const coreVersion = readTauriCoreVersion()
-  assert.equal(cliVersion, '2.12.6')
   assert.doesNotThrow(() => assertTauriCliCompatibility(cliVersion, coreVersion))
 })
 

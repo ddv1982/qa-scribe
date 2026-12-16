@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { draftFixture, findingFixture } from '../test/fixtures'
-import { createRecordActionCoordination } from './recordActions.coordination'
+import { createRecordActionCoordination, isDraftRecord } from './recordActions.coordination'
 import type { RecordPersistenceContext } from './recordPersistence'
 import { RecordWriteConflict } from './recordWriteGuards'
 
@@ -27,10 +27,10 @@ it.each(kinds.flatMap(kind => boundaries.map(boundary => ({ kind, boundary }))))
       materializeInlineImages: vi.fn(async document => ({ document, importedAttachmentIds: [] })),
       cleanupMaterializedAttachments: vi.fn(async () => true),
     }
-    if ('aiRunId' in saved) ctx.records.savedDraftsRef.current = [saved]
+    if (isDraftRecord(saved)) ctx.records.savedDraftsRef.current = [saved]
     else ctx.records.savedFindingsRef.current = [saved]
     if (boundary !== 'unloaded' && boundary !== 'wrong-kind-row') {
-      if ('aiRunId' in row) ctx.records.draftsRef.current = [row]
+      if (isDraftRecord(row)) ctx.records.draftsRef.current = [row]
       else ctx.records.findingsRef.current = [row]
     }
     if (boundary === 'wrong-kind-row') {

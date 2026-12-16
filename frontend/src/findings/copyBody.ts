@@ -1,7 +1,7 @@
 import { prepareFindingForEditing } from './severity'
 import { parseFindingMetadata } from './metadata'
 
-export function findingCopyBody(body: string, metadataJson: string | null): string {
+export function findingCopyBody(body: string, metadataJson: string | null | undefined): string {
   const normalized = prepareFindingForEditing({ body, bodyJson: null, bodyFormat: 'html', metadataJson })
   if (normalized) { body = normalized.body; metadataJson = normalized.metadataJson }
   const severity = parseFindingMetadata(metadataJson).severity

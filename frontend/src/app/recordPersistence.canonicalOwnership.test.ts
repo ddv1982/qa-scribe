@@ -2,6 +2,7 @@ import { stageOrigin } from './proposalStage.testSupport'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
 import { cleanupControllerTest, deferred, setupControllerTest } from './controllerMock.testHarness'
+import { isDraftRecord } from './recordActions.coordination'
 import { createOwnerBoundary } from './recordSaveGuards.boundary.testSupport'
 import { editorValue, recordWriteGuard } from './recordWriteGuards'
 import type { RecordPatch } from './recordSaveGuards.storage.testSupport'
@@ -22,16 +23,16 @@ it.each((['draft', 'finding'] as const).flatMap(kind => holders.map(holder => ({
     const owner = subject.persistence.saveDirtyRecordsNow()
     await reached.promise
     const target = subject.second
-    const canonical = 'aiRunId' in target
+    const canonical = isDraftRecord(target)
       ? subject.persistence.drafts.canonicalizeGeneratedDraft({ ...target, title: 'Obsolete canonical' }, target)
       : subject.persistence.findings.canonicalizeGeneratedFinding({ ...target, title: 'Obsolete canonical' }, target)
     const coordination = subject.persistence.coordination
     const key = `${kind}:${target.id}`
     if (holder === 'intent' || holder === 'delete') {
-      if ('aiRunId' in target) coordination.reserveDraftIntent(target.id, holder === 'delete' ? 'delete' : 'discard', target)
+      if (isDraftRecord(target)) coordination.reserveDraftIntent(target.id, holder === 'delete' ? 'delete' : 'discard', target)
       else coordination.reserveFindingIntent(target.id, holder === 'delete' ? 'delete' : 'discard', target)
     } else if (holder === 'saved') {
-      if ('aiRunId' in target) subject.ctx.records.savedDraftsRef.current = [subject.ctx.records.savedDraftsRef.current[0], { ...target }]
+      if (isDraftRecord(target)) subject.ctx.records.savedDraftsRef.current = [subject.ctx.records.savedDraftsRef.current[0], { ...target }]
       else subject.ctx.records.savedFindingsRef.current = [subject.ctx.records.savedFindingsRef.current[0], { ...target }]
     } else if (holder === 'pin') {
       coordination.latestWriteGuards.set(key, await recordWriteGuard(target, kind === 'draft' ? 'drafts' : 'findings'))
@@ -67,17 +68,17 @@ it.each(['draft', 'finding'] as const)('%s absent baseline admission preserves a
   const deletedTarget = { ...pinTarget, id: 'deleted-target' }
   const foreignTarget = { ...pinTarget, id: 'foreign-target', sessionId: 'foreign-session' }
   const coordination = subject.persistence.coordination
-  if ('aiRunId' in pinTarget) subject.ctx.records.savedDraftsRef.current = [subject.ctx.records.savedDraftsRef.current[0]]
+  if (isDraftRecord(pinTarget)) subject.ctx.records.savedDraftsRef.current = [subject.ctx.records.savedDraftsRef.current[0]]
   else subject.ctx.records.savedFindingsRef.current = [subject.ctx.records.savedFindingsRef.current[0]]
   const pin = await recordWriteGuard(pinTarget, kind === 'draft' ? 'drafts' : 'findings')
   const value = editorValue(stageTarget)
   const stage = { origin: stageOrigin(kind, stageTarget.id, 'existing-stage', stageTarget.sessionId), id: 'existing-stage', before: value, after: value, storedBaseToken: pin.expectedStoredBase }
   coordination.latestWriteGuards.set(`${kind}:${pinTarget.id}`, pin)
   coordination.proposalStages.set(`${kind}:${stageTarget.id}`, stage)
-  const reserveDelete = (record: typeof pinTarget) => 'aiRunId' in record
+  const reserveDelete = (record: typeof pinTarget) => isDraftRecord(record)
     ? coordination.reserveDraftIntent(record.id, 'delete') : coordination.reserveFindingIntent(record.id, 'delete')
   reserveDelete(deletedTarget)
-  const canonicalize = (record: typeof pinTarget) => 'aiRunId' in record
+  const canonicalize = (record: typeof pinTarget) => isDraftRecord(record)
     ? subject.persistence.drafts.canonicalizeGeneratedDraft(record, record)
     : subject.persistence.findings.canonicalizeGeneratedFinding(record, record)
   const tickets = [canonicalize(pinTarget), canonicalize(stageTarget), canonicalize(deletedTarget), canonicalize(foreignTarget)]
