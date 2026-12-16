@@ -238,25 +238,13 @@ fn execute_chat_duplex(
                                     "Provider exited before the chat permission decision".into()
                                 );
                             }
-                            for _ in 0..=decision.additional {
-                                if context.control.is_cancelled() {
-                                    return Ok(None);
-                                }
-                                if context.control.child_exit_status()?.is_some() {
-                                    return Err(
-                                        "Provider exited during chat permission delivery".into()
-                                    );
-                                }
-                                let reply = protocol
-                                    .permission_reply(
-                                        decision.decision != ChatPermissionDecision::Deny,
-                                    )
-                                    .map_err(|error| error.to_string())?;
-                                peer.send(
-                                    &reply,
-                                    qa_scribe_core::chat::MAX_CHAT_INPUT_FRAME_BYTES,
-                                )?;
+                            if context.control.is_cancelled() {
+                                return Ok(None);
                             }
+                            let reply = protocol
+                                .permission_reply(decision != ChatPermissionDecision::Deny)
+                                .map_err(|error| error.to_string())?;
+                            peer.send(&reply, qa_scribe_core::chat::MAX_CHAT_INPUT_FRAME_BYTES)?;
                             pending = None;
                             on_status(
                                 context
@@ -471,7 +459,6 @@ impl Drop for PermissionCleanup<'_, '_> {
                     request_id: pending.request_id,
                     provider: pending.provider,
                     decision: ChatPermissionDecision::Deny,
-                    additional_request_ids: vec![],
                 });
         }
     }

@@ -25,6 +25,15 @@ fn details() -> ChatPermissionDetails {
     }
 }
 
+fn connector_read() -> ChatPermissionDetails {
+    ChatPermissionDetails {
+        server_name: None,
+        tool_name: Some("mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources".into()),
+        input_json: Some("{}".into()),
+        ..details()
+    }
+}
+
 fn insert(store: &JobStore, action: &str, running: bool) -> JobControl {
     let (_, control) = store
         .insert_generation_job("job".into(), "session".into(), action.into())
@@ -49,7 +58,6 @@ fn decision(status: &GenerationJobStatus) -> ChatPermissionDecisionRequest {
         request_id: pending.request_id.clone(),
         provider: pending.provider,
         decision: ChatPermissionDecision::Approve,
-        additional_request_ids: vec![],
     }
 }
 
@@ -60,38 +68,60 @@ fn assert_cleared(store: &JobStore, receiver: &Receiver<super::PermissionReply>)
 
 #[test]
 fn chat_permission_bulk_is_single_use_bound_to_prompt_and_respects_unavailable_approval() {
-    let bulk: ChatPermissionDecision = serde_json::from_str("\"approveBatch\"").unwrap();
+    let bulk: ChatPermissionDecision = serde_json::from_str("\"approveResponse\"").unwrap();
     let store = JobStore::default();
     insert(&store, "chat", true);
-    let (status, receiver) = publish(&store);
+    store
+        .enable_chat_reads(
+            "job",
+            vec![qa_scribe_core::domain::GenerationReadSource::Jira],
+        )
+        .unwrap();
+    let (status, receiver) = store
+        .publish_chat_permission("job", connector_read())
+        .unwrap();
     let mut request = decision(&status);
     request.decision = bulk;
-    let queued = store
-        .show_queued_chat_permissions("job", [details()].into_iter())
-        .unwrap()
-        .unwrap();
-    request.additional_request_ids = vec![queued.queued_permissions[0].request_id.clone()];
-    for field in ["job", "session", "token", "batch", "provider"] {
+    for field in ["job", "session", "token", "provider"] {
         let mut forged = request.clone();
         match field {
             "job" => forged.job_id = "another-job".into(),
             "session" => forged.session_id = "another-session".into(),
             "token" => forged.request_id = "another-token".into(),
-            "batch" => forged.additional_request_ids = vec!["unseen-token".into()],
             _ => forged.provider = AiProvider::CodexCli,
         }
         assert!(store.decide_chat_permission(forged).is_err());
         assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
     }
-    store.decide_chat_permission(request.clone()).unwrap();
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: bulk,
-            additional: 1
-        })
-    );
-    assert!(store.decide_chat_permission(request).is_err());
+    let grant = store
+        .decide_chat_permission(request.clone())
+        .unwrap()
+        .automatic_approvals
+        .unwrap();
+    assert_eq!(receiver.try_recv(), Ok(bulk));
+    assert!(store.decide_chat_permission(request.clone()).is_err());
+    let (next, auto) = store
+        .publish_chat_permission("job", connector_read())
+        .unwrap();
+    assert!(next.pending_permission.is_none());
+    assert_eq!(auto.try_recv(), Ok(ChatPermissionDecision::Approve));
+    assert_eq!(next.automatic_approvals.unwrap().count, 2);
+    let (manual, reply) = publish(&store);
+    assert!(manual.pending_permission.is_some());
+    request.decision = ChatPermissionDecision::StopAutomatic;
+    assert!(store.decide_chat_permission(request.clone()).is_err());
+    request.request_id = grant.grant_id;
+    let stopped = store.decide_chat_permission(request).unwrap();
+    assert!(stopped.automatic_approvals.is_none());
+    assert_eq!(stopped.pending_permission, manual.pending_permission);
+    store.decide_chat_permission(decision(&manual)).unwrap();
+    assert_eq!(reply.try_recv(), Ok(ChatPermissionDecision::Approve));
+    let (next, reply) = store
+        .publish_chat_permission("job", connector_read())
+        .unwrap();
+    assert!(next.pending_permission.is_some());
+    store.decide_chat_permission(decision(&next)).unwrap();
+    assert_eq!(reply.try_recv(), Ok(ChatPermissionDecision::Approve));
 
     let mut metadata = details();
     metadata.can_approve = false;
@@ -103,23 +133,35 @@ fn chat_permission_bulk_is_single_use_bound_to_prompt_and_respects_unavailable_a
     assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
     request.decision = ChatPermissionDecision::Deny;
     store.decide_chat_permission(request).unwrap();
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: ChatPermissionDecision::Deny,
-            additional: 0
-        })
-    );
+    assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Deny));
 }
 
 #[test]
-fn chat_permission_bulk_cannot_be_granted_after_cancellation_deletion_or_terminal_state() {
+fn response_grant_expires_on_cancellation_deletion_or_terminal_state() {
     for ending in ["cancel", "delete", "fail", "complete"] {
         let store = JobStore::default();
         insert(&store, "chat", true);
+        store
+            .enable_chat_reads(
+                "job",
+                vec![qa_scribe_core::domain::GenerationReadSource::Jira],
+            )
+            .unwrap();
+        let (status, approved) = store
+            .publish_chat_permission("job", connector_read())
+            .unwrap();
+        let mut grant = decision(&status);
+        grant.decision = ChatPermissionDecision::ApproveResponse;
+        let active = store.decide_chat_permission(grant.clone()).unwrap();
+        grant.request_id = active.automatic_approvals.unwrap().grant_id;
+        grant.decision = ChatPermissionDecision::StopAutomatic;
+        assert_eq!(
+            approved.try_recv(),
+            Ok(ChatPermissionDecision::ApproveResponse)
+        );
         let (status, receiver) = publish(&store);
-        let mut request = decision(&status);
-        request.decision = ChatPermissionDecision::ApproveBatch;
+        assert!(status.automatic_approvals.is_some());
+        let request = decision(&status);
         let deletion = if ending == "delete" {
             Some(store.begin_session_deletion("session").unwrap())
         } else {
@@ -140,6 +182,8 @@ fn chat_permission_bulk_cannot_be_granted_after_cancellation_deletion_or_termina
             }
         }
         assert!(store.decide_chat_permission(request).is_err());
+        assert!(store.decide_chat_permission(grant).is_err());
+        assert!(store.status("job").unwrap().automatic_approvals.is_none());
         assert_cleared(&store, &receiver);
     }
 }
@@ -172,13 +216,7 @@ fn chat_permission_unavailable_approve_keeps_token_for_explicit_deny() {
             .pending_permission
             .is_none()
     );
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: ChatPermissionDecision::Deny,
-            additional: 0
-        })
-    );
+    assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Deny));
     assert_eq!(receiver.try_recv(), Err(TryRecvError::Disconnected));
     assert!(store.decide_chat_permission(request).is_err());
 }
@@ -248,13 +286,7 @@ fn chat_permission_approve_and_deny_delivered_once_with_unique_tokens() {
         .decide_chat_permission(request.clone())
         .expect("approve");
     assert!(decided.pending_permission.is_none());
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: ChatPermissionDecision::Approve,
-            additional: 0
-        })
-    );
+    assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Approve));
     assert_eq!(receiver.try_recv(), Err(TryRecvError::Disconnected));
     assert!(store.decide_chat_permission(request.clone()).is_err());
     let (second, receiver) = publish(&store);
@@ -264,13 +296,7 @@ fn chat_permission_approve_and_deny_delivered_once_with_unique_tokens() {
     assert_eq!(store.status("job").unwrap(), second);
     deny.decision = ChatPermissionDecision::Deny;
     store.decide_chat_permission(deny).expect("deny");
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: ChatPermissionDecision::Deny,
-            additional: 0
-        })
-    );
+    assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Deny));
     assert_eq!(receiver.try_recv(), Err(TryRecvError::Disconnected));
 }
 
@@ -295,13 +321,7 @@ fn chat_permission_forged_identity_does_not_consume_pending_request() {
     assert!(store.publish_chat_permission("job", details()).is_err());
     assert_eq!(store.status("job").unwrap(), status);
     store.decide_chat_permission(legitimate).unwrap();
-    assert_eq!(
-        receiver.try_recv(),
-        Ok(super::PermissionReply {
-            decision: ChatPermissionDecision::Approve,
-            additional: 0
-        })
-    );
+    assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Approve));
 }
 
 #[test]
@@ -419,13 +439,7 @@ fn chat_permission_public_cancel_races_decision_without_leaking_pending() {
         GenerationJobState::Cancelling
     );
     if result.is_ok() {
-        assert_eq!(
-            receiver.try_recv(),
-            Ok(super::PermissionReply {
-                decision: ChatPermissionDecision::Approve,
-                additional: 0
-            })
-        );
+        assert_eq!(receiver.try_recv(), Ok(ChatPermissionDecision::Approve));
     }
     assert_cleared(&store, &receiver);
 }
@@ -454,7 +468,7 @@ fn log_and_provider_permissions_share_the_visible_slot_without_sharing_approval(
     );
     store.decide_chat_permission(decision(&native)).unwrap();
     assert_eq!(
-        native_reply.try_recv().unwrap().decision,
+        native_reply.try_recv().unwrap(),
         ChatPermissionDecision::Approve
     );
     let (approval, log_reply) = store
@@ -474,14 +488,13 @@ fn log_and_provider_permissions_share_the_visible_slot_without_sharing_approval(
             .is_none()
     );
     let mut batch = decision(&approval);
-    batch.decision = ChatPermissionDecision::ApproveBatch;
-    batch.additional_request_ids.push("not shown".into());
+    batch.decision = ChatPermissionDecision::ApproveResponse;
     assert!(store.decide_chat_permission(batch).is_err());
     assert!(store.decide_chat_permission(decision(&native)).is_err());
     assert_eq!(log_reply.try_recv(), Err(TryRecvError::Empty));
     store.decide_chat_permission(decision(&approval)).unwrap();
     assert_eq!(
-        log_reply.try_recv().unwrap().decision,
+        log_reply.try_recv().unwrap(),
         ChatPermissionDecision::Approve
     );
     assert!(

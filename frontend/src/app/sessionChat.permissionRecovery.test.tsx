@@ -55,7 +55,7 @@ async function mountControllerView(provider: AiProvider) {
       providerAvailable: true, providerReason: '', onConfigureAi: vi.fn(),
       onSetComposer: actions.onSetComposer, onSend: actions.onSend, onRetry: actions.onRetry,
       onCancel: actions.onCancel, onSubmit: actions.onSubmit, onRestart: actions.onRestart,
-      onDecidePermission: (id, decision, additional) => actions.onDecidePermission(id, decision, undefined, additional), onRecheck: actions.onRecheck,
+      onDecidePermission: (id, decision) => actions.onDecidePermission(id, decision), onRecheck: actions.onRecheck,
     }
   }
   const view = render(<SessionChatView {...props()} />)

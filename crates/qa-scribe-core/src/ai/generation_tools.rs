@@ -6,7 +6,7 @@
 //! Chat keeps the provider's own tools because it asks before each tool runs.
 
 use super::codex_read_sources::{
-    CodexAtlassianStatus, codex_atlassian_config_args, codex_atlassian_run_args,
+    CodexAtlassianStatus, CodexReadMode, codex_atlassian_config_args, codex_atlassian_run_args,
     codex_atlassian_tools, codex_supports_read_source,
 };
 use super::{GenerationCommand, streaming_generation_command};
@@ -165,7 +165,7 @@ pub fn generation_command_filtered(
         // A signed-out run leaves the server out. No user server can share
         // its name: the preflight refuses one before listing.
         if !tools.is_empty() && policy.codex_atlassian == Some(CodexAtlassianStatus::SignedIn) {
-            args.extend(codex_atlassian_run_args(&tools));
+            args.extend(codex_atlassian_run_args(&tools, CodexReadMode::Generate));
         }
     }
     // Codex reads the prompt from stdin through a trailing "-"; keep it last.

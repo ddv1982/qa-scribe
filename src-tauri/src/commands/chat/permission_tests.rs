@@ -39,7 +39,6 @@ fn pending_decision(
         request_id: pending.request_id,
         provider: pending.provider,
         decision: ChatPermissionDecision::Approve,
-        additional_request_ids: vec![],
     };
     (request, receiver)
 }

@@ -32,6 +32,8 @@ test('process-only MCP injection neither selects models nor grants tools blanket
   assert.deepEqual(claude.slice(0, 3), ['--strict-mcp-config', '--mcp-config', claude[2]])
   assert.deepEqual(Object.keys(JSON.parse(claude[2]).mcpServers), ['qa_scribe_probe'])
   const codex = injectionArguments('codex', '/python', '/server', '/marker', '/journal')
+  assert.ok(codex.includes('approval_policy="on-request"'))
+  assert.ok(codex.includes('sandbox_mode="read-only"'))
   assert.ok(codex.includes('mcp_servers.qa_scribe_probe.tools.read_marker.approval_mode="prompt"'))
   for (const args of [claude, codex]) assert.doesNotMatch(args.join(' '), /bypass|dangerously|allowedTools|allowrules|--model|gpt-5\.4/)
 })

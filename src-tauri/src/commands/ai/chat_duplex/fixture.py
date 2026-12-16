@@ -222,16 +222,20 @@ def concurrent_request(index):
     value = json.loads(json.dumps(request))
     identity = 481 + index if id_kind == "number" else "opaque:permission/%s" % (481 + index)
     inputs = {"path": "local-fixture-%s" % index, "nested": {"raw": True, "ordinal": index}}
+    if mode == "bulk" and index != 2:
+        tool = "getJiraIssue" if index % 2 == 0 else "getConfluenceContent"
+        inputs = {"cloudId": "demo", "issueIdOrKey": "SHOP-12"} if index % 2 == 0 else {"cloudId": "demo", "pageId": "42"}
     if provider == "claude":
         value["request_id"] = identity
         value["request"]["input"] = inputs
-        if mode == "bulk":
-            value["request"]["tool_name"] = "mcp__local__fixture_%s" % index
+        if mode == "bulk" and index != 2:
+            value["request"]["tool_name"] = "mcp__claude_ai_Atlassian_MCP__" + tool
     elif provider == "codex":
         value["id"] = identity
         value["params"]["request"]["_meta"]["tool_params"] = inputs
-        if mode == "bulk":
-            value["params"]["request"]["_meta"]["tool_name"] = "fixture_%s" % index
+        if mode == "bulk" and index != 2:
+            value["params"]["serverName"] = "qa_scribe_atlassian"
+            value["params"]["request"]["_meta"]["tool_name"] = tool
     else:
         value["id"] = identity
         value["params"]["toolCall"]["toolCallId"] = "call-%s" % index
@@ -301,10 +305,10 @@ if mode == "bulk":
     for index in range(3):
         send(concurrent_request(index)[0])
     for index in range(3):
+        verify_concurrent_reply(index, index != 2)
+    for index in range(3, 13):
+        send(concurrent_request(index)[0])
         verify_concurrent_reply(index, True)
-    # This request did not exist when the user granted response-local consent.
-    send(concurrent_request(3)[0])
-    verify_concurrent_reply(3, True)
     answer = "Bulk permissions complete."
     text(answer, final=True)
     if provider == "claude":

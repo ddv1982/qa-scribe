@@ -118,6 +118,7 @@ pub(super) fn fallback_status(
         partial_text: None,
         pending_permission: None,
         permission_revision: 0,
+        automatic_approvals: None,
         queued_permissions: vec![],
     }
 }

@@ -184,9 +184,9 @@ fn notes_context_carries_the_saved_note_within_the_context_limit() {
     assert!(context.contains("## Setup\n\nPay with the saved card"));
     assert!(!context.contains("<p>"));
 
-    assert_eq!(notes_session_context("", "<p></p>"), "");
+    assert!(notes_session_context("", "<p></p>").contains("SESSION_NOTE (empty"));
     let empty_note = notes_session_context("Only context", "");
-    assert_eq!(empty_note, "Only context");
+    assert!(empty_note.starts_with("Only context\n\nSESSION_NOTE (empty"));
 
     let long = notes_session_context(
         "",
@@ -197,7 +197,7 @@ fn notes_context_carries_the_saved_note_within_the_context_limit() {
     let one = [message(ChatPromptRole::User, "Rewrite the setup")];
     assert!(build_chat_prompt(&long, &one).is_ok());
     let full = "c".repeat(MAX_CHAT_CONTEXT_BYTES);
-    assert_eq!(notes_session_context(&full, "<p>note</p>"), full);
+    assert!(notes_session_context(&full, "<p>note</p>").ends_with("note"));
 }
 
 #[test]
@@ -289,4 +289,24 @@ fn every_refinement_contract_names_the_markdown_the_parser_keeps() {
             assert!(text.contains(form), "{record_kind:?} misses {form}");
         }
     }
+}
+
+#[test]
+fn notes_context_prioritizes_approved_criteria_over_long_background() {
+    let service = crate::services::SessionService::in_memory().unwrap();
+    let mut session = service
+        .create_session(crate::domain::SessionDraft {
+            title: "Checkout".into(),
+            objective_notes: Some("試".repeat(2000)),
+            ..Default::default()
+        })
+        .unwrap();
+    let criterion = "AC-1 Reject an expired card";
+    session.acceptance_criteria = Some(criterion.into());
+    let note = notes_session_context("", &"x".repeat(MAX_NOTE_REWRITE_BYTES));
+    let context = with_reviewed_context(note.clone(), &session);
+    assert!(context.starts_with(&note));
+    assert!(context.contains(criterion));
+    assert!(context.ends_with("[Session background truncated]"));
+    assert!(context.len() <= MAX_CHAT_CONTEXT_BYTES);
 }

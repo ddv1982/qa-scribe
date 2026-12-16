@@ -56,7 +56,8 @@ function reserveInvocation(controlDirectory) {
 // Generate turns off every enabled MCP server; the fixture reports one.
 const generationLockdown = ['features.shell_tool=false', 'features.apps=false', 'mcp_servers.fixture_server.enabled=false']
 
-if (process.env.QA_SCRIBE_E2E_SPEC === 'session-sheet.e2e.mjs' && (args.includes('mcp') || args[0] === 'exec')) {
+if ((process.env.QA_SCRIBE_E2E_SPEC === 'session-sheet.e2e.mjs' && (args.includes('mcp') || args[0] === 'exec'))
+  || (process.env.QA_SCRIBE_E2E_AUTH_PROVIDER && args.includes('mcp'))) {
   const { jiraStoryFixture } = await import('../jira-story.mjs')
   await jiraStoryFixture(args)
 } else if (args.includes('mcp') && args.includes('list') && args.includes('--json') && args.includes('features.plugins=false')) {

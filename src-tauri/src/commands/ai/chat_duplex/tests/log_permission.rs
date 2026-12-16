@@ -53,7 +53,6 @@ fn provider_permission_waits_behind_an_active_log_approval() {
                     request_id: request.request_id.clone(),
                     provider: fixture.provider,
                     decision: ChatPermissionDecision::Deny,
-                    additional_request_ids: vec![],
                 })
                 .unwrap();
         });
@@ -75,10 +74,7 @@ fn provider_permission_waits_behind_an_active_log_approval() {
             .unwrap();
         assert!(result.success(), "{}", result.failure_message());
     });
-    assert_eq!(
-        reply.try_recv().unwrap().decision,
-        ChatPermissionDecision::Deny
-    );
+    assert_eq!(reply.try_recv().unwrap(), ChatPermissionDecision::Deny);
     assert!(
         fixture
             .records()

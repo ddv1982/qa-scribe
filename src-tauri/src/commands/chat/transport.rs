@@ -14,7 +14,9 @@ use crate::{
             chat_duplex::{ChatDuplexContext, run_chat_duplex},
             provider_execution::validate_effective_selection,
         },
-        providers::{codex_mcp_inventory_for_job, provider_readiness_for_job},
+        providers::{
+            codex_atlassian_status_for_job, codex_mcp_inventory_for_job, provider_readiness_for_job,
+        },
     },
     jobs::{GenerationJobStatus, JobControl, JobStore},
 };
@@ -25,7 +27,6 @@ pub(super) struct ChatTransport<'a> {
     pub events: &'a Channel<GenerationJobStatus>,
     pub control: &'a JobControl,
     pub app_data_dir: &'a std::path::Path,
-    #[cfg(unix)]
     pub app: &'a tauri::AppHandle,
     #[cfg(unix)]
     pub turn_id: &'a str,
@@ -70,6 +71,9 @@ impl ChatTransport<'_> {
                 Vec::new()
             };
             restrict_local_edit(&mut command, request.provider, &servers);
+        }
+        if !input.local_edit() {
+            self.configure_reads(request.provider, &mut command)?;
         }
         #[cfg(unix)]
         let logs = self.application_logs(request, input, &mut command)?;
@@ -125,6 +129,49 @@ impl ChatTransport<'_> {
                 let _ = self.events.send(status);
             },
         )
+    }
+
+    fn configure_reads(
+        &self,
+        provider: qa_scribe_core::domain::AiProvider,
+        command: &mut qa_scribe_core::ai::GenerationCommand,
+    ) -> Result<(), String> {
+        use qa_scribe_core::{
+            ai::codex_read_sources::{
+                CodexAtlassianStatus, CodexReadMode, codex_atlassian_run_args,
+                codex_atlassian_tools,
+            },
+            domain::AiProvider,
+        };
+        use tauri::Manager;
+        if provider == AiProvider::CopilotCli {
+            return Ok(());
+        }
+        let sources = self
+            .app
+            .state::<crate::settings::AppState>()
+            .with_service(|service| Ok(service.get_settings()?.generation_read_sources))
+            .map_err(|e| e.message)?;
+        if sources.is_empty() {
+            return Ok(());
+        }
+        if provider == AiProvider::CodexCli {
+            let tools = codex_atlassian_tools(&sources);
+            // Validate the reserved name before supplying scoped config. Never
+            // inherit headers or auto-approve a similarly named user server.
+            if tools.is_empty()
+                || codex_atlassian_status_for_job(self.control)
+                    != Ok(CodexAtlassianStatus::SignedIn)
+            {
+                return Ok(());
+            }
+            command
+                .args
+                .extend(codex_atlassian_run_args(&tools, CodexReadMode::Chat));
+        }
+        self.jobs
+            .enable_chat_reads(self.job_id, sources)
+            .map_err(|e| e.to_string())
     }
 
     #[cfg(unix)]
