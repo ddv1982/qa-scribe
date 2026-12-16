@@ -7,7 +7,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y \
+        sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends \
           pkg-config \
           libayatana-appindicator3-dev \
           librsvg2-dev \
@@ -16,4 +16,5 @@ runs:
           xauth \
           xclip \
           xdotool \
+          xfonts-base \
           xvfb
