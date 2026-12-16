@@ -34,7 +34,9 @@ export async function permissionGeometry() {
 }
 
 export async function reachPermission(selector) {
-  await browser.execute(node => node.scrollIntoView({ block: 'start', inline: 'nearest' }), await $(selector))
-  await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
-  return browser.execute(inspectLayout, await $(selector))
+  // An occluded WebKit window can suspend animation frames indefinitely.
+  // Scroll synchronously and measure the actual clipping and hit target.
+  const element = await $(selector)
+  await browser.execute(node => node.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'nearest' }), element)
+  return browser.execute(inspectLayout, element)
 }

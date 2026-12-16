@@ -290,3 +290,23 @@ fn every_refinement_contract_names_the_markdown_the_parser_keeps() {
         }
     }
 }
+
+#[test]
+fn notes_context_prioritizes_approved_criteria_over_long_background() {
+    let service = crate::services::SessionService::in_memory().unwrap();
+    let mut session = service
+        .create_session(crate::domain::SessionDraft {
+            title: "Checkout".into(),
+            objective_notes: Some("試".repeat(2000)),
+            ..Default::default()
+        })
+        .unwrap();
+    let criterion = "AC-1 Reject an expired card";
+    session.acceptance_criteria = Some(criterion.into());
+    let note = notes_session_context("", &"x".repeat(MAX_NOTE_REWRITE_BYTES));
+    let context = with_reviewed_context(note.clone(), &session);
+    assert!(context.starts_with(&note));
+    assert!(context.contains(criterion));
+    assert!(context.ends_with("[Session background truncated]"));
+    assert!(context.len() <= MAX_CHAT_CONTEXT_BYTES);
+}

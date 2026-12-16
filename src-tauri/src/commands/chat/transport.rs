@@ -139,7 +139,7 @@ impl ChatTransport<'_> {
     ) -> Result<(), String> {
         use qa_scribe_core::{
             ai::codex_read_sources::{
-                CODEX_ATLASSIAN_SERVER, CodexAtlassianStatus, codex_atlassian_config_args,
+                CodexAtlassianStatus, CodexReadMode, codex_atlassian_run_args,
                 codex_atlassian_tools,
             },
             domain::AiProvider,
@@ -166,19 +166,9 @@ impl ChatTransport<'_> {
             {
                 return Ok(());
             }
-            command.args.extend(codex_atlassian_config_args());
-            command.args.extend([
-                "-c".into(),
-                format!("mcp_servers.{CODEX_ATLASSIAN_SERVER}.enabled_tools={tools:?}"),
-            ]);
-            for tool in tools {
-                command.args.extend([
-                    "-c".into(),
-                    format!(
-                        "mcp_servers.{CODEX_ATLASSIAN_SERVER}.tools.{tool}.approval_mode=\"prompt\""
-                    ),
-                ]);
-            }
+            command
+                .args
+                .extend(codex_atlassian_run_args(&tools, CodexReadMode::Chat));
         }
         self.jobs
             .enable_chat_reads(self.job_id, sources)

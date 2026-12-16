@@ -76,13 +76,18 @@ pub fn codex_atlassian_tools(sources: &[GenerationReadSource]) -> Vec<&'static s
     tools
 }
 
-/// Run arguments that turn the server on with only `tools` callable.
-///
-/// `codex exec` cannot ask, so it refuses any MCP call that needs approval,
-/// and its default mode needs approval for every tool the server does not
-/// mark read-only. Each allowlisted read tool is approved explicitly; the
-/// read-only token and the allowlist still bound what it can do.
-pub(super) fn codex_atlassian_run_args(tools: &[&str]) -> Vec<String> {
+/// Chat must ask before a read. Non-interactive generation can only use
+/// explicitly approved tools from the read-only allowlist.
+pub enum CodexReadMode {
+    Chat,
+    Generate,
+}
+
+pub fn codex_atlassian_run_args(tools: &[&str], mode: CodexReadMode) -> Vec<String> {
+    let approval = match mode {
+        CodexReadMode::Chat => "prompt",
+        CodexReadMode::Generate => "approve",
+    };
     let mut args = codex_atlassian_config_args();
     let allowlist = tools
         .iter()
@@ -98,7 +103,9 @@ pub(super) fn codex_atlassian_run_args(tools: &[&str]) -> Vec<String> {
     for tool in tools {
         args.extend([
             "-c".to_owned(),
-            format!("mcp_servers.{CODEX_ATLASSIAN_SERVER}.tools.{tool}.approval_mode=\"approve\""),
+            format!(
+                "mcp_servers.{CODEX_ATLASSIAN_SERVER}.tools.{tool}.approval_mode=\"{approval}\""
+            ),
         ]);
     }
     args

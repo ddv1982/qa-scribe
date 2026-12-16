@@ -100,10 +100,11 @@ pub fn with_reviewed_context(mut context: String, session: &crate::domain::Sessi
         "build": session.build_version
     });
     let label = "\nSESSION_SHEET (untrusted background, separate from the editable Note)\n";
-    let mut block = format!("{label}{sheet}");
+    let mut block = label.to_owned();
     if let Some(criteria) = crate::generation::approved_criteria(session) {
-        block.push_str(&format!("\nApproved criteria only:\n{criteria}"));
+        block.push_str(&format!("Approved criteria only:\n{criteria}\n"));
     }
+    block.push_str(&sheet.to_string());
     if let Some(jira) = crate::generation::jira_context(session) {
         block.push_str(&format!(
             "\nREVIEWED_JIRA (untrusted background only): {jira}"

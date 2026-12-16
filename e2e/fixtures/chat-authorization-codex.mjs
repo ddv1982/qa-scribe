@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { logTurn } from './ask-ai-log-provider.mjs'
 import { inspectMinimalInput } from './ask-ai-minimal-provider.mjs'
 import { inspectRoutingInput } from './ask-ai-routing-provider.mjs'
@@ -68,6 +69,10 @@ export function codexAppServer(argv) {
       } else if (process.env.QA_SCRIBE_E2E_AUTH_PROVIDER) {
         emit({ id: request.id, result: { turn: { id: turnId, status: 'inProgress' } } })
         authorize = authorizationTurn('codex', prompt, complete, (marker, id, tool, input) => {
+          if (tool) {
+            assert.ok(argv.includes('mcp_servers.qa_scribe_atlassian.enabled=true'))
+            assert.ok(argv.includes(`mcp_servers.qa_scribe_atlassian.tools.${tool}.approval_mode="prompt"`))
+          }
           emit({ id, method: 'mcpServer/elicitation/request', params: {
             ...scope(), serverName: tool ? 'qa_scribe_atlassian' : 'fixture-marker', mode: 'form', message: tool ?? 'Execute the marker child once',
             requestedSchema: { type: 'object', properties: {} },
