@@ -1,0 +1,41 @@
+dialog.jira-review {
+  width: min(100%, 680px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
+}
+.jira-review h2 { max-height: 15vh; overflow: auto; }
+.jira-review .confirmation-actions { flex-wrap: wrap; }
+.jira-review .confirmation-actions .action-button--quiet { margin-inline-end: auto; }
+.jira-review .confirmation-actions button { min-width: 0; overflow-wrap: anywhere; }
+.jira-body .jira-summary { font-size: var(--font-size-lg); }
+.jira-body .jira-summary small { display: block; margin-top: var(--space-1); }
+.jira-requirement .read-source-option { font-weight: 600; }
+.jira-requirement input[type="checkbox"] { margin: 0; }
+.jira-requirement small { line-height: var(--leading-relaxed); }
+.jira-body > .jira-context { display: grid; gap: var(--space-1); }
+.jira-body > .jira-context strong { color: var(--text-secondary); font-size: var(--font-size-sm); }
+.jira-body > .jira-context[data-kind="question"] strong { color: var(--warning); }
+.jira-settings { display: grid; gap: var(--space-3); padding-block-start: var(--space-3); }
+.jira-settings button { justify-self: start; }
+.jira-review .jira-body input[type="file"] { display: block; margin-block-start: var(--space-2); }
+.jira-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-1);
+  overflow: auto;
+  min-width: 0;
+  line-height: var(--leading-normal);
+}
+.jira-body > *, .jira-body input, .jira-body details { min-width: 0; max-width: 100%; }
+.jira-body :is(h3, p) { margin: 0; }
+.jira-body small { color: var(--text-secondary); font-size: var(--font-size-sm); }
+.jira-body summary { font-weight: 600; }
+.jira-requirement { display: grid; gap: var(--space-1); }
+.jira-requirement input[type="checkbox"] { flex-shrink: 0; }
+.jira-body .field-error { color: var(--danger); }
+.jira-review .jira-body > button { justify-self: start; }
+@media (max-width: 480px) {
+  dialog.jira-review { gap: var(--space-2); padding: var(--space-3); }
+  .jira-review .confirmation-actions { gap: var(--space-1); }
+}

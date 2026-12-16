@@ -56,7 +56,10 @@ function reserveInvocation(controlDirectory) {
 // Generate turns off every enabled MCP server; the fixture reports one.
 const generationLockdown = ['features.shell_tool=false', 'features.apps=false', 'mcp_servers.fixture_server.enabled=false']
 
-if (args.includes('mcp') && args.includes('list') && args.includes('--json') && args.includes('features.plugins=false')) {
+if (process.env.QA_SCRIBE_E2E_SPEC === 'session-sheet.e2e.mjs' && (args.includes('mcp') || args[0] === 'exec')) {
+  const { jiraStoryFixture } = await import('../jira-story.mjs')
+  await jiraStoryFixture(args)
+} else if (args.includes('mcp') && args.includes('list') && args.includes('--json') && args.includes('features.plugins=false')) {
   process.stdout.write(`${JSON.stringify([{ name: 'fixture_server', enabled: true }, { name: 'off.server', enabled: false }])}\n`)
 } else if (process.env.QA_SCRIBE_E2E_SPEC === 'ask-ai-conversation-isolation.e2e.mjs' && args.includes('--version')) {
   process.stdout.write('codex-cli 0.163.0\n')

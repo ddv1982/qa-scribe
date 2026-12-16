@@ -19,6 +19,7 @@ import type { BusyAction, ProviderDiscoveryUiState, SettingsSaveState, ThemePref
 import { catalogSelectorEnabled } from '../settings/catalog'
 import { ApplicationLogsSettings } from './ApplicationLogsSettings'
 import { GenerationReadSourcesSetting } from './GenerationReadSourcesSetting'
+import { JiraSettings } from '../jira/JiraSettings'
 import { TemplatesView } from './TemplatesView'
 import {
   catalogSourceDescription,
@@ -376,6 +377,8 @@ export function SettingsView({
         ) : null}
 
         {settingsDraft ? <GenerationReadSourcesSetting settingsDraft={settingsDraft} updateSettingsDraft={updateSettingsDraft} codexAvailable={providerOptions.some((provider) => provider.id === 'codex_cli' && provider.available)} /> : null}
+
+        {settingsDraft ? <JiraSettings settings={settingsDraft} update={updateSettingsDraft} /> : null}
 
         {settingsDraft ? <ApplicationLogsSettings key={applicationLogsVersion} sources={settingsDraft.applicationLogSources ?? []}
           subscription={settingsDraft.applicationLogSubscription}

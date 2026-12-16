@@ -35,7 +35,7 @@ const testwareLabels: RecordCollectionLabels = {
 export function TestwareView({
   composer, recordChat,
   sessionId = null,
-  acceptanceCriteria = null,
+  acceptanceCriteria = null, jiraSnapshot,
   onCreateFinding,
   onOpenFinding,
   creationCommands,
@@ -66,6 +66,7 @@ export function TestwareView({
   sessionId?: string | null
   /** The active Session's acceptance criteria, shown as a coverage line above the test cases. */
   acceptanceCriteria?: string | null
+  jiraSnapshot?: import('../bindings').JiraSnapshot | null
   /** Starts a Finding from a failed test case of a test run. */
   onCreateFinding?: (testCase: TestRunCase) => void
   /** Opens a Finding of the Session in its Findings tab. */
@@ -127,7 +128,7 @@ export function TestwareView({
       loadState={loadState}
       loadError={loadError}
       onRetryLoad={onRetryLoad}
-      renderSummary={(savedDrafts) => <CoverageLine acceptanceCriteria={acceptanceCriteria} records={savedDrafts} latestRuns={testRuns.latestRuns} />}
+      renderSummary={(savedDrafts) => <CoverageLine jiraSnapshot={jiraSnapshot} acceptanceCriteria={acceptanceCriteria} records={savedDrafts} latestRuns={testRuns.latestRuns} />}
       renderListMeta={(draft) => <TestwareGenerationBadges draft={draft} />}
       renderPreviewHeader={(draft) => {
         return <>

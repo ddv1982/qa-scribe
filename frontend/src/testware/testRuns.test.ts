@@ -47,7 +47,7 @@ describe('failedTestCaseTexts', () => {
       testCase('Passed case AC-4', { result: 'passed' }),
       testCase('Blocked case AC-5', { result: 'blocked' }),
     ]
-    expect(failedTestCaseTexts([{ cases }])).toEqual(['Checkout Pay by card Covers: AC-1 Expected AC-2 AC-3 next'])
+    expect(failedTestCaseTexts([{ cases }])).toEqual(['Checkout\nPay by card\nCovers: AC-1\nExpected\nAC-2\nAC-3\nnext'])
   })
 })
 

@@ -40,11 +40,12 @@ export function parseCriteria(text: string | null | undefined): AcceptanceCriter
  * (case-insensitively), gets the next free `AC-<n>` in its place: the smallest positive n not yet
  * taken by an `AC-<n>` id in the list. Returns `<ID> <text>` lines, or an empty string.
  */
-export function normalizeCriteria(text: string): string {
+export function normalizeCriteria(text: string, retired: string[] = []): string {
   const parsed = lines(text).map(parseLine)
   const keyed = (id: string) => id.toUpperCase()
   const taken = new Set(parsed.flatMap(({ id }) => id ? [keyed(id)] : []))
-  const seen = new Set<string>()
+  const seen = new Set(retired.map(keyed))
+  for (const id of seen) taken.add(id)
   let next = 1
   const freeId = () => {
     while (taken.has(`AC-${next}`)) next += 1

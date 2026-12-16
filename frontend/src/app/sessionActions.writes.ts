@@ -385,6 +385,7 @@ export function createSessionWriteActions(ctx: SessionActionsContext) {
       objectiveNotes: saved.objectiveNotes,
       relatedReference: saved.relatedReference,
       acceptanceCriteria: saved.acceptanceCriteria,
+      jiraSnapshot: saved.jiraSnapshot,
       timeboxMinutes: saved.timeboxMinutes,
       debriefNotes: saved.debriefNotes,
       testingPercent: saved.testingPercent,
