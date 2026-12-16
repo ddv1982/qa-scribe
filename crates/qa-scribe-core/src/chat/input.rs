@@ -37,8 +37,9 @@ pub(crate) fn record_frames<'a>(
         } else {
             seen.push((id, context));
             let mut value = serde_json::to_value(context).map_err(|e| e.to_string())?;
-            // Keep small, exact structured records. Project larger ones once.
-            if snapshot.document_json.len() > 1024 {
+            // Test-case visual operations address nodes in the exact document.
+            if matches!(context, ChatTarget::Finding { .. }) && snapshot.document_json.len() > 1024
+            {
                 let doc: Value = serde_json::from_str(&snapshot.document_json)
                     .map_err(|_| "Invalid record document or record exceeds 32 KiB")?;
                 let nodes = doc["doc"]["content"]
@@ -59,8 +60,16 @@ pub(crate) fn record_frames<'a>(
             }
             value.to_string()
         };
-        if frame.len() > super::MAX_CHAT_RECORD_CONTEXT_BYTES {
-            return Err("Record context exceeds 32 KiB. Shorten this record before sending. Your input is retained.".into());
+        let limit = if matches!(context, ChatTarget::TestCasesDraft { .. }) {
+            super::MAX_TEST_CASE_CONTEXT_BYTES
+        } else {
+            super::MAX_CHAT_RECORD_CONTEXT_BYTES
+        };
+        if frame.len() > limit {
+            return Err(format!(
+                "Record context exceeds {} KiB. Shorten this record before sending. Your input is retained.",
+                limit / 1024
+            ));
         }
         total += frame.len();
         if total > super::MAX_CHAT_RECORD_REPLAY_BYTES {
@@ -404,5 +413,39 @@ mod tests {
             }
             input.preflight_wire(provider).unwrap();
         }
+    }
+
+    #[test]
+    fn test_case_frames_keep_visual_paths_and_diagram_sources_across_replay() {
+        use crate::domain::{RecordContextSnapshot, RecordSnapshotOrigin};
+        let document = json!({"schemaVersion":1,"doc":{"type":"doc","content":[
+            {"type":"paragraph","content":[{"type":"text","text":"Step ".repeat(7000)}]},
+            {"type":"image","attrs":{"src":"qa-scribe-attachment://diagram","visualSource":{"nodes":[{"label":"Checkout"}],"edges":[]}}}
+        ]}});
+        let context = ChatTarget::TestCasesDraft {
+            snapshot: RecordContextSnapshot {
+                session_id: "s".into(),
+                record_id: "d".into(),
+                title: "Checkout".into(),
+                document_json: document.to_string(),
+                metadata_json: None,
+                record_kind: "testware".into(),
+                origin: RecordSnapshotOrigin::Saved,
+                local_fingerprint: "local".into(),
+                stored_base_token: "base".into(),
+            },
+        };
+        let mut turns = messages();
+        turns[0].context = context.clone();
+        turns[2].context = context;
+        let input = build_chat_input("", turns).unwrap();
+        let text = input.text();
+        let frames: Vec<Value> = text
+            .split("MESSAGE_CONTEXT_JSON\n")
+            .skip(1)
+            .map(|s| serde_json::from_str(s.lines().next().unwrap()).unwrap())
+            .collect();
+        assert_eq!(frames[0]["snapshot"]["documentJson"], document.to_string());
+        assert_eq!(frames[1]["unchangedFromMessageId"], "user-1");
     }
 }

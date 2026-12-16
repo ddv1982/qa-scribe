@@ -84,7 +84,7 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
     // conflicting outcomes. Keep that choice explicit instead of silently
     // treating the generated body as saved or reducing it to ordinary undo.
     if (hasDirtyAuthoredBody) {
-      ctx.feedback.setWarning("You edited this Note while it was summarized. Undo generation restores your text.")
+      ctx.feedback.setWarning(['You edited this Note while it was summarized. Undo generation restores your text.', warning].filter(Boolean).join(' '))
       ctx.generation.setLatestNoteGenerationUndo({
         entryId: richNoteEntry.id,
         before: authoredBody,
@@ -206,7 +206,9 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
       ctx.feedback.setNotice('Finding created')
     } else if (result.noteEntry && ctx.session.noteEntryIdRef.current === result.noteEntry.id) {
       ctx.feedback.setNotice('Note summarized')
+      if (warning) ctx.feedback.setWarning(warning)
       adoptSummary(result.noteEntry, warning)
+      return
     } else {
       ctx.feedback.setNotice(result.aiRun.errorMessage ?? 'AI action finished')
     }
@@ -225,7 +227,7 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
       ctx.feedback.setBusyAction(busy)
       ctx.feedback.setError(null)
       if (ctx.latestNoteGenerationUndoRef.current?.kind === 'recovery-choice') {
-        ctx.feedback.setError('Resolve the previous summary before summarizing again.')
+        ctx.feedback.setError('Resolve the previous summary first.')
         return
       }
       const saved = await ctx.saveNoteNow({ manageBusy: false })

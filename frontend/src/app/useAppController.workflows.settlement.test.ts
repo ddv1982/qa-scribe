@@ -312,13 +312,14 @@ describe('useAppController workflows and record hydration', () => {
     const status = generationStatusFixture({ jobId: 'live-summary', action: 'summary', state: 'running' })
     tauriMock.startAiActionJob.mockImplementationOnce(async (_request: unknown, emit: (event: unknown) => void) => {
       finish = () => emit({ type: 'completed', status: { ...status, state: 'completed' }, job_id: status.jobId,
-        result: { aiRun: { provider: 'codex_cli' }, noteEntry: entryFixture({ body: '<p>Summary</p>' }) } })
+        result: { aiRun: { provider: 'codex_cli' }, unavailableReadSources: [{ source: 'jira', reason: 'needsSignIn' }], noteEntry: entryFixture({ body: '<p>Summary</p>' }) } })
       return { jobId: status.jobId, status }
     })
     const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
     await act(async () => { await result.current.handleAiAction('summary') })
     act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Latest evidence</p>')))
     act(() => finish())
+    expect(result.current.notice).toEqual({ warning: expect.stringMatching(/Undo generation.*sign in to Atlassian/) })
     expect(result.current.pendingRecoveredSummaryDecision).toBe(true)
     act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Summary edited</p>')))
     await act(async () => { await result.current.handleUndoLatestNoteGeneration() })

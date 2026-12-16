@@ -63,9 +63,8 @@ impl SessionMaterial {
                 .then(|| test_results_material(prompt_session.latest_test_runs))
                 .flatten(),
             acceptance_criteria: matches!(action, ActionPromptKind::Testware)
-                .then(|| acceptance_criteria(session))
-                .flatten()
-                .map(str::to_string),
+                .then(|| approved_criteria(session))
+                .flatten(),
         }
     }
 
@@ -119,12 +118,22 @@ impl SessionMaterial {
     }
 }
 
-fn acceptance_criteria(session: &Session) -> Option<&str> {
-    session
-        .acceptance_criteria
-        .as_deref()
-        .map(str::trim)
-        .filter(|criteria| !criteria.is_empty())
+pub(crate) fn approved_criteria(session: &Session) -> Option<String> {
+    let criteria = session.acceptance_criteria.as_deref()?.trim();
+    let outdated = session
+        .jira_snapshot
+        .as_ref()
+        .map(|s| s.needs_review.as_slice())
+        .unwrap_or_default();
+    let active = criteria
+        .lines()
+        .filter(|line| {
+            let id = line.split_whitespace().next().unwrap_or_default();
+            !outdated.iter().any(|old| old.eq_ignore_ascii_case(id))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    (!active.is_empty()).then_some(active)
 }
 
 /// The Session sheet as prompt data, or `None` when the sheet is empty. The
@@ -141,7 +150,7 @@ fn session_sheet_material(session: &Session) -> Option<String> {
     if let Some(minutes) = session.timebox_minutes {
         lines.push(format!("Timebox: {minutes} minutes"));
     }
-    if let Some(criteria) = acceptance_criteria(session) {
+    if let Some(criteria) = approved_criteria(session) {
         lines.push(format!("Acceptance criteria:\n{criteria}"));
     }
     if let Some(debrief) = &session.debrief_notes {

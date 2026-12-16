@@ -96,7 +96,7 @@ Describe an improvement and choose **Send**. The reply shows suggested title, co
 
 If the saved record changed, request a fresh suggestion. Newer edits made while Update is in progress remain in the editor. Retrying the same proposal after a failed response is safe: an already completed update is read back rather than written again. Legacy Notes suggestions retain their existing Apply, Save, and Undo controls.
 
-Record chat preserves the original local editor snapshot for retry and conflict detection. Larger documents use a Markdown projection when supported. Repeated identical records refer to their first appearance in the request. The provider context allows 32 KiB per projected snapshot and 128 KiB for replay, including references. Local snapshots have a separate 128 KiB limit. An oversized request retains Message and the record edits. Shorten the record or start a fresh conversation as the error directs.
+Record chat preserves the original local editor snapshot for retry and conflict detection. Larger Findings use a Markdown projection when supported. Test cases retain their exact structure so the model can locate a diagram or image for editing. Repeated identical records refer to their first appearance in the request. The provider context allows 32 KiB per Finding, 64 KiB per Test cases draft and 128 KiB for replay, including references. Local snapshots have a separate 128 KiB limit. An oversized request retains Message and the record edits. Shorten the record or start a fresh conversation as the error directs.
 
 ## Prepare a Jira story for testing
 

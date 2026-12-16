@@ -218,10 +218,15 @@ fn values(
     if let Some(metadata) = metadata {
         after.metadata_json = merge_metadata(before.metadata_json.as_deref(), metadata)?;
     }
+    let limit = if matches!(target, ChatTarget::TestCasesDraft { .. }) {
+        super::MAX_TEST_CASE_CONTEXT_BYTES
+    } else {
+        super::MAX_CHAT_RECORD_CONTEXT_BYTES
+    };
     if serde_json::to_vec(&after)
         .map_err(|e| validation(e.to_string()))?
         .len()
-        > super::MAX_CHAT_RECORD_CONTEXT_BYTES
+        > limit
     {
         return Err(validation("Proposed record exceeds the context limit"));
     }

@@ -158,17 +158,23 @@ export function versionEditedCriteria(snapshot: JiraSnapshot, criteria: string) 
   const review = new Set(snapshot.needsReview)
   const used = new Set([...lines.map(c => c.id.toUpperCase()), ...snapshot.bindings.map(b => b.id), ...retired])
   let next = 1
-  const bindings = snapshot.bindings.map(binding => {
+  const excluded = [...(snapshot.excluded ?? [])]
+  const bindings = snapshot.bindings.flatMap(binding => {
     const current = lines.find(line => line.id.toUpperCase() === binding.id)
-    if (!current || current.text === binding.approved) return binding
-    while (used.has(`AC-${next}`)) next++
+    if (current && current.text === binding.approved) return [binding]
     retired.add(binding.id)
     review.delete(binding.id)
+    if (!current) {
+      const point = snapshot.story.points[binding.point]
+      if (point) excluded.push(point)
+      return []
+    }
+    while (used.has(`AC-${next}`)) next++
     current.id = `AC-${next++}`
-    return { ...binding, id: current.id, approved: current.text }
+    return [{ ...binding, id: current.id, approved: current.text }]
   })
   return {
-    jiraSnapshot: { ...snapshot, bindings, retired: [...retired], needsReview: [...review] },
+    jiraSnapshot: { ...snapshot, bindings, excluded, retired: [...retired], needsReview: [...review] },
     acceptanceCriteria: lines.map(line => [line.id, line.text].filter(Boolean).join(' ')).join('\n') || null,
   }
 }
