@@ -70,7 +70,19 @@ export async function runClipboardWorkflow() {
   const beforeEditCopy = await readSaved()
   await click('button=Edit')
   await $('[aria-label="Test case title"]').setValue('Unsaved copied case')
-  await $('.editable-record [contenteditable="true"]').setValue('Unsaved current body.')
+  // WebDriver clear can retain the first bold mark. Paste an explicitly unformatted paragraph.
+  const editor = await $('.editable-record [contenteditable="true"]')
+  await browser.execute(node => {
+    node.focus()
+    window.getSelection().selectAllChildren(node)
+  }, editor)
+  await browser.execute(node => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'Unsaved current body.')
+    data.setData('text/html', '<p>Unsaved current body.</p>')
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, editor)
+  await browser.waitUntil(async () => await editor.getText() === 'Unsaved current body.')
   audit('start')
   const editUrl = await browser.getUrl()
   await click('[aria-label="Copy Unsaved copied case"]')

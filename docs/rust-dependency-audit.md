@@ -19,7 +19,7 @@ Every ignore must record:
 
 ## Current Registry
 
-On 2026-12-16, `cargo audit --json` reported zero vulnerabilities and zero warnings against RustSec database commit `6ec1da012ca7d3ca50dbd106194d42cbf6d84f3b`. The exception registry is empty.
+A raw `cargo audit --json` run on 2026-12-16 reports 0 reviewed advisories: 0 vulnerabilities, 0 unsoundness warnings, and 0 unmaintained warnings. RustSec database commit `6ec1da012ca7d3ca50dbd106194d42cbf6d84f3b`. The exception registry is empty.
 
 The following upgrades resolved the four remaining RustSec advisories. GitHub lists `RUSTSEC-2024-0429` as [GHSA-wrw7-89jp-8q8g](https://rustsec.org/advisories/RUSTSEC-2024-0429.html).
 
