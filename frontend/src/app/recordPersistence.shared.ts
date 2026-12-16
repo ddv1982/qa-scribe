@@ -31,7 +31,21 @@ export function createTypedRecordPersistence<T extends Draft | Finding>(
 ) {
   const { intents } = config
 
-  async function persist(record: T): Promise<RecordPersistResult> {
+  // Only an identical immutable edit with the same write intent may share a save.
+  // Discard, replacement and proposal changes must never join an older operation.
+  const pending = new Map<string, { record: T; generation?: number; stage?: StageOrigin; result: Promise<RecordPersistResult> }>()
+  function persist(record: T): Promise<RecordPersistResult> {
+    const current = pending.get(record.id)
+    const stage = coordination.proposalStages.get(`${config.kind}:${record.id}`)?.origin
+    if (current?.record === record && current.generation === intents.get(record.id)?.generation && current.stage === stage) return current.result
+    const result = save(record).finally(() => {
+      if (pending.get(record.id)?.result === result) pending.delete(record.id)
+    })
+    pending.set(record.id, { record, generation: intents.get(record.id)?.generation, stage, result })
+    return result
+  }
+
+  async function save(record: T): Promise<RecordPersistResult> {
     if (intents.get(record.id)?.kind === 'delete') return 'superseded'
     const stageOrigin = coordination.proposalStages.get(`${config.kind}:${record.id}`)?.origin
     const intentGeneration = config.reserveIntent(record.id, 'save')

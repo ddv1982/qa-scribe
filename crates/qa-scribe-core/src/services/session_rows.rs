@@ -8,12 +8,12 @@ use crate::{
     },
 };
 
-/// The columns `map_session` reads, in order.
+/// Common columns for map_session. Callers append jira_snapshot or NULL.
 pub(super) const SESSION_COLUMNS: &str =
     "id, title, session_context, objective_notes, environment, build_version,
     related_reference, created_at, updated_at, last_opened_at,
     timebox_minutes, debrief_notes, testing_percent, bug_percent, setup_percent,
-    acceptance_criteria, jira_snapshot";
+    acceptance_criteria";
 
 pub(super) fn map_session(row: &Row<'_>) -> rusqlite::Result<Session> {
     Ok(Session {

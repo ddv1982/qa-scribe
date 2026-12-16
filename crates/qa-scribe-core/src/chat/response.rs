@@ -49,6 +49,7 @@ pub(crate) fn interpret(
     if raw.len() > super::MAX_CHAT_MESSAGE_BYTES {
         return Err(validation("Response is too large"));
     }
+    let raw = crate::ai::json_body(raw);
     let envelope = match contract.version() {
         2 => serde_json::from_str::<CompletedResponse>(raw)
             .map_err(|_| validation("Invalid refinement envelope"))?,

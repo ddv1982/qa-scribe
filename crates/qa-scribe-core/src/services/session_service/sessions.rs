@@ -66,32 +66,21 @@ impl SessionService {
     }
 
     pub fn list_sessions(&self) -> Result<Vec<Session>> {
-        let mut statement = self.database.connection().prepare(&format!(
-            "SELECT {SESSION_COLUMNS}
-             FROM sessions
-             ORDER BY last_opened_at DESC"
-        ))?;
-        let sessions = statement
-            .query_map([], map_session)?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(sessions)
+        self.list_session_headers(None)
     }
 
     pub fn list_recent_sessions(&self, limit: u32) -> Result<Vec<Session>> {
-        if limit == 0 {
-            return Ok(Vec::new());
-        }
+        self.list_session_headers(Some(limit))
+    }
 
-        let mut statement = self.database.connection().prepare(&format!(
-            "SELECT {SESSION_COLUMNS}
-             FROM sessions
-             ORDER BY last_opened_at DESC, updated_at DESC, id ASC
-             LIMIT ?1"
+    // Only opening a Session needs its Jira evidence. Library rows retain
+    // sheet fields and IDs for navigation without hydrating each snapshot.
+    fn list_session_headers(&self, limit: Option<u32>) -> Result<Vec<Session>> {
+        let mut statement=self.database.connection().prepare(&format!(
+            "SELECT {SESSION_COLUMNS}, NULL FROM sessions ORDER BY last_opened_at DESC, updated_at DESC, id ASC LIMIT ?1"
         ))?;
-        let sessions = statement
-            .query_map([i64::from(limit)], map_session)?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(sessions)
+        let rows = statement.query_map([limit.map_or(-1, i64::from)], map_session)?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
     pub fn get_session(&self, id: &str) -> Result<Option<Session>> {
@@ -114,7 +103,23 @@ impl SessionService {
     pub fn open_session_note_state(&self, id: &str) -> Result<SessionNoteState> {
         let session = self.reopen_session(id)?;
         let note_entry = self.get_or_create_note_entry(&session.id)?;
+        let summary_original = self
+            .database
+            .connection()
+            .query_row(
+                "SELECT u.original FROM summary_undo u JOIN entries e ON e.id=u.entry_id
+             WHERE u.entry_id=?1 AND e.revision=u.applied_revision",
+                [&note_entry.id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .map(|s| {
+                serde_json::from_str(&s)
+                    .map_err(|_| crate::error::validation("Cannot read the previous Note."))
+            })
+            .transpose()?;
         Ok(SessionNoteState {
+            summary_original,
             testware_draft_count: count_testware_drafts(self.database.connection(), &session.id)?,
             finding_count: count_findings(self.database.connection(), &session.id)?,
             session,
@@ -274,7 +279,7 @@ impl SessionService {
 fn session(connection: &Connection, id: &str) -> Result<Option<Session>> {
     connection
         .query_row(
-            &format!("SELECT {SESSION_COLUMNS} FROM sessions WHERE id = ?1"),
+            &format!("SELECT {SESSION_COLUMNS}, jira_snapshot FROM sessions WHERE id = ?1"),
             [id],
             map_session,
         )

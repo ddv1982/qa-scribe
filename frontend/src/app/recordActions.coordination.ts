@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react'
 import { updateDraft, updateFinding, type Draft, type Finding, type EditorStage, type StageOrigin, type RecordWriteGuard } from '../tauri'
 import { recordWriteGuard, RecordWriteConflict } from './recordWriteGuards'
 import {
@@ -66,67 +67,83 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
     }
   }
 
-  function reserveDraftIntent(id: string, kind: RecordIntent<Draft>['kind'], restore: Draft | null = null) {
-    const previous = draftIntents.get(id)
-    const intent: RecordIntent<Draft> = {
-      generation: (previous?.generation ?? 0) + 1,
-      kind,
-      restore: kind === 'save' ? restore ?? previous?.restore ?? null : restore,
-      compensationPending: kind === 'save' ? previous?.compensationPending : undefined,
-      expected: previous?.expected,
-      origin: proposalStages.get(`draft:${id}`)?.origin ?? previous?.origin,
+  function coordinator<T extends Draft | Finding>(
+    type: 'draft' | 'finding', intents: Map<string, RecordIntent<T>>,
+    recordsRef: { current: T[] }, savedRef: { current: T[] }, dirty: { current: Set<string> },
+    setRecords: Dispatch<SetStateAction<T[]>>, restore: (item: T, guard: RecordWriteGuard) => Promise<T>,
+  ) {
+    const table = type === 'draft' ? 'drafts' : 'findings'
+    function reserve(id: string, kind: RecordIntent<T>['kind'], restore: T | null = null) {
+      const previous = intents.get(id)
+      const intent: RecordIntent<T> = {
+        generation: (previous?.generation ?? 0) + 1,
+        kind,
+        restore: kind === 'save' ? restore ?? previous?.restore ?? null : restore,
+        compensationPending: kind === 'save' ? previous?.compensationPending : undefined,
+        expected: previous?.expected,
+        origin: proposalStages.get(`${type}:${id}`)?.origin ?? previous?.origin,
+      }
+      intents.set(id, intent)
+      return intent.generation
     }
-    draftIntents.set(id, intent)
-    return intent.generation
-  }
 
-  function reserveFindingIntent(id: string, kind: RecordIntent<Finding>['kind'], restore: Finding | null = null) {
-    const previous = findingIntents.get(id)
-    const intent: RecordIntent<Finding> = {
-      generation: (previous?.generation ?? 0) + 1,
-      kind,
-      restore: kind === 'save' ? restore ?? previous?.restore ?? null : restore,
-      compensationPending: kind === 'save' ? previous?.compensationPending : undefined,
-      expected: previous?.expected,
-      origin: proposalStages.get(`finding:${id}`)?.origin ?? previous?.origin,
-    }
-    findingIntents.set(id, intent)
-    return intent.generation
-  }
 
-  function markDraftCompensationPending(draft: Draft, cause: unknown) {
-    const intent = draftIntents.get(draft.id)
-    if (intent) intent.compensationPending = true
-    if (ctx.session.activeSessionIdRef.current !== draft.sessionId) {
-      ctx.feedback.setError(`Could not reconcile the latest Testware write. ${formatError(cause)}`)
-      return
+    function markPending(record: T, cause: unknown) {
+      const intent = intents.get(record.id)
+      if (intent) intent.compensationPending = true
+      if (ctx.session.activeSessionIdRef.current === record.sessionId && !dirty.current.has(record.id)) {
+        dirty.current.add(record.id)
+        const next = replaceRecord(recordsRef.current, record)
+        recordsRef.current = next
+        setRecords(next)
+      }
+      ctx.feedback.setError(`Could not reconcile the latest ${type === 'draft' ? 'Testware' : 'Finding'} write. ${formatError(cause)}`)
     }
-    const hasNewerLocalEdit = ctx.records.dirtyDraftIdsRef.current.has(draft.id)
-    ctx.records.dirtyDraftIdsRef.current.add(draft.id)
-    if (!hasNewerLocalEdit) {
-      const next = replaceRecord(ctx.records.draftsRef.current, draft)
-      ctx.records.draftsRef.current = next
-      ctx.records.setDrafts(next)
+    async function reconcile(id: string): Promise<boolean> {
+      const intent = intents.get(id)
+      if (!intent?.restore) return true
+      try {
+        const expected = intent.expected ?? await recordWriteGuard(savedRef.current.find(record => record.id === id) ?? intent.restore, table)
+        if (intents.get(id) !== intent) return true
+        const lease = latestWriteGuards.get(`${type}:${id}`)
+        const restored = await trackWrite(restore(intent.restore, expected))
+        const restoredGuard = await recordWriteGuard(restored, table)
+        if (intents.get(id) !== intent) {
+          publishRetiredRestoration(`${type}:${id}`, intent, intents.get(id), expected, lease, restored, restoredGuard)
+          return true
+        }
+        if (latestWriteGuards.get(`${type}:${id}`)?.origin.kind !== 'proposal') latestWriteGuards.set(`${type}:${id}`, restoredGuard)
+        if (ctx.session.activeSessionIdRef.current === restored.sessionId) {
+          savedRef.current = replaceRecord(savedRef.current, restored)
+        }
+        const hasNewerLocalEdit = dirty.current.has(id)
+        if (ctx.session.activeSessionIdRef.current === restored.sessionId && !hasNewerLocalEdit) {
+          setRecords((previous) => {
+            const next = replaceRecord(previous, restored)
+            recordsRef.current = next
+            return next
+          })
+        }
+        if (!hasNewerLocalEdit) dirty.current.delete(id)
+        intent.compensationPending = false
+        events.onChanged(type, id, 'saved', intent.origin)
+        return true
+      } catch (cause) {
+        if (intents.get(id) !== intent) return true
+        if (adoptConflict(cause, intent.origin)) { intent.compensationPending = false; return false }
+        markPending(intent.restore, cause)
+        return false
+      }
     }
-    ctx.feedback.setError(`Could not reconcile the latest Testware write. ${formatError(cause)}`)
-  }
 
-  function markFindingCompensationPending(finding: Finding, cause: unknown) {
-    const intent = findingIntents.get(finding.id)
-    if (intent) intent.compensationPending = true
-    if (ctx.session.activeSessionIdRef.current !== finding.sessionId) {
-      ctx.feedback.setError(`Could not reconcile the latest Finding write. ${formatError(cause)}`)
-      return
-    }
-    const hasNewerLocalEdit = ctx.records.dirtyFindingIdsRef.current.has(finding.id)
-    ctx.records.dirtyFindingIdsRef.current.add(finding.id)
-    if (!hasNewerLocalEdit) {
-      const next = replaceRecord(ctx.records.findingsRef.current, finding)
-      ctx.records.findingsRef.current = next
-      ctx.records.setFindings(next)
-    }
-    ctx.feedback.setError(`Could not reconcile the latest Finding write. ${formatError(cause)}`)
+    return { reserve, markPending, reconcile }
   }
+  const { reserve: reserveDraftIntent, markPending: markDraftCompensationPending, reconcile: reconcileDraftIntent } =
+    coordinator<Draft>('draft', draftIntents, ctx.records.draftsRef, ctx.records.savedDraftsRef, ctx.records.dirtyDraftIdsRef,
+      ctx.records.setDrafts, (item, guard) => updateDraft(item.id, draftPersistencePatch(item), guard))
+  const { reserve: reserveFindingIntent, markPending: markFindingCompensationPending, reconcile: reconcileFindingIntent } =
+    coordinator<Finding>('finding', findingIntents, ctx.records.findingsRef, ctx.records.savedFindingsRef, ctx.records.dirtyFindingIdsRef,
+      ctx.records.setFindings, (item, guard) => updateFinding(item.id, findingPersistencePatch(item), guard))
 
   function publishRetiredRestoration<T extends Draft | Finding>(
     key: string,
@@ -157,80 +174,6 @@ export function createRecordActionCoordination(ctx: RecordPersistenceContext, ha
       unreferenced = attachmentsNotReferencedByRecord(unreferenced, record)
     }
     return unreferenced.length === 0 || await ctx.cleanupMaterializedAttachments(unreferenced)
-  }
-
-  async function reconcileDraftIntent(id: string): Promise<boolean> {
-    const intent = draftIntents.get(id)
-    if (!intent?.restore) return true
-    try {
-      const expected = intent.expected ?? await recordWriteGuard(ctx.records.savedDraftsRef.current.find(record => record.id === id) ?? intent.restore, 'drafts')
-      if (draftIntents.get(id) !== intent) return true
-      const lease = latestWriteGuards.get(`draft:${id}`)
-      const restored = await trackWrite(updateDraft(id, draftPersistencePatch(intent.restore), expected))
-      const restoredGuard = await recordWriteGuard(restored, 'drafts')
-      if (draftIntents.get(id) !== intent) {
-        publishRetiredRestoration(`draft:${id}`, intent, draftIntents.get(id), expected, lease, restored, restoredGuard)
-        return true
-      }
-      if (latestWriteGuards.get(`draft:${id}`)?.origin.kind !== 'proposal') latestWriteGuards.set(`draft:${id}`, restoredGuard)
-      if (ctx.session.activeSessionIdRef.current === restored.sessionId) {
-        ctx.records.savedDraftsRef.current = replaceRecord(ctx.records.savedDraftsRef.current, restored)
-      }
-      const hasNewerLocalEdit = ctx.records.dirtyDraftIdsRef.current.has(id)
-      if (ctx.session.activeSessionIdRef.current === restored.sessionId && !hasNewerLocalEdit) {
-        ctx.records.setDrafts((previous) => {
-          const next = replaceRecord(previous, restored)
-          ctx.records.draftsRef.current = next
-          return next
-        })
-      }
-      if (!hasNewerLocalEdit) ctx.records.dirtyDraftIdsRef.current.delete(id)
-      intent.compensationPending = false
-      events.onChanged('draft', id, 'saved', intent.origin)
-      return true
-    } catch (cause) {
-      if (draftIntents.get(id) !== intent) return true
-      if (adoptConflict(cause, intent.origin)) { intent.compensationPending = false; return false }
-      markDraftCompensationPending(intent.restore, cause)
-      return false
-    }
-  }
-
-  async function reconcileFindingIntent(id: string): Promise<boolean> {
-    const intent = findingIntents.get(id)
-    if (!intent?.restore) return true
-    try {
-      const expected = intent.expected ?? await recordWriteGuard(ctx.records.savedFindingsRef.current.find(record => record.id === id) ?? intent.restore, 'findings')
-      if (findingIntents.get(id) !== intent) return true
-      const lease = latestWriteGuards.get(`finding:${id}`)
-      const restored = await trackWrite(updateFinding(id, findingPersistencePatch(intent.restore), expected))
-      const restoredGuard = await recordWriteGuard(restored, 'findings')
-      if (findingIntents.get(id) !== intent) {
-        publishRetiredRestoration(`finding:${id}`, intent, findingIntents.get(id), expected, lease, restored, restoredGuard)
-        return true
-      }
-      if (latestWriteGuards.get(`finding:${id}`)?.origin.kind !== 'proposal') latestWriteGuards.set(`finding:${id}`, restoredGuard)
-      if (ctx.session.activeSessionIdRef.current === restored.sessionId) {
-        ctx.records.savedFindingsRef.current = replaceRecord(ctx.records.savedFindingsRef.current, restored)
-      }
-      const hasNewerLocalEdit = ctx.records.dirtyFindingIdsRef.current.has(id)
-      if (ctx.session.activeSessionIdRef.current === restored.sessionId && !hasNewerLocalEdit) {
-        ctx.records.setFindings((previous) => {
-          const next = replaceRecord(previous, restored)
-          ctx.records.findingsRef.current = next
-          return next
-        })
-      }
-      if (!hasNewerLocalEdit) ctx.records.dirtyFindingIdsRef.current.delete(id)
-      intent.compensationPending = false
-      events.onChanged('finding', id, 'saved', intent.origin)
-      return true
-    } catch (cause) {
-      if (findingIntents.get(id) !== intent) return true
-      if (adoptConflict(cause, intent.origin)) { intent.compensationPending = false; return false }
-      markFindingCompensationPending(intent.restore, cause)
-      return false
-    }
   }
 
   async function retryPendingRecordCompensations(sessionId: string): Promise<boolean> {

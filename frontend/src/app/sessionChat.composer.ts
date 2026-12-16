@@ -46,7 +46,7 @@ export function createChatComposer(ctx: SessionChatContext, { registry, active, 
             throw new Error('Composer save returned an unexpected conversation.')
           }
           // A save establishes a new revision, not permission to replace newer input.
-          ++entry.refreshEpoch
+          // acceptChat compares durable revisions. Keep an overlapping terminal refresh alive.
           const priorError = entry.error
           entry.error = null
           acceptChat(entry, saved, inputVersion, modeVersion, true)

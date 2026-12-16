@@ -79,6 +79,18 @@ CREATE TABLE IF NOT EXISTS entries (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS summary_undo (
+  entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+  original TEXT NOT NULL,
+  applied_revision INTEGER NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS discard_stale_summary_undo
+AFTER UPDATE OF body, body_json, body_format ON entries
+BEGIN
+  DELETE FROM summary_undo WHERE entry_id = NEW.id;
+END;
+
 CREATE TABLE IF NOT EXISTS creation_attempts (
   attempt_id TEXT PRIMARY KEY NOT NULL,
   session_id TEXT NOT NULL,

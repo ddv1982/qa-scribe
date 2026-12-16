@@ -1178,6 +1178,7 @@ export type SessionDraft = {
 export type SessionNoteState = {
 	session: Session,
 	noteEntry: Entry,
+	summaryOriginal?: Entry | null,
 	testwareDraftCount: number,
 	findingCount: number,
 };

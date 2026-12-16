@@ -51,7 +51,11 @@ export function CoverageLine({ acceptanceCriteria, records, latestRuns = noRuns,
     const failed = failedTestCaseTexts([run])
     return records.find(record => record.id === run.draftId)?.aiRunId ? failed.map(explicitCoverage) : failed
   }), [records, latestRuns])
-  const coverage = useMemo(() => criteriaCoverage(criteria, documents, failedCases), [criteria, documents, failedCases])
+  const coverage = useMemo(() => {
+    const stale = new Set(jiraSnapshot?.needsReview?.map(id => id.toUpperCase()))
+    const current = criteria.filter(c => !stale.has(c.id.toUpperCase()))
+    return { ...criteriaCoverage(current, documents, failedCases), outdated: criteria.filter(c => stale.has(c.id.toUpperCase())) }
+  }, [criteria, documents, failedCases, jiraSnapshot])
   const affected = useMemo(() => {
     const retiredIds = [...jiraSnapshot?.retired ?? [], ...jiraSnapshot?.needsReview ?? []]
     if (!retiredIds.length) return []
@@ -65,10 +69,10 @@ export function CoverageLine({ acceptanceCriteria, records, latestRuns = noRuns,
 
   const total = criteria.length
   const { uncovered, failing } = coverage
-  const covered = uncovered.length === 0
+  const covered = coverage.covered.length === total
     ? total === 1 ? '1 criterion covered' : `All ${total} criteria covered`
     : `${coverage.covered.length} of ${total} ${criteriaNoun(total)} covered`
-  const lists = [['Failing', failing], ['Not covered', uncovered]] as const
+  const lists = [['Failing', failing], ['Outdated', coverage.outdated], ['Not covered', uncovered]] as const
   return (
     <p className="coverage-line" role="status">
       {total > 0 ? <strong>{covered}{failing.length ? `, ${failing.length} failing` : ''}.</strong> : null}

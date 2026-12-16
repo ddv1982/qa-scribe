@@ -197,3 +197,17 @@ describe('Applying a suggested result', () => {
     expect(lastSave).toContain('Existing observation\\nHTTP 500 reproduced')
   })
 })
+
+it('waits for the last queued result when closing without any result notes', async () => {
+  const user = userEvent.setup()
+  const row = await renderOpen(stored())
+  await user.click(within(row).getByRole('button', { name: 'Passed' }))
+  await user.click(within(row).getByRole('button', { name: 'Failed' }))
+  expect(hasPendingTestRunNotes()).toBe(true)
+  expect(api.setTestCaseResult).toHaveBeenCalledTimes(1)
+  const close = flushPendingTestRunNotes()
+  await settleAll()
+  expect(await close).toBe(true)
+  expect(saved.result).toBe('failed')
+  expect(hasPendingTestRunNotes()).toBe(false)
+})

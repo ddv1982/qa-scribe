@@ -22,9 +22,14 @@ export function inspectContextInput(input, validateAssistant = true) {
     instructions ??= block.text.split(/\nMESSAGE \S+ (?:User|Assistant)\n/)[0]
     const frames = [...block.text.matchAll(/(?:^|\n)MESSAGE (\S+) (User|Assistant)\n([^\n]*)(?:\nMESSAGE_CONTEXT_JSON\n([^\n]*))?/g)]
     for (const frame of frames) {
-      const context = frame[4] ? JSON.parse(frame[4]) : { kind: 'session' }
+      let context = frame[4] ? JSON.parse(frame[4]) : { kind: 'session' }
+      if (context.unchangedFromMessageId) {
+        const previous = messages.find(message => message.id === context.unchangedFromMessageId)
+        assert.ok(previous && previous.context.snapshot)
+        context = previous.context
+      }
       assert.ok(['session', 'finding', 'test_cases_draft'].includes(context.kind))
-      if (context.kind !== 'session') {
+      if (context.kind !== 'session' && typeof context.snapshot.bodyMarkdown !== 'string') {
         assert.equal(JSON.parse(context.snapshot.documentJson).schemaVersion, 1)
         assert.equal(context.snapshot.localFingerprint.length, 64)
         assert.equal(context.snapshot.storedBaseToken.length, 64)

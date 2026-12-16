@@ -1,19 +1,21 @@
-import type { Entry } from '../bindings'
+import type { Entry, GenerateAiActionKind, GenerationJobStatus } from '../bindings'
 import { richEditorDocumentFromStoredBody, serializeRichEditorDocument } from '../editor/editorDocument'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { useSessionActions } from './sessionActions'
-import type { SessionWorkspace } from './types'
-import { useGenerationWorkspace } from './useGenerationWorkspace'
+import type { SessionWorkspace, LatestNoteGenerationUndo, SummaryRecoveryCoordinator } from './types'
 
 export function useCoordinatedGenerationWorkspace() {
-  const {
-    generationJobs,
-    pendingGenerationAction,
-    latestNoteGenerationUndo,
-    setPendingGenerationAction,
-    setLatestNoteGenerationUndo: setLatestNoteGenerationUndoState,
-    workspace: generationWorkspace,
-  } = useGenerationWorkspace()
+  const [generationJobs, setGenerationJobs] = useState<Record<string, GenerationJobStatus>>({})
+  const [pendingGenerationAction, setPendingGenerationAction] = useState<GenerateAiActionKind | null>(null)
+  const [latestNoteGenerationUndo, setLatestNoteGenerationUndoState] = useState<LatestNoteGenerationUndo | null>(null)
+  const summaryRecovery: SummaryRecoveryCoordinator = {
+    recoveredJobsRef: useRef(new Map<string, GenerationJobStatus>()),
+    unresolvedSummaryJobsRef: useRef(new Map<string, string>()),
+    completedSummaryEntriesRef: useRef(new Map<string, Entry>()),
+    openingSessionIdRef: useRef<string | null>(null),
+    discoveryPendingRef: useRef(true),
+    blockedSaveSessionIdsRef: useRef(new Set<string>()),
+  }
   const latestNoteGenerationUndoRef = useRef(latestNoteGenerationUndo)
   function setLatestNoteGenerationUndo(value: Parameters<typeof setLatestNoteGenerationUndoState>[0]) {
     const next = typeof value === 'function' ? value(latestNoteGenerationUndoRef.current) : value
@@ -21,12 +23,12 @@ export function useCoordinatedGenerationWorkspace() {
     setLatestNoteGenerationUndoState(next)
   }
   const coordinatedGenerationWorkspace = {
-    ...generationWorkspace,
+    setGenerationJobs,
     latestNoteGenerationUndo,
     setLatestNoteGenerationUndo,
   }
   return {
-    generationJobs,
+    summaryRecovery, generationJobs,
     pendingGenerationAction,
     latestNoteGenerationUndo,
     latestNoteGenerationUndoRef,

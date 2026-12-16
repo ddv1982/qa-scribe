@@ -173,9 +173,13 @@ fn chat_context_aggregate_limit_retains_composer_and_completed_history() {
     let id = session(&service);
     let record = finding(&service, &id);
     let mut chat = service.load_chat(&id).unwrap();
-    for _ in 0..4 {
+    for turn in 0..4 {
         chat = compose(&service, &chat);
-        let started = start(&service, &chat, context(&record, &"x".repeat(28 * 1024)));
+        let started = start(
+            &service,
+            &chat,
+            context(&record, &format!("{turn}{}", "x".repeat(28 * 1024))),
+        );
         chat = service
             .finish_chat_turn(ChatFinishRequest {
                 scope: scope(&started.chat),
@@ -373,4 +377,53 @@ fn chat_context_retry_after_process_reopen_uses_the_interrupted_snapshot() {
     assert_ne!(retried.turn_id, original.turn_id);
     drop(service);
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn unchanged_large_record_is_stored_in_full_but_replayed_once_for_ten_turns() {
+    use qa_scribe_core::chat::{ChatInputMessage, ChatPromptRole, build_chat_input};
+    let service = SessionService::in_memory().unwrap();
+    let id = session(&service);
+    let record = finding(&service, &id);
+    let mut chat = service.load_chat(&id).unwrap();
+    for _ in 0..10 {
+        chat = compose(&service, &chat);
+        let started = start(&service, &chat, context(&record, &"x".repeat(24 * 1024)));
+        chat = service
+            .finish_chat_turn(ChatFinishRequest {
+                scope: scope(&started.chat),
+                turn_id: started.turn_id,
+                assistant_text: "Review".into(),
+            })
+            .unwrap();
+    }
+    let messages = chat
+        .messages
+        .iter()
+        .take(19)
+        .map(|m| ChatInputMessage {
+            id: m.id.clone(),
+            text: m.text.clone(),
+            context: m.context.clone(),
+            images: vec![],
+            role: if m.role == ChatRole::User {
+                ChatPromptRole::User
+            } else {
+                ChatPromptRole::Assistant
+            },
+        })
+        .collect();
+    let input = build_chat_input("", messages).unwrap().text();
+    assert_eq!(input.matches(&"x".repeat(24 * 1024)).count(), 1);
+    assert_eq!(input.matches("\"unchangedFromMessageId\"").count(), 9);
+    assert!(input.len() < 32 * 1024);
+    assert!(
+        chat.messages[18]
+            .context
+            .snapshot()
+            .unwrap()
+            .document_json
+            .len()
+            > 24 * 1024
+    );
 }

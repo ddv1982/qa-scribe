@@ -36,6 +36,9 @@ pub struct Session {
 pub struct SessionNoteState {
     pub session: Session,
     pub note_entry: Entry,
+    #[serde(default)]
+    #[specta(optional)]
+    pub summary_original: Option<Entry>,
     pub testware_draft_count: i64,
     pub finding_count: i64,
 }

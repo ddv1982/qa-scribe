@@ -1,64 +1,59 @@
 import { useMemo } from 'react'
-import type { Draft, Entry, Finding, GenerateAiActionKind, GenerationJobStatus, Session } from '../tauri'
+import type { Draft, Entry, Finding, GenerationJobStatus, Session } from '../tauri'
 import {
-  serializeRichEditorDocument,
+  serializeRichEditorDocument, managedAttachmentImagesInDocument, richEditorDocumentFromStoredBody,
   type RichEditorDocument,
 } from '../editor/editorDocument'
-import { stripHtml } from '../editor/editorHtml'
-import { managedAttachmentReferencesForClipboard } from '../editor/clipboardExport'
+import type { JSONContent } from '@tiptap/core'
 import { countWords } from '../ui/format'
 import type { BusyAction, PendingAiActions } from '../ui/types'
 import { generationIsActive } from './generationActions'
 import type { LatestNoteGenerationUndo } from './types'
 
+function documentText(node: JSONContent): string {
+  if (node.type === 'text') return node.text ?? ''
+  if (node.type === 'hardBreak') return ' '
+  return node.content?.map(documentText).join(node.type === 'paragraph' || node.type === 'heading' ? '' : ' ') ?? ''
+}
+
+const counts = new WeakMap<Draft | Finding, number>()
+function screenshotCounts(records: (Draft | Finding)[]) {
+  return Object.fromEntries(records.map(record => {
+    let count = counts.get(record)
+    if (count === undefined) {
+      count = /<img\b/i.test(record.body) || record.bodyJson?.includes('"image"')
+        ? managedAttachmentImagesInDocument(richEditorDocumentFromStoredBody(record)).length : 0
+      counts.set(record, count)
+    }
+    return [record.id, count]
+  }))
+}
+
 type PresentationStateOptions = {
   drafts: Draft[]
   findings: Finding[]
-  noteBodyHtml: string
+  noteBody: RichEditorDocument
   searchQuery: string
-  sessionTitle: string
   sessions: Session[]
 }
 
 export function useAppControllerPresentationState({
   drafts,
   findings,
-  noteBodyHtml,
+  noteBody,
   searchQuery,
-  sessionTitle,
   sessions,
 }: PresentationStateOptions) {
   const testwareDrafts = useMemo(() => drafts.filter((draft) => draft.kind === 'testware'), [drafts])
-  const noteScreenshotCount = useMemo(
-    () => managedAttachmentReferencesForClipboard({ title: sessionTitle, bodyHtml: noteBodyHtml }).length,
-    [noteBodyHtml, sessionTitle],
-  )
-  const draftScreenshotCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        testwareDrafts.map((draft) => [
-          draft.id,
-          managedAttachmentReferencesForClipboard({ title: draft.title, bodyHtml: draft.body }).length,
-        ]),
-      ),
-    [testwareDrafts],
-  )
-  const findingScreenshotCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        findings.map((finding) => [
-          finding.id,
-          managedAttachmentReferencesForClipboard({ title: finding.title, bodyHtml: finding.body }).length,
-        ]),
-      ),
-    [findings],
-  )
+  const noteScreenshotCount = useMemo(() => managedAttachmentImagesInDocument(noteBody).length, [noteBody])
+  const draftScreenshotCounts = useMemo(() => screenshotCounts(testwareDrafts), [testwareDrafts])
+  const findingScreenshotCounts = useMemo(() => screenshotCounts(findings), [findings])
   const filteredSessions = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
     if (!query) return sessions
     return sessions.filter((session) => session.title.toLocaleLowerCase().includes(query))
   }, [sessions, searchQuery])
-  const noteWordCount = useMemo(() => countWords(stripHtml(noteBodyHtml)), [noteBodyHtml])
+  const noteWordCount = useMemo(() => countWords(documentText(noteBody.doc)), [noteBody])
 
   return {
     draftScreenshotCounts,
@@ -82,9 +77,9 @@ export function useAppControllerGenerationState({ activeSession, generationJobs 
   )
   const pendingAiActions = useMemo<PendingAiActions>(() => {
     const pending: PendingAiActions = {}
-    // `job.action` is the backend's `GenerationJobStatus.action: String`, which
-    // is always a `GenerateAiActionKind` value.
-    for (const job of activeSessionJobs) pending[job.action as GenerateAiActionKind] = true
+    for (const { action } of activeSessionJobs) {
+      if (action === 'testware' || action === 'summary' || action === 'finding') pending[action] = true
+    }
     return pending
   }, [activeSessionJobs])
 

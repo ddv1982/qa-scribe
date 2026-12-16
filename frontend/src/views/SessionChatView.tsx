@@ -1,3 +1,4 @@
+import { replyPreview } from '../chatPreview'
 import { jiraIntent, type JiraIntent } from '../jira/requirements'
 import { ChatLogActivity } from './ChatLogActivity'
 import { ActionButton } from '../components/ActionButton'
@@ -135,9 +136,10 @@ export function SessionChatView(props: SessionChatViewProps) {
   const permissionTruncated = !permissionExpanded && Boolean(permissionInput && permissionInput.length > permissionPreviewLimit)
   const approveBatch = queuedIds.length > 0 && !permissionTruncated && selectedBatch === batchKey
   const permissionAttention = Boolean(pendingPermission || permissionRecoveryPending)
+  const preview = structuredOutput && activeJob && !refinementOutput ? replyPreview(job?.partialText ?? '') : ''
   const { viewportRef, transcriptRef } = useChatTranscriptScroll({ conversationId: chat?.draftId ?? null,
     userTurnId: latest?.role === 'user' ? latest.turnId : null, messageId: latest?.id ?? null,
-    partialText: structuredOutput ? null : job?.partialText ?? null, activeOutput: activeJob || running || hydrationPending,
+    partialText: structuredOutput ? preview || null : job?.partialText ?? null, activeOutput: activeJob || running || hydrationPending,
     paused: Boolean(props.hidden) || permissionAttention || inputRecoveryPending })
   useLayoutEffect(() => {
     const node = composerInput.current
@@ -359,8 +361,9 @@ export function SessionChatView(props: SessionChatViewProps) {
           )}
           {job && (hydrationPending || (structuredOutput && activeJob) || (job.partialText && job.state !== 'completed')) ? (
             <section className="chat-partial" aria-label={responseLabel}>
-              <h3>{structuredOutput && !activeJob && !running && !hydrationPending ? 'Response not completed' : refinementOutput ? 'Preparing suggested changes' : structuredOutput ? 'Preparing reply' : responseLabel}</h3>
-              <p className="chat-help">{structuredOutput ? 'The completed reply will be available when the response finishes.' : job.state === 'completed' ? 'Waiting for the saved transcript to refresh.' : 'Not a completed transcript message.'}</p>
+              <h3>{structuredOutput && !activeJob && !running && !hydrationPending ? 'Response not completed' : refinementOutput ? 'Preparing suggested changes' : structuredOutput && !preview ? 'Preparing reply' : responseLabel}</h3>
+              <p className="chat-help">{structuredOutput && !preview ? 'The completed reply will be available when the response finishes.' : job.state === 'completed' ? 'Waiting for the saved transcript to refresh.' : 'Not a completed transcript message.'}</p>
+              {preview ? <p className="chat-preview">{preview}</p> : null}
               {job.partialText && !structuredOutput ? <MarkdownContent text={job.partialText} /> : null}
             </section>
           ) : null}

@@ -1,3 +1,4 @@
+import { richEditorDocumentFromHtml } from '../editor/editorDocument'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { draftFixture, entryFixture, findingFixture, generationStatusFixture } from '../test/fixtures'
@@ -304,6 +305,24 @@ describe('useAppController workflows and record hydration', () => {
 
     expect(tauriMock.deleteAttachment).not.toHaveBeenCalledWith('attachment-retained')
     expect(result.current.testwareDrafts[0].body).toContain('attachment-retained')
+  })
+
+  it('retains authored evidence typed just before live Summary completion', async () => {
+    let finish!: () => void
+    const status = generationStatusFixture({ jobId: 'live-summary', action: 'summary', state: 'running' })
+    tauriMock.startAiActionJob.mockImplementationOnce(async (_request: unknown, emit: (event: unknown) => void) => {
+      finish = () => emit({ type: 'completed', status: { ...status, state: 'completed' }, job_id: status.jobId,
+        result: { aiRun: { provider: 'codex_cli' }, noteEntry: entryFixture({ body: '<p>Summary</p>' }) } })
+      return { jobId: status.jobId, status }
+    })
+    const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
+    await act(async () => { await result.current.handleAiAction('summary') })
+    act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Latest evidence</p>')))
+    act(() => finish())
+    expect(result.current.pendingRecoveredSummaryDecision).toBe(true)
+    act(() => result.current.setNoteBody(richEditorDocumentFromHtml('<p>Summary edited</p>')))
+    await act(async () => { await result.current.handleUndoLatestNoteGeneration() })
+    expect(tauriMock.updateEntry).toHaveBeenLastCalledWith('entry-1', expect.objectContaining({ body: '<p>Latest evidence</p>' }))
   })
 
   it('compensates a late generation image write after a newer undo succeeds', async () => {

@@ -24,6 +24,27 @@ fn summary_completion_preserves_managed_screenshots_on_note_overwrite() {
     )
     .expect("generation should finish");
 
+    let reopened = service.open_session_note_state(&session.id).unwrap();
+    assert_eq!(
+        reopened.summary_original.as_ref().map(|e| &e.body),
+        Some(&note.body)
+    );
+    service
+        .update_entry(
+            &note.id,
+            EntryPatch {
+                body: Some("New evidence".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(
+        service
+            .open_session_note_state(&session.id)
+            .unwrap()
+            .summary_original
+            .is_none()
+    );
     let note_entry = result.note_entry.expect("note entry should update");
     assert!(
         note_entry

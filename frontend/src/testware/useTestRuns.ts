@@ -64,15 +64,16 @@ function runQueues() {
 }
 
 export function hasPendingTestRunNotes(): boolean {
-  return noteImageReads.size > 0 || [...runQueues()].some(queue => queue.hasPendingNotes)
+  return noteImageReads.size > 0 || [...runQueues()].some(queue => !queue.idle || queue.hasPendingNotes)
 }
 
 export async function flushPendingTestRunNotes(): Promise<boolean> {
   const queues = runQueues()
   for (const queue of queues) queue.retryNotes()
   while (noteImageReads.size) await Promise.allSettled(noteImageReads.keys())
-  await Promise.all([...runQueues()].map(queue => queue.whenIdle()))
-  return !hasPendingTestRunNotes()
+  const pending = new Set([...queues, ...runQueues()])
+  await Promise.all([...pending].map(queue => queue.whenIdle()))
+  return !hasPendingTestRunNotes() && ![...pending].some(queue => queue.hasFailedSave)
 }
 
 /** Forgets every draining queue. For tests, which share this module. */

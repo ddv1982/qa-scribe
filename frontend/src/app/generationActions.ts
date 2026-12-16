@@ -27,7 +27,7 @@ export { generationIsActive } from './generationActions.recovery'
 export type { GenerationActionsContext } from './generationActions.types'
 
 export function createGenerationActions(ctx: GenerationActionsContext) {
-  const recovery = createGenerationRecovery(ctx, storeGenerationStatus, applyRecoveredGeneratedNoteEntry)
+  const recovery = createGenerationRecovery(ctx, storeGenerationStatus, adoptSummary)
 
   function storeGenerationStatus(status: GenerationJobStatus) {
     ctx.generation.setGenerationJobs((previous) => ({ ...previous, [status.jobId]: status }))
@@ -55,42 +55,7 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
     if (!exists) ctx.records.setFindingCount((count) => count + 1)
   }
 
-  function applyGeneratedNoteEntry(generatedEntry: Entry, warning: string | null) {
-    if (!ctx.noteEligibility.canAdoptSummary(generatedEntry.sessionId)) return
-    const previousBody = ctx.session.noteBodyRef.current
-    const generatedBody = richEditorDocumentFromStoredBody(generatedEntry)
-    const nextBody = preserveManagedImageNodes(previousBody, generatedBody)
-    const generatedSerialized = serializeRichEditorDocument(generatedBody)
-    const nextSerialized = serializeRichEditorDocument(nextBody)
-    const storedBody = richEditorDocumentToStoredBody(nextBody)
-    const richNoteEntry = { ...generatedEntry, ...storedBody }
-    ctx.adoptCanonicalNoteBody(generatedBody, richNoteEntry.id, richNoteEntry.sessionId)
-    ctx.generation.setLatestNoteGenerationUndo({ kind: 'undo', entryId: richNoteEntry.id, before: previousBody })
-    ctx.session.setNoteEntry(richNoteEntry)
-    ctx.session.setNoteBody(nextBody)
-    // The provider result is already canonical in the backend. Any preserved
-    // images remain visibly dirty until their compensating write succeeds.
-    ctx.session.savedBodyRef.current = generatedSerialized
-    if (generatedSerialized === nextSerialized) {
-      ctx.feedback.setNotice('Note summarized')
-      return
-    }
-    void ctx.saveNoteBody(nextBody, {
-      manageBusy: false,
-      entryId: richNoteEntry.id,
-      sessionId: richNoteEntry.sessionId,
-      expectedCurrentBody: nextSerialized,
-      allowRecoveryWrite: true,
-    }).then((saved) => {
-      // The image write's "Note saved" would replace the warning.
-      const sameNote = ctx.session.noteEntryIdRef.current === richNoteEntry.id
-        && ctx.session.activeSessionIdRef.current === richNoteEntry.sessionId
-      if (saved && warning && sameNote) ctx.feedback.setWarning(warning)
-    })
-    ctx.feedback.setNotice('Note summarized')
-  }
-
-  function applyRecoveredGeneratedNoteEntry(generatedEntry: Entry) {
+  function adoptSummary(generatedEntry: Entry, warning?: string | null) {
     if (!ctx.noteEligibility.canAdoptSummary(generatedEntry.sessionId)) return
     const previousBody = ctx.session.noteBodyRef.current
     const priorRecoveryDecision = ctx.latestNoteGenerationUndoRef.current?.kind === 'recovery-choice'
@@ -115,10 +80,11 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
       || previousSerialized !== ctx.session.savedBodyRef.current
     ) && authoredSerialized !== nextSerialized
 
-    // Dirty authored text and a recovered backend completion are two valid,
+    // Dirty authored text and a backend completion are two valid,
     // conflicting outcomes. Keep that choice explicit instead of silently
     // treating the generated body as saved or reducing it to ordinary undo.
     if (hasDirtyAuthoredBody) {
+      ctx.feedback.setWarning("You edited this Note while it was summarized. Undo generation restores your text.")
       ctx.generation.setLatestNoteGenerationUndo({
         entryId: richNoteEntry.id,
         before: authoredBody,
@@ -148,6 +114,8 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
       sessionId: richNoteEntry.sessionId,
       expectedCurrentBody: nextSerialized,
       allowRecoveryWrite: true,
+    }).then(saved => {
+      if (saved && warning && ctx.session.noteEntryIdRef.current === richNoteEntry.id) ctx.feedback.setWarning(warning)
     })
   }
 
@@ -237,7 +205,8 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
       ctx.navigation.setActiveView('findings')
       ctx.feedback.setNotice('Finding created')
     } else if (result.noteEntry && ctx.session.noteEntryIdRef.current === result.noteEntry.id) {
-      applyGeneratedNoteEntry(result.noteEntry, warning)
+      ctx.feedback.setNotice('Note summarized')
+      adoptSummary(result.noteEntry, warning)
     } else {
       ctx.feedback.setNotice(result.aiRun.errorMessage ?? 'AI action finished')
     }
@@ -255,7 +224,10 @@ export function createGenerationActions(ctx: GenerationActionsContext) {
     try {
       ctx.feedback.setBusyAction(busy)
       ctx.feedback.setError(null)
-      ctx.generation.setLatestNoteGenerationUndo(null)
+      if (ctx.latestNoteGenerationUndoRef.current?.kind === 'recovery-choice') {
+        ctx.feedback.setError('Resolve the previous summary before summarizing again.')
+        return
+      }
       const saved = await ctx.saveNoteNow({ manageBusy: false })
       if (!saved) return
       if (ctx.selection.modelWritePending?.()) {

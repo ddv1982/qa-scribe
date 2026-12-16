@@ -1,3 +1,4 @@
+import { stripHtml } from '../editor/editorHtml'
 import type { RecordChatActions } from '../app/sessionChat.context'
 import { primaryModifierPressed } from '../app/platformShortcuts'
 import { ActionButton } from '../components/ActionButton'
@@ -151,7 +152,7 @@ export function RecordCollectionView<T extends CollectionRecord>({
       ? records
       : records.filter((record) => filter.valueFor(record) === filterValue)
     const filtered = normalizedQuery
-      ? scoped.filter((record) => `${record.title} ${record.body}`.toLocaleLowerCase().includes(normalizedQuery))
+      ? scoped.filter((record) => `${record.title} ${stripHtml(record.body)}`.toLocaleLowerCase().includes(normalizedQuery))
       : scoped
     return [...filtered].sort((left, right) => sort === 'title'
       ? left.title.localeCompare(right.title)

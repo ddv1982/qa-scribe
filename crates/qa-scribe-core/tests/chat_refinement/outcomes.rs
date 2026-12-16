@@ -176,6 +176,18 @@ fn malformed_record_outcomes_preserve_explanation_without_proposal_or_record_wri
         ] {
             let (service, finding, draft, start) =
                 begin(test_cases, "Improve the expected result", false);
+            let reason = if outcome["patch"] == json!({"kind":kind}) {
+                " Refinement is empty."
+            } else if outcome["patch"]["bodyMarkdown"] == " " {
+                " Proposed content is blank."
+            } else if outcome["patch"]["title"] == "Before" {
+                " Refinement has no changes."
+            } else {
+                ""
+            };
+            let expected = format!(
+                "No edit was created. The reply did not contain a usable suggestion.{reason}"
+            );
             let chat = finish(&service, start, outcome);
             assert!(chat.proposals.is_empty());
             assert_eq!(chat.messages.last().unwrap().text, "Readable explanation.");
@@ -188,7 +200,7 @@ fn malformed_record_outcomes_preserve_explanation_without_proposal_or_record_wri
                     .unwrap()
                     .warning
                     .as_deref(),
-                Some("No edit was created. The reply did not contain a usable suggestion.")
+                Some(expected.as_str())
             );
             assert_eq!(
                 service.list_findings(&finding.session_id).unwrap(),

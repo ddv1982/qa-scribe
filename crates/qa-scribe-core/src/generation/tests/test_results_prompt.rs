@@ -67,6 +67,7 @@ fn render(runs: &[TestRun], action: ActionPromptKind) -> String {
         "",
         &test_marker(),
     )
+    .unwrap()
 }
 
 #[test]
@@ -127,6 +128,7 @@ fn no_runs_and_other_actions_leave_the_prompt_unchanged() {
             "",
             &test_marker(),
         )
+        .unwrap()
     );
 
     for action in [ActionPromptKind::Finding, ActionPromptKind::Testware] {

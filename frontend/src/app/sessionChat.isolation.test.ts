@@ -132,3 +132,23 @@ it('an archived bound handle retains its read-only input', async () => {
   expect(a.snapshot().composerIntent).toEqual({ kind: 'message' })
   expect(api.saveChatComposer).not.toHaveBeenCalled()
 })
+
+it('accepts a newer terminal transcript when an overlapping composer save returns first', async () => {
+  const running = chatJobFixture({ chat: { reference: A }, state: 'running' })
+  const a = await engine.select(A)
+  engine.observeJob(running)
+  const save = deferred<ChatState>()
+  const terminal = deferred<ChatState>()
+  api.saveChatComposer.mockReturnValueOnce(save.promise)
+  a.setComposer('Next question')
+  const saving = a.flush()
+  api.getConversation.mockReturnValueOnce(terminal.promise)
+  engine.observeJob({ ...running, state: 'completed' })
+  const saved = { ...rows.get('A')!, revision: 2, composer: 'Next question' }
+  save.resolve(saved)
+  await saving
+  terminal.resolve({ ...saved, revision: 3, messages: [{ id: 'reply', turnId: 'turn', role: 'assistant', text: 'Ready', status: 'completed', images: [], errorMessage: null, aiRunId: 'run', createdAt: 'now' }] })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(a.snapshot().chat?.messages.at(-1)?.text).toBe('Ready')
+  expect(a.snapshot().composer).toBe('Next question')
+})

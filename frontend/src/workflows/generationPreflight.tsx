@@ -90,7 +90,7 @@ function generationPreflightCopy(action: GenerateAiActionKind) {
   }
   return {
     title: 'Summarize note?',
-    body: 'QA Scribe will replace the current note with a tighter summary. You can undo the replacement after generation.',
+    body: 'QA Scribe will replace the current note with a tighter summary. Undo remains available after reopening until you edit the Note. If the full Note cannot fit, generation stops before sending.',
     confirmLabel: 'Summarize note',
   }
 }

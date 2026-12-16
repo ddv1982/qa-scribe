@@ -5,7 +5,7 @@ import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import type { Session, AppSettings, JiraSnapshot } from '../tauri'
 import { JiraReview } from '../jira/JiraReview'
-import { jiraTitle, jiraReference, type JiraIntent } from '../jira/requirements'
+import { versionEditedCriteria, jiraTitle, jiraReference, type JiraIntent } from '../jira/requirements'
 import { ACCEPTANCE_CRITERIA_MAX_LENGTH, normalizeCriteria, parseCriteria } from '../testware/acceptanceCriteria'
 import { formatError } from '../ui/format'
 
@@ -129,7 +129,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
       if (original.jiraSnapshot && result.patch.relatedReference !== original.relatedReference) {
         throw new Error('This reference belongs to the saved Jira review. Start a new Session for another story.')
       }
-      await onSave(original.jiraSnapshot ? { ...result.patch, expectedSheetVersion: original.updatedAt } : result.patch)
+      await onSave(original.jiraSnapshot ? { ...result.patch, ...versionEditedCriteria(original.jiraSnapshot, result.patch.acceptanceCriteria ?? ''), expectedSheetVersion: original.updatedAt } : result.patch)
     } catch (cause) {
       setError({ message: formatError(cause) })
       setSaving(false)
@@ -142,7 +142,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
       const result = sheetPatch({ ...values, reference: snapshot.story.url, criteria }, snapshot)
       if ('error' in result) throw new Error(result.error)
       const title = jiraTitle(original, snapshot.story)
-      await onSave({ ...result.patch, ...(title ? { title } : {}), jiraSnapshot: snapshot, expectedSheetVersion: original.updatedAt }, generate)
+      await onSave({ ...result.patch, ...(title ? { title } : {}),  ...versionEditedCriteria(snapshot, result.patch.acceptanceCriteria ?? ''), expectedSheetVersion: original.updatedAt }, generate)
     }} />
 
   return (
@@ -169,7 +169,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
           reference: original.jiraSnapshot?.story.url ?? jiraReference(values.reference) ?? values.reference,
           focus: original.jiraSnapshot?.story.focus ?? '',
         })}>{original.jiraSnapshot ? 'Update from Jira' : 'Import Jira story'}</ActionButton>
-        <Field label="Acceptance criteria" hint="One per line. Lines without an id are numbered AC-1, AC-2, … when you save.">
+        <Field label="Acceptance criteria" hint={original.jiraSnapshot ? "One per line. Changing imported wording assigns a new ID so older tests are flagged." : "One per line. Lines without an id are numbered AC-1, AC-2, … when you save."}>
           <textarea aria-label="Acceptance criteria" aria-invalid={error?.field === 'criteria' ? true : undefined} rows={3} placeholder="AC-1 Empty street shows an error" {...bind('criteria')} />
         </Field>
         <Field label="Timebox (minutes)">

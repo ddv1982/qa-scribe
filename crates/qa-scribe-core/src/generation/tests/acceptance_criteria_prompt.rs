@@ -27,6 +27,7 @@ fn render(session: &crate::domain::Session, action: ActionPromptKind) -> String 
         "",
         &test_marker(),
     )
+    .unwrap()
 }
 
 const COVERS_RULE: &str = "For each test case, add a line \"Covers: <ids>\"";

@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use super::SessionService;
 use crate::{
     Result,
-    chat::{MAX_CHAT_RECORD_CONTEXT_BYTES, MAX_CHAT_RECORD_REPLAY_BYTES},
+    chat::{MAX_STORED_RECORD_BYTES, record_frames},
     domain::*,
     error::validation,
 };
@@ -130,9 +130,9 @@ pub(super) fn capture(
         ChatTarget::Session => return Ok(context),
         ChatTarget::Finding { snapshot } | ChatTarget::TestCasesDraft { snapshot } => snapshot,
     };
-    if json_bytes(snapshot)?.len() > MAX_CHAT_RECORD_CONTEXT_BYTES {
+    if json_bytes(snapshot)?.len() > MAX_STORED_RECORD_BYTES {
         return Err(validation(
-            "Record context exceeds 32 KiB. Shorten the record or detach context; your input is retained.",
+            "Stored record exceeds 128 KiB. Shorten the record. Your input is retained.",
         ));
     }
     super::chat_rows::text("Record context title", &snapshot.title, false)?;
@@ -176,26 +176,23 @@ fn digest(bytes: &[u8]) -> String {
 
 fn encoded(context: &ChatTarget) -> Result<String> {
     let json = serde_json::to_string(context).map_err(|error| validation(error.to_string()))?;
-    if json.len() > MAX_CHAT_RECORD_CONTEXT_BYTES {
+    if json.len() > MAX_STORED_RECORD_BYTES {
         return Err(validation(
-            "Record context exceeds 32 KiB. Shorten the record or detach context; your input is retained.",
+            "Stored record exceeds 128 KiB. Shorten the record. Your input is retained.",
         ));
     }
     Ok(json)
 }
 
 pub(super) fn capacity(messages: &[ChatMessage], context: &ChatTarget) -> Result<()> {
-    let bytes = messages
-        .iter()
-        .filter(|m| m.role == ChatRole::User)
-        .try_fold(encoded(context)?.len(), |total, message| {
-            Ok::<_, crate::QaScribeError>(total.saturating_add(encoded(&message.context)?.len()))
-        })?;
-    if bytes > MAX_CHAT_RECORD_REPLAY_BYTES {
-        return Err(validation(
-            "Record context history exceeds 128 KiB. Start a new conversation; your input is retained.",
-        ));
-    }
+    record_frames(
+        messages
+            .iter()
+            .filter(|m| m.role == ChatRole::User && m.status == ChatTurnStatus::Completed)
+            .map(|m| (m.id.as_str(), &m.context))
+            .chain(std::iter::once(("new", context))),
+    )
+    .map_err(validation)?;
     Ok(())
 }
 

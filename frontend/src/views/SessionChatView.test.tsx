@@ -362,3 +362,9 @@ it('routes explicit Jira test requests to review without losing the chat option'
   fireEvent.click(button('Send as chat'))
   expect(props.onSend).toHaveBeenCalledTimes(1)
 })
+
+it('previews only the readable part of a structured answer, never proposed changes', () => {
+  mount({ responseStarting: { kind: 'message' }, working: true, job: job({ partialText: '{"version":3,"requestId":"u","markdown":"Check the limit","outcome":{"kind":"edit","patch":{"title":"Private draft' }) })
+  expect(screen.getByText('Check the limit')).toBeVisible()
+  expect(screen.queryByText(/Private draft/)).toBeNull()
+})

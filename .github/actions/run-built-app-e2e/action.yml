@@ -34,6 +34,8 @@ runs:
       id: built_app_e2e
       shell: bash
       env:
+        # The required quality job already typechecks both frontend projects.
+        QA_SCRIBE_E2E_BUNDLE_ONLY: '1'
         QA_SCRIBE_E2E_SHARD: ${{ inputs.shard }}
         QA_SCRIBE_STARTUP_RUNNER_CLASS: ${{ inputs.runner_class }}
         USE_XVFB: ${{ inputs.use_xvfb }}
@@ -48,7 +50,7 @@ runs:
       shell: bash
       # Only the benchmark shard needs a second, production build. Standalone callers still check it.
       if: ${{ always() && (inputs.shard == '' || inputs.run_startup_benchmark == 'true') }}
-      run: bun run frontend:build && bun run e2e:isolation
+      run: bun run --cwd frontend vite build && bun run e2e:isolation
 
     - name: Measure large-fixture startup
       id: startup_benchmark

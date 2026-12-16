@@ -172,7 +172,7 @@ jobs:
           rust-targets: x86_64-apple-darwin
 
       - name: Build frontend
-        run: bun run frontend:build
+        run: bun run --cwd frontend vite build
 
       - name: Validate Tauri prebuilt frontend contract
         run: bash scripts/check-tauri-prebuilt-frontend.sh
@@ -250,7 +250,7 @@ jobs:
             xvfb
 
       - name: Build frontend
-        run: bun run frontend:build
+        run: bun run --cwd frontend vite build
 
       - name: Install cargo-binstall
         uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0

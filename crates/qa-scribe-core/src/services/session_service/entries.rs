@@ -87,92 +87,8 @@ impl SessionService {
         let now = now();
 
         self.database.with_immediate_tx(|tx| {
-            let existing =
-                entry(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))?;
-            let ResolvedRichBody {
-                body,
-                body_json,
-                body_format,
-            } = resolve_rich_body_patch(
-                "Entry body",
-                TEXT_BODY_MAX_LENGTH,
-                ExistingRichBody::from(&existing),
-                RichBodyPatch {
-                    body: patch.body,
-                    body_json: patch.body_json,
-                    body_format: patch.body_format,
-                },
-            )?;
-            let title = match patch.title {
-                Some(title) => validate_optional_text("Entry title", title, TITLE_MAX_LENGTH)?,
-                None => existing.title,
-            };
-            let metadata_json = match patch.metadata_json {
-                Some(metadata_json) => validate_metadata_json(metadata_json)?,
-                None => existing.metadata_json,
-            };
-            let excluded = patch
-                .excluded_from_generation
-                .unwrap_or(existing.excluded_from_generation);
-            tx.execute(
-                "UPDATE entries
-                 SET title = ?1, body = ?2, body_json = ?3, body_format = COALESCE(?4, 'html'), metadata_json = ?5, excluded_from_generation = ?6, updated_at = ?7
-                 WHERE id = ?8",
-                params![title, body, body_json, body_format, metadata_json, excluded, now, id],
-            )?;
-            entry(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))
-        })
-    }
-
-    pub fn update_entry_if_body_matches(
-        &self,
-        id: &str,
-        expected_body: &str,
-        patch: EntryPatch,
-    ) -> Result<Entry> {
-        let now = now();
-
-        self.database.with_immediate_tx(|tx| {
-            let existing =
-                entry(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))?;
-            if existing.body != expected_body {
-                return Err(QaScribeError::Validation(
-                    "Selected Note changed while generation was running. Review the latest Note and run the summary again."
-                        .to_string(),
-                ));
-            }
-            let ResolvedRichBody {
-                body,
-                body_json,
-                body_format,
-            } = resolve_rich_body_patch(
-                "Entry body",
-                TEXT_BODY_MAX_LENGTH,
-                ExistingRichBody::from(&existing),
-                RichBodyPatch {
-                    body: patch.body,
-                    body_json: patch.body_json,
-                    body_format: patch.body_format,
-                },
-            )?;
-            let title = match patch.title {
-                Some(title) => validate_optional_text("Entry title", title, TITLE_MAX_LENGTH)?,
-                None => existing.title,
-            };
-            let metadata_json = match patch.metadata_json {
-                Some(metadata_json) => validate_metadata_json(metadata_json)?,
-                None => existing.metadata_json,
-            };
-            let excluded = patch
-                .excluded_from_generation
-                .unwrap_or(existing.excluded_from_generation);
-            tx.execute(
-                "UPDATE entries
-                 SET title = ?1, body = ?2, body_json = ?3, body_format = COALESCE(?4, 'html'), metadata_json = ?5, excluded_from_generation = ?6, updated_at = ?7
-                 WHERE id = ?8",
-                params![title, body, body_json, body_format, metadata_json, excluded, now, id],
-            )?;
-            entry(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))
+            let existing = entry(tx, id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))?;
+            write_entry(tx, existing, patch, &now)
         })
     }
 
@@ -193,7 +109,7 @@ impl SessionService {
     }
 }
 
-fn entry(connection: &Connection, id: &str) -> Result<Option<Entry>> {
+pub(super) fn entry(connection: &Connection, id: &str) -> Result<Option<Entry>> {
     connection
         .query_row(
             "SELECT id, session_id, type, title, body, body_json, body_format, metadata_json, excluded_from_generation, created_at, updated_at
@@ -219,4 +135,45 @@ pub(super) fn note_entry(connection: &Connection, session_id: &str) -> Result<Op
         )
         .optional()
         .map_err(Into::into)
+}
+
+pub(super) fn write_entry(
+    tx: &Connection,
+    existing: Entry,
+    patch: EntryPatch,
+    now: &str,
+) -> Result<Entry> {
+    let id = existing.id.clone();
+    let ResolvedRichBody {
+        body,
+        body_json,
+        body_format,
+    } = resolve_rich_body_patch(
+        "Entry body",
+        TEXT_BODY_MAX_LENGTH,
+        ExistingRichBody::from(&existing),
+        RichBodyPatch {
+            body: patch.body,
+            body_json: patch.body_json,
+            body_format: patch.body_format,
+        },
+    )?;
+    let title = match patch.title {
+        Some(title) => validate_optional_text("Entry title", title, TITLE_MAX_LENGTH)?,
+        None => existing.title,
+    };
+    let metadata_json = match patch.metadata_json {
+        Some(metadata_json) => validate_metadata_json(metadata_json)?,
+        None => existing.metadata_json,
+    };
+    let excluded = patch
+        .excluded_from_generation
+        .unwrap_or(existing.excluded_from_generation);
+    tx.execute(
+                "UPDATE entries
+                 SET title = ?1, body = ?2, body_json = ?3, body_format = COALESCE(?4, 'html'), metadata_json = ?5, excluded_from_generation = ?6, updated_at = ?7
+                 WHERE id = ?8",
+                params![title, body, body_json, body_format, metadata_json, excluded, now, id],
+            )?;
+    entry(tx, &id)?.ok_or_else(|| QaScribeError::NotFound(id.to_string()))
 }

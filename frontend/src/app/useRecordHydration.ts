@@ -75,63 +75,21 @@ export function useRecordHydration({ activeSessionId, activeView }: UseRecordHyd
     setFindingLoadError(null)
   }, [invalidateRecordLoads])
 
-  const loadDraftsForSession = useCallback(async (sessionId: string, options: { force?: boolean; replace?: boolean } = {}): Promise<Draft[]> => {
-    const { force = false, replace = false } = options
-    if (!force && draftsSessionIdRef.current === sessionId) return draftsRef.current
+  const loadDraftsForSession = useCallback((sessionId: string, options?: LoadOptions) =>
+    loadRecords<Draft>(sessionId, options, activeSessionIdRef, {
+      list: listDrafts, version: draftLoadVersionRef, session: draftsSessionIdRef, current: draftsRef,
+      saved: savedDraftsRef, dirty: dirtyDraftIdsRef, setRecords: setDrafts, setCount: setTestwareDraftCount,
+      setState: setDraftLoadState, setError: setDraftLoadError, setSources: setDraftSourceIds,
+      include: draft => draft.kind === 'testware',
+    }), [])
 
-    setDraftLoadState('loading')
-    setDraftLoadError(null)
-    const loadVersion = ++draftLoadVersionRef.current
-    let loaded: Draft[]
-    try {
-      loaded = await listDrafts(sessionId)
-    } catch (cause) {
-      if (draftLoadVersionRef.current !== loadVersion || activeSessionIdRef.current !== sessionId) return draftsRef.current
-      setDraftLoadError(formatError(cause))
-      setDraftLoadState('error')
-      throw cause
-    }
-    if (draftLoadVersionRef.current !== loadVersion || activeSessionIdRef.current !== sessionId) return draftsRef.current
-
-    setDraftSourceIds(new Set(loaded.filter(row => row.kind === 'testware').map(row => row.id)))
-    savedDraftsRef.current = loaded
-    const nextDrafts = mergeRecordLists(loaded, draftsRef.current, sessionId, { dirtyIds: dirtyDraftIdsRef.current, replace })
-    draftsSessionIdRef.current = sessionId
-    draftsRef.current = nextDrafts
-    setDrafts(nextDrafts)
-    setTestwareDraftCount(nextDrafts.filter((draft) => draft.kind === 'testware').length)
-    setDraftLoadState('ready')
-    return nextDrafts
-  }, [])
-
-  const loadFindingsForSession = useCallback(async (sessionId: string, options: { force?: boolean; replace?: boolean } = {}): Promise<Finding[]> => {
-    const { force = false, replace = false } = options
-    if (!force && findingsSessionIdRef.current === sessionId) return findingsRef.current
-
-    setFindingLoadState('loading')
-    setFindingLoadError(null)
-    const loadVersion = ++findingLoadVersionRef.current
-    let loaded: Finding[]
-    try {
-      loaded = await listFindings(sessionId)
-    } catch (cause) {
-      if (findingLoadVersionRef.current !== loadVersion || activeSessionIdRef.current !== sessionId) return findingsRef.current
-      setFindingLoadError(formatError(cause))
-      setFindingLoadState('error')
-      throw cause
-    }
-    if (findingLoadVersionRef.current !== loadVersion || activeSessionIdRef.current !== sessionId) return findingsRef.current
-
-    setFindingSourceIds(new Set(loaded.map(row => row.id)))
-    savedFindingsRef.current = loaded
-    const nextFindings = mergeRecordLists(loaded, findingsRef.current, sessionId, { dirtyIds: dirtyFindingIdsRef.current, replace })
-    findingsSessionIdRef.current = sessionId
-    findingsRef.current = nextFindings
-    setFindings(nextFindings)
-    setFindingCount(nextFindings.length)
-    setFindingLoadState('ready')
-    return nextFindings
-  }, [])
+  const loadFindingsForSession = useCallback((sessionId: string, options?: LoadOptions) =>
+    loadRecords<Finding>(sessionId, options, activeSessionIdRef, {
+      list: listFindings, version: findingLoadVersionRef, session: findingsSessionIdRef, current: findingsRef,
+      saved: savedFindingsRef, dirty: dirtyFindingIdsRef, setRecords: setFindings, setCount: setFindingCount,
+      setState: setFindingLoadState, setError: setFindingLoadError, setSources: setFindingSourceIds,
+      include: () => true,
+    }), [])
 
   const suspendRecordLoads = useCallback((): RecordLoadSuspension => {
     invalidateRecordLoads()
@@ -227,4 +185,40 @@ export function mergeRecordLists<T extends { id: string; sessionId: string }>(
     (record) => record.sessionId === sessionId && !loadedIds.has(record.id) && (!options.replace || options.dirtyIds?.has(record.id)),
   )
   return [...localOnly, ...loaded.map((record) => dirtyRecords.get(record.id) ?? record)]
+}
+
+type LoadOptions = { force?: boolean; replace?: boolean }
+type Cell<T> = { current: T }
+
+async function loadRecords<T extends Draft | Finding>(
+  sessionId: string, options: LoadOptions = {}, active: Cell<string | null>, store: {
+    list: (id: string) => Promise<T[]>; version: Cell<number>; session: Cell<string | null>
+    current: Cell<T[]>; saved: Cell<T[]>; dirty: Cell<Set<string>>
+    setRecords: (rows: T[]) => void; setCount: (count: number) => void; include: (row: T) => boolean
+    setState: (value: RecordLoadState) => void; setError: (message: string | null) => void
+    setSources: (ids: Set<string>) => void
+  },
+) {
+  if (!options.force && store.session.current === sessionId) return store.current.current
+  store.setState('loading')
+  store.setError(null)
+  const version = ++store.version.current
+  const stale = () => store.version.current !== version || active.current !== sessionId
+  let loaded: T[]
+  try { loaded = await store.list(sessionId) } catch (cause) {
+    if (stale()) return store.current.current
+    store.setError(formatError(cause))
+    store.setState('error')
+    throw cause
+  }
+  if (stale()) return store.current.current
+  store.setSources(new Set(loaded.filter(store.include).map(row => row.id)))
+  store.saved.current = loaded
+  const next = mergeRecordLists(loaded, store.current.current, sessionId, { dirtyIds: store.dirty.current, replace: options.replace })
+  store.session.current = sessionId
+  store.current.current = next
+  store.setRecords(next)
+  store.setCount(next.filter(store.include).length)
+  store.setState('ready')
+  return next
 }
