@@ -19,6 +19,60 @@ pub struct ChatInputMessage {
     pub context: ChatTarget,
 }
 
+pub(crate) fn stored_context(context: &ChatTarget) -> Result<String, String> {
+    let stored = serde_json::to_string(context).map_err(|e| e.to_string())?;
+    if stored.len() > super::MAX_STORED_RECORD_BYTES {
+        return Err(
+            "Stored record exceeds 128 KiB. Shorten the record. Your input is retained.".into(),
+        );
+    }
+    Ok(stored)
+}
+
+// Proposals and sends must fit both the durable snapshot and the actual
+// provider representation, including its envelope and metadata.
+pub(super) fn record_frame(context: &ChatTarget) -> Result<String, String> {
+    let snapshot = context.snapshot().ok_or("Missing record snapshot")?;
+    let stored = stored_context(context)?;
+    let frame =
+        if matches!(context, ChatTarget::Finding { .. }) && snapshot.document_json.len() > 1024 {
+            let doc: Value = serde_json::from_str(&snapshot.document_json)
+                .map_err(|_| "Invalid record document or record exceeds 32 KiB")?;
+            let nodes = doc["doc"]["content"]
+                .as_array()
+                .ok_or("Missing record content")?;
+            let html = super::markdown::to_html(nodes);
+            if let Some(markdown) = crate::generation::project_html_to_rewritable_markdown(&html) {
+                let mut value = serde_json::to_value(context).map_err(|e| e.to_string())?;
+                let obj = value["snapshot"]
+                    .as_object_mut()
+                    .ok_or("Missing record snapshot")?;
+                for key in ["documentJson", "localFingerprint", "storedBaseToken"] {
+                    obj.remove(key);
+                }
+                obj.insert("bodyMarkdown".into(), Value::String(markdown));
+                value.to_string()
+            } else {
+                stored
+            }
+        } else {
+            // Test-case visual operations address nodes in the exact document.
+            stored
+        };
+    let limit = if matches!(context, ChatTarget::TestCasesDraft { .. }) {
+        super::MAX_TEST_CASE_CONTEXT_BYTES
+    } else {
+        super::MAX_CHAT_RECORD_CONTEXT_BYTES
+    };
+    if frame.len() > limit {
+        return Err(format!(
+            "Record context exceeds {} KiB. Shorten this record before sending. Your input is retained.",
+            limit / 1024
+        ));
+    }
+    Ok(frame)
+}
+
 // Keep original snapshots in SQLite for retry, conflict checks and local edits.
 // Budget exactly the record frames the provider sees, once per distinct version.
 pub(crate) fn record_frames<'a>(
@@ -28,49 +82,16 @@ pub(crate) fn record_frames<'a>(
     let mut total = 0;
     let mut frames = vec![];
     for (id, context) in contexts {
-        let Some(snapshot) = context.snapshot() else {
+        if context.snapshot().is_none() {
             frames.push(None);
             continue;
-        };
+        }
         let frame = if let Some((original, _)) = seen.iter().find(|(_, old)| *old == context) {
             json!({"unchangedFromMessageId":original}).to_string()
         } else {
             seen.push((id, context));
-            let mut value = serde_json::to_value(context).map_err(|e| e.to_string())?;
-            // Test-case visual operations address nodes in the exact document.
-            if matches!(context, ChatTarget::Finding { .. }) && snapshot.document_json.len() > 1024
-            {
-                let doc: Value = serde_json::from_str(&snapshot.document_json)
-                    .map_err(|_| "Invalid record document or record exceeds 32 KiB")?;
-                let nodes = doc["doc"]["content"]
-                    .as_array()
-                    .ok_or("Missing record content")?;
-                let html = super::markdown::to_html(nodes);
-                if let Some(markdown) =
-                    crate::generation::project_html_to_rewritable_markdown(&html)
-                {
-                    let obj = value["snapshot"]
-                        .as_object_mut()
-                        .ok_or("Missing record snapshot")?;
-                    for key in ["documentJson", "localFingerprint", "storedBaseToken"] {
-                        obj.remove(key);
-                    }
-                    obj.insert("bodyMarkdown".into(), Value::String(markdown));
-                }
-            }
-            value.to_string()
+            record_frame(context)?
         };
-        let limit = if matches!(context, ChatTarget::TestCasesDraft { .. }) {
-            super::MAX_TEST_CASE_CONTEXT_BYTES
-        } else {
-            super::MAX_CHAT_RECORD_CONTEXT_BYTES
-        };
-        if frame.len() > limit {
-            return Err(format!(
-                "Record context exceeds {} KiB. Shorten this record before sending. Your input is retained.",
-                limit / 1024
-            ));
-        }
         total += frame.len();
         if total > super::MAX_CHAT_RECORD_REPLAY_BYTES {
             return Err("Record context history exceeds 128 KiB. Start a new conversation. Your input is retained.".into());

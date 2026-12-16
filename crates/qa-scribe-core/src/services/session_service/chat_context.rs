@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use super::SessionService;
 use crate::{
     Result,
-    chat::{MAX_STORED_RECORD_BYTES, record_frames},
+    chat::{MAX_STORED_RECORD_BYTES, record_frames, stored_context},
     domain::*,
     error::validation,
 };
@@ -166,22 +166,12 @@ pub(super) fn capture(
     ))?);
     snapshot.stored_base_token =
         super::record_bases::stored(connection, table, session_id, &snapshot.record_id)?;
-    encoded(&context)?;
+    stored_context(&context).map_err(validation)?;
     Ok(context)
 }
 
 fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
-}
-
-fn encoded(context: &ChatTarget) -> Result<String> {
-    let json = serde_json::to_string(context).map_err(|error| validation(error.to_string()))?;
-    if json.len() > MAX_STORED_RECORD_BYTES {
-        return Err(validation(
-            "Stored record exceeds 128 KiB. Shorten the record. Your input is retained.",
-        ));
-    }
-    Ok(json)
 }
 
 pub(super) fn capacity(messages: &[ChatMessage], context: &ChatTarget) -> Result<()> {
@@ -205,7 +195,11 @@ pub(super) fn store(
     connection.execute(
         "INSERT INTO chat_message_contexts (message_id, version, context_json)
         SELECT id, 1, ?1 FROM chat_messages WHERE draft_id = ?2 AND turn_id = ?3 AND role = 'user'",
-        params![encoded(context)?, draft_id, turn_id],
+        params![
+            stored_context(context).map_err(validation)?,
+            draft_id,
+            turn_id
+        ],
     )?;
     Ok(())
 }

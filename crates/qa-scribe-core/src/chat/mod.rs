@@ -1,5 +1,5 @@
 mod input;
-pub(crate) use input::record_frames;
+pub(crate) use input::{record_frames, stored_context};
 pub(crate) mod markdown;
 pub mod response;
 pub(crate) mod test_run;

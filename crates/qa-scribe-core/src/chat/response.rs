@@ -218,18 +218,19 @@ fn values(
     if let Some(metadata) = metadata {
         after.metadata_json = merge_metadata(before.metadata_json.as_deref(), metadata)?;
     }
-    let limit = if matches!(target, ChatTarget::TestCasesDraft { .. }) {
-        super::MAX_TEST_CASE_CONTEXT_BYTES
-    } else {
-        super::MAX_CHAT_RECORD_CONTEXT_BYTES
+    let proposed = RecordContextSnapshot {
+        title: after.title.clone(),
+        document_json: after.document_json.clone(),
+        metadata_json: after.metadata_json.clone(),
+        ..snapshot.clone()
     };
-    if serde_json::to_vec(&after)
-        .map_err(|e| validation(e.to_string()))?
-        .len()
-        > limit
-    {
-        return Err(validation("Proposed record exceeds the context limit"));
-    }
+    let proposed = match target {
+        ChatTarget::Finding { .. } => ChatTarget::Finding { snapshot: proposed },
+        ChatTarget::TestCasesDraft { .. } => ChatTarget::TestCasesDraft { snapshot: proposed },
+        ChatTarget::Session => unreachable!("record snapshot required above"),
+    };
+    super::input::record_frame(&proposed)
+        .map_err(|_| validation("Proposed record exceeds the context limit"))?;
     if before == after {
         return Err(validation("Refinement has no changes"));
     }
