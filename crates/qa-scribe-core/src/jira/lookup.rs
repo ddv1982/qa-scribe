@@ -161,11 +161,32 @@ impl Lookup {
             events,
             related,
             pages,
-            comment_limit,
+            comment_limit: if prefs.comments { comment_limit } else { 0 },
             issue_limit,
             page_limit,
             comment_start,
         })
+    }
+
+    // A caller-supplied retry name is never a tool argument until verified
+    // against the freshly read issue and the current source permissions.
+    pub fn restrict_to(&mut self, source: &str) -> Result<(), String> {
+        self.comment_start = if source == format!("{}/comments", self.key) && self.comment_limit > 0
+        {
+            Some(0)
+        } else {
+            None
+        };
+        self.related
+            .retain(|key, _| key == source && self.issue_limit > 0);
+        self.pages
+            .retain(|id| source.strip_prefix("Confluence/") == Some(id) && self.page_limit > 0);
+        if self.related.is_empty() && self.pages.is_empty() && self.comment_start.is_none() {
+            return Err("This source is no longer linked or enabled. Check import options and refresh the story.".into());
+        }
+        // Only the targeted follow-up can supply the retried evidence.
+        self.events.clear();
+        Ok(())
     }
 
     pub fn follow_up(&self) -> Option<(String, Vec<&'static str>)> {
@@ -188,7 +209,7 @@ impl Lookup {
             tools.push("getConfluenceContent");
             let ids = self.pages.iter().take(self.page_limit).collect::<Vec<_>>();
             tasks.push(format!(
-                "Read only these Confluence page IDs with getConfluenceContent: {ids:?}."
+                "Read only these Confluence page IDs with getConfluenceContent: {ids:?}. Include the page body as Markdown when supported. Preserve headings and tables."
             ));
         }
         if tasks.is_empty() {

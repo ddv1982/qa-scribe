@@ -35,9 +35,11 @@ export async function jiraStoryFixture(args) {
     read('getAccessibleAtlassianResources', {}, {
       data: { resources: [{ cloudId, url, products: [{ id: 'jira', access: 'read-write' }] }] },
     })
-    const refreshed = existsSync(flag)
+    const verification = !prompt.includes('acceptance fields including custom fields')
+    const refreshed = existsSync(flag) && !verification
     read('getJiraIssue', { cloudId, issueIdOrKey: key }, {
-      key, fields: { summary: 'Reset a password', description: refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.' },
+      key, fields: { summary: 'Reset a password', description: (refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.') +
+        ' ' + url + '/wiki/spaces/T/pages/111/Policy ' + url + '/wiki/spaces/T/pages/222/Access' },
     })
     writeFileSync(flag, 'read')
     answer('done')
@@ -45,7 +47,20 @@ export async function jiraStoryFixture(args) {
     return
   }
   if (prompt.startsWith('QA_SCRIBE_JIRA_CONTEXT_V1')) {
-    assert.ok(args.some(arg => arg.endsWith('enabled_tools=["listJiraIssueComments"]')))
+    if (!prompt.includes('listJiraIssueComments')) {
+      assert.ok(args.some(arg => arg.endsWith('enabled_tools=["getConfluenceContent"]')))
+      assert.ok(prompt.includes('222') && !prompt.includes('111'))
+      read('getConfluenceContent', { cloudId, pageId: '222' }, {
+        id: '222', title: 'Recovery policy', body: { storage: { value: '<p>Notify the account owner.</p>' } },
+      })
+      answer('done')
+      return
+    }
+    assert.ok(prompt.includes('111') && prompt.includes('222'))
+    read('getConfluenceContent', { cloudId, pageId: '111' }, {
+      id: '111', title: 'Expiry rules', body: { markdown: 'Background. '.repeat(5600) + '\n# Expiry\nLinks must expire.' },
+    })
+    read('getConfluenceContent', { cloudId, pageId: '222' }, { id: '222', title: 'Recovery policy', body: '' })
     assert.match(prompt, /SHOP-412/)
     read('listJiraIssueComments', { cloudId, issueIdOrKey: key }, { comments: [{ id: '18', body: 'Do we also revoke active sessions?' }], total: 1 })
     answer('done')
@@ -53,6 +68,14 @@ export async function jiraStoryFixture(args) {
   }
   assert.equal(enabled, false)
   if (prompt.startsWith('QA_SCRIBE_JIRA_EXTRACT_V1')) {
+    if (prompt.includes('Supplementary source only.')) {
+      assert.ok(prompt.includes('Notify the account owner.') && !prompt.includes('Expire links') && !prompt.includes('Background.'))
+      answer(JSON.stringify({ goal: 'Notify the owner.', points: [
+        { kind: 'context', source: 'Confluence/222', text: 'Notify the account owner.', quote: 'Notify the account owner.' },
+      ] }))
+      return
+    }
+    assert.ok(prompt.includes('Links must expire.'))
     const refreshed = prompt.includes('Expire links after 30 minutes.')
     const text = refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.'
     assert.ok(prompt.includes(text))

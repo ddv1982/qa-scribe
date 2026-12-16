@@ -3,7 +3,7 @@ use super::{
     events::{Read, reads},
     lookup::{issue, key_matches},
 };
-use crate::domain::JiraReport;
+use crate::domain::{JiraReport, JiraSourceState as State};
 use crate::{ai::ProviderGenerationOutput, domain::JiraPreferences};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ pub struct Evidence {
     pub(super) warnings: Vec<String>,
 }
 
-fn text(v: &Value) -> String {
+pub(super) fn text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Array(nodes) => {
@@ -29,7 +29,13 @@ fn text(v: &Value) -> String {
             for node in nodes {
                 let inline = node.get("type").is_some_and(|kind| kind == "text");
                 if !value.is_empty() && !(previous_text && inline) {
-                    value.push(' ');
+                    value.push_str(match node["type"].as_str() {
+                        Some("tableCell" | "tableHeader") => " | ",
+                        Some("paragraph" | "heading" | "tableRow" | "listItem" | "hardBreak") => {
+                            "\n"
+                        }
+                        _ => " ",
+                    });
                 }
                 value.push_str(&text(node));
                 previous_text = inline;
@@ -65,16 +71,22 @@ impl Evidence {
         req: &JiraRequest,
         prefs: &JiraPreferences,
     ) -> Result<Self, String> {
+        if req.retry_source.is_some() {
+            return Err("A source retry needs a separate verified lookup.".into());
+        }
         let lookup = super::Lookup::new(output, target, prefs)?;
         Self::from_lookup(lookup, None, req, prefs)
     }
 
     pub fn from_lookup(
-        lookup: super::Lookup,
+        mut lookup: super::Lookup,
         extra: Option<&ProviderGenerationOutput>,
         req: &JiraRequest,
         prefs: &JiraPreferences,
     ) -> Result<Self, String> {
+        if let Some(source) = &req.retry_source {
+            lookup.restrict_to(source)?;
+        }
         let key = &lookup.key;
         let primary = &lookup.primary;
         let site = &lookup.site;
@@ -102,7 +114,10 @@ impl Evidence {
         if e.title.trim().is_empty() || e.title.len() > 2000 {
             return Err("The Jira response is missing a usable summary.".into());
         }
-        e.add_fields(primary);
+        let retry = req.retry_source.is_some();
+        if !retry {
+            e.add_fields(primary);
+        }
         if let Some(description) = e.fragments.get(&format!("{key}/description")) {
             let mut excerpt: String = description.chars().take(6000).collect();
             if excerpt.len() < description.len() {
@@ -110,12 +125,21 @@ impl Evidence {
             }
             e.report.description = Some(excerpt);
         }
-        if prefs.comments {
-            e.add_comments(&calls, key, &fields["comment"], lookup.comment_limit);
+        let discussion = format!("{key}/comments");
+        if prefs.comments && (!retry || req.retry_source.as_ref() == Some(&discussion)) {
+            let embedded = if retry {
+                &Value::Null
+            } else {
+                &fields["comment"]
+            };
+            e.add_comments(&calls, key, embedded, lookup.comment_limit);
         }
         let mut related_read = 0;
         for (index, (k, kind)) in lookup.related.iter().enumerate() {
             if index >= lookup.issue_limit {
+                for source in lookup.related.keys().skip(index).take(16) {
+                    e.missing(source.clone(), State::Limit);
+                }
                 e.warnings.push(format!(
                     "Skipped {} related issues at the import limit.",
                     lookup.related.len() - index
@@ -128,10 +152,19 @@ impl Evidence {
                     format!("{kind} · {}", title.chars().take(140).collect::<String>()),
                 );
                 related_read += 1;
-                e.add_fields(item)
+                e.add_fields(item);
             } else {
-                e.report.unavailable.push(k.clone());
-                e.warnings.push(format!("{k} was not read."))
+                let denied = calls
+                    .iter()
+                    .any(|r| r.tool == "getJiraIssue" && key_matches(r, k) && r.denied);
+                e.missing(
+                    k.clone(),
+                    if denied {
+                        State::Denied
+                    } else {
+                        State::NotRead
+                    },
+                );
             }
         }
         if !lookup.related.is_empty() {
@@ -141,7 +174,7 @@ impl Evidence {
             ));
         }
         let mut pages_read = 0;
-        if prefs.confluence && lookup.pages.is_empty() {
+        if !retry && prefs.confluence && lookup.pages.is_empty() {
             e.report
                 .details
                 .push("Confluence skipped · no supported page links in the description".into());
@@ -149,32 +182,28 @@ impl Evidence {
         for (index, page) in lookup.pages.iter().enumerate() {
             let source = format!("Confluence/{page}");
             if index >= lookup.page_limit {
+                for id in lookup.pages.iter().skip(index).take(16) {
+                    e.missing(format!("Confluence/{id}"), State::Limit);
+                }
                 e.warnings.push(format!(
                     "Skipped {} Confluence pages at the import limit.",
                     lookup.pages.len() - index
                 ));
                 break;
-            } else if let Some(r) = calls
-                .iter()
-                .find(|r| r.tool == "getConfluenceContent" && text(&r.result["id"]) == *page)
-            {
-                let title = text(&r.result["title"]);
-                if !title.is_empty() {
-                    e.report
-                        .labels
-                        .insert(source.clone(), title.chars().take(140).collect());
+            }
+            let (title, body) = super::confluence::read_page(&calls, page);
+            if let Some(title) = title {
+                e.report.labels.insert(source.clone(), title);
+            }
+            match body {
+                Ok(value) => {
+                    if e.add(source.clone(), value) {
+                        pages_read += 1;
+                    } else {
+                        e.missing(source, State::Limit);
+                    }
                 }
-                if e.add(source.clone(), text(&r.result["body"])) {
-                    pages_read += 1;
-                } else {
-                    e.report.unavailable.push(source);
-                    e.warnings
-                        .push(format!("No usable text from Confluence page {page}."));
-                }
-            } else {
-                e.report.unavailable.push(source);
-                e.warnings
-                    .push(format!("Confluence page {page} was not read."));
+                Err(reason) => e.missing(source, reason),
             }
         }
         if !lookup.pages.is_empty() {
@@ -183,24 +212,27 @@ impl Evidence {
                 lookup.pages.len()
             ));
         }
-        for file in &req.attachments {
-            if !fields["attachment"]
-                .as_array()
-                .is_some_and(|files| files.iter().any(|a| a["filename"] == file.name))
-            {
-                return Err(
-                    "Choose text attachments whose filenames match files on this issue.".into(),
-                );
+        if !retry {
+            for file in &req.attachments {
+                if !fields["attachment"]
+                    .as_array()
+                    .is_some_and(|files| files.iter().any(|a| a["filename"] == file.name))
+                {
+                    return Err(
+                        "Choose text attachments whose filenames match files on this issue.".into(),
+                    );
+                }
+                e.add(format!("Local copy/{}", file.name), file.text.clone());
             }
-            e.add(format!("Local copy/{}", file.name), file.text.clone());
-        }
-        for file in fields["attachment"].as_array().into_iter().flatten() {
-            if let Some(name) = file["filename"].as_str()
-                && !req.attachments.iter().any(|a| a.name == name)
-            {
-                e.warnings.push(format!("Attachment not read: {name}"));
+            for file in fields["attachment"].as_array().into_iter().flatten() {
+                if let Some(name) = file["filename"].as_str()
+                    && !req.attachments.iter().any(|a| a.name == name)
+                {
+                    e.warnings.push(format!("Attachment not read: {name}"));
+                }
             }
         }
+        super::budget::allocate(&mut e);
         if !e.report.duplicates.is_empty() {
             e.report.details.push(format!(
                 "Repeated passages sent once · {}",
@@ -208,6 +240,21 @@ impl Evidence {
             ));
         }
         if !e.fragments.keys().any(|k| !k.ends_with("/summary")) {
+            if retry {
+                return Err(match e.report.coverage.values().next() {
+                    Some(State::Denied) => {
+                        "Access denied. Check the connector account and source permissions."
+                    }
+                    Some(State::Empty) => {
+                        "The source returned no text. Check the original page or issue."
+                    }
+                    Some(State::Unsupported) => {
+                        "The source format is unsupported. Open the original and check its content."
+                    }
+                    _ => "No new text was returned. Check source access and try again.",
+                }
+                .into());
+            }
             return Err(
                 "Jira returned no requirement text. Check the description and acceptance fields."
                     .into(),
@@ -216,8 +263,23 @@ impl Evidence {
         Ok(e)
     }
 
+    fn missing(&mut self, source: String, state: State) {
+        self.report.coverage.insert(source.clone(), state);
+        self.report.unavailable.push(source);
+    }
+
     fn add(&mut self, source: String, value: String) -> bool {
-        let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut lines: Vec<_> = value
+            .lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|s| !s.is_empty())
+            .collect();
+        // Some exports repeat entire prose blocks. Do not collapse table rows.
+        lines.dedup_by(|a, b| a.len() >= 80 && !a.contains('|') && a == b);
+        let mut value = lines.join("\n");
+        if !source.starts_with("Confluence/") && value.len() <= 800 {
+            value = value.replace('\n', " ");
+        }
         if value.is_empty() {
             return false;
         }
@@ -234,11 +296,18 @@ impl Evidence {
             self.report.duplicates.insert(source, original.clone());
             return true;
         }
-        let left = 64_000usize.saturating_sub(self.fragments.values().map(String::len).sum());
-        if value.len() > left || self.fragments.len() >= 160 || source.len() > 260 {
-            if !self.warnings.iter().any(|w| w.starts_with("Some content")) {
-                self.warnings
-                    .push("Some content exceeded the import limit and was omitted.".into())
+        if self.fragments.len() >= 160 || source.len() > 260 {
+            if source.len() <= 260
+                && self.report.unavailable.len() < 160
+                && !source.starts_with("Confluence/")
+            {
+                self.missing(source, State::Limit);
+            }
+            if !self.warnings.iter().any(|w| w.starts_with("Source limit")) {
+                self.warnings.push(
+                    "Source limit reached. Disable optional sources or shorten long field names."
+                        .into(),
+                );
             }
             return false;
         }
@@ -307,7 +376,19 @@ impl Evidence {
             }
         }
         self.report.details.push(format!("Comments read · {count}"));
-        if expected != Some(count as u64) {
+        if count == 0 && expected != Some(0) {
+            let denied = calls
+                .iter()
+                .any(|r| r.tool == "listJiraIssueComments" && key_matches(r, key) && r.denied);
+            self.missing(
+                format!("{key}/comments"),
+                if denied {
+                    State::Denied
+                } else {
+                    State::NotRead
+                },
+            );
+        } else if expected != Some(count as u64) {
             self.warnings.push(format!(
                 "Read {count} comments. The complete discussion could not be verified."
             ));

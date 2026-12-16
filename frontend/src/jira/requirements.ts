@@ -100,14 +100,14 @@ export function reviewRows(story: JiraStory, previous: JiraSnapshot | null, crit
   return rows
 }
 
-export function applyReview(story: JiraStory, previous: JiraSnapshot | null, criteria: string, rows: ReviewRow[]) {
+export function applyReview(story: JiraStory, previous: JiraSnapshot | null, criteria: string, rows: ReviewRow[], supplement = false) {
   const retired = new Set(previous?.retired)
   const lines = parseCriteria(normalizeCriteria(criteria, [...retired], previous?.bindings.map(b => b.id)))
   const taken = new Set([...lines.map(line => line.id.toUpperCase()), ...retired, ...(previous?.bindings.map(b => b.id) ?? [])])
-  const needsReview: string[] = []
+  const needsReview: string[] = supplement ? [...(previous?.needsReview ?? [])] : []
   let excluded = previous?.excluded ?? []
   const skipped: JiraPoint[] = []
-  const bindings: JiraSnapshot['bindings'] = []
+  const bindings: JiraSnapshot['bindings'] = supplement ? [...(previous?.bindings ?? [])] : []
   let next = 1
   const points = [...story.points]
   for (const row of rows) {

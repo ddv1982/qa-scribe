@@ -95,3 +95,67 @@ it('shows measured progress and lets the tester skip only optional work', async 
   fireEvent.click(screen.getByRole('button',{name:'Cancel import'}))
   expect(cancel).toHaveBeenCalledTimes(1)
 })
+
+it('retries one missing page without sending files or losing manual decisions and adds verified evidence', async () => {
+  const page = 'Confluence/42'
+  const story = {
+    key: 'SHOP-412', title: 'Reset', url: 'https://shop.atlassian.net/browse/SHOP-412',
+    goal: 'Recover access', focus: 'timeouts', retrievedAt: '2026-01-01', warnings: [],
+    sources: ['SHOP-412/description'],
+    points: [{ kind: 'acceptance' as const, source: 'SHOP-412/description', text: 'Reject reuse.', quote: 'reject reuse' }],
+    report: { depth: 'standard' as const, labels: { [page]: 'Expiry rules' }, phases: [], details: [], duplicates: {},
+      fingerprint: 'old', unavailable: [page], coverage: { [page]: 'denied' as const } },
+  }
+  const read = vi.spyOn(commands, 'readJiraStory').mockResolvedValueOnce(story).mockRejectedValueOnce('Access denied')
+    .mockResolvedValueOnce({ ...story, sources: [page], report: { ...story.report, coverage: {}, unavailable: [] },
+      points: [{ kind: 'requirement', source: page, text: 'Expire in an hour.', quote: 'one hour' }] })
+  const ui = setup(settingsFixture({ generationReadSources: ['jira', 'confluence'], jiraImport: { ...JIRA_DEFAULTS, confluence: true } }))
+  fireEvent.click(ui.read)
+  const wording = await screen.findByLabelText('Wording for Requirement 1')
+  fireEvent.change(wording, { target: { value: 'Keep my wording.' } })
+  fireEvent.click(screen.getByText(/Source coverage/))
+  const retry = screen.getByRole('button', { name: 'Retry Expiry rules' })
+  fireEvent.click(retry)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Access denied')
+  expect(wording).toHaveValue('Keep my wording.')
+  fireEvent.click(retry)
+  expect(await screen.findByLabelText('Wording for Requirement 2')).toHaveValue('Expire in an hour.')
+  expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ retrySource: page, reference: story.url, attachments: [] }), expect.anything())
+  expect(screen.queryByRole('button', { name: 'Retry Expiry rules' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to Note' }))
+  expect(ui.onApply).toHaveBeenCalledWith(expect.objectContaining({ story: expect.objectContaining({
+    sources: ['SHOP-412/description', page], report: expect.objectContaining({ unavailable: [], fingerprint: '' }),
+  }) }), 'AC-1 Keep my wording.\nAC-2 Expire in an hour.', false)
+})
+
+it('supplements a saved review without restoring exclusions or clearing existing coverage warnings', async () => {
+  const page = 'Confluence/99'
+  const original = {
+    key: 'SHOP-412', title: 'Reset', url: 'https://shop.atlassian.net/browse/SHOP-412',
+    goal: 'Recover access', focus: '', retrievedAt: '2026-01-01', warnings: [], updated: 'version 1',
+    sources: ['SHOP-412/description'],
+    points: [{ kind: 'acceptance' as const, source: 'SHOP-412/description', text: 'Reject reuse.', quote: 'reject reuse' }],
+    report: { depth: 'standard' as const, labels: {}, phases: [], details: [], duplicates: {},
+      fingerprint: 'old', unavailable: [page] },
+  }
+  const prior = { story: original, bindings: [{ id: 'AC-1', point: 0, approved: 'Reject reuse.' }], retired: ['AC-2'], needsReview: ['AC-1'] }
+  const extra = { ...original, sources: [page], report: { ...original.report, unavailable: [] },
+    points: [{ kind: 'requirement' as const, source: page, text: 'Notify owner.', quote: 'notify' }] }
+  vi.spyOn(commands, 'readJiraStory').mockResolvedValueOnce({ ...extra, updated: 'version 2' }).mockResolvedValueOnce(extra)
+  const onApply = vi.fn()
+  render(<JiraReview initial={{ reference: '', focus: '' }} session={sessionFixture({ jiraSnapshot: prior })}
+    settings={settingsFixture({ generationReadSources: ['jira', 'confluence'], jiraImport: { ...JIRA_DEFAULTS, confluence: true } })}
+    criteria="AC-1 My local change." onApply={onApply} onBack={vi.fn()} />)
+  fireEvent.click(screen.getByText(/Saved review/))
+  fireEvent.click(screen.getByText(/Source coverage/))
+  const retry = screen.getByRole('button', { name: 'Retry Confluence page 99' })
+  fireEvent.click(retry)
+  expect(await screen.findByRole('alert')).toHaveTextContent('story changed')
+  fireEvent.click(retry)
+  await screen.findByText(/Additional requirements/)
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to Note' }))
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+    bindings: [...prior.bindings, { id: 'AC-3', point: 1, approved: 'Notify owner.' }],
+    retired: ['AC-2'], needsReview: ['AC-1'],
+  }), 'AC-1 My local change.\nAC-3 Notify owner.', false)
+})

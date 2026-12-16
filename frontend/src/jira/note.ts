@@ -1,4 +1,5 @@
 import type { JiraPoint, JiraPointKind, JiraStory, Session } from '../bindings'
+import { sourceCoverage } from './coverage'
 import { parseCriteria } from '../testware/acceptanceCriteria'
 import { escapeHtml } from '../editor/htmlUtils'
 import { jiraReference, ready } from './requirements'
@@ -67,7 +68,9 @@ export function jiraNoteHtml({ story, sections }: Note) {
       blocks.push('<p>' + escapeHtml([line.id, line.text].filter(Boolean).join(' ')) + source + '</p>')
     }
   }
-  blocks.push('<h3>Sources</h3>', ...story.sources.map(s => '<p>' + link(s) + '</p>'))
+  const cited = sections.flatMap(section => section.lines.flatMap(line => line.evidence ?? []))
+  blocks.push('<h3>Sources</h3>', ...sourceCoverage(story, cited).map(row =>
+    '<p>' + link(row.source) + ' · ' + row.status + (row.used ? ' · Cited' : '') + '</p>'))
   blocks.push(...story.warnings.map(w => '<p>' + escapeHtml(w) + '</p>'), '<h3>My testing notes</h3>')
   return blocks.join('')
 }
