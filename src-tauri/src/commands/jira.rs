@@ -33,7 +33,6 @@ pub struct JiraProgress {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn skip_jira_sources(
     jobs: tauri::State<'_, JobStore>,
     job_id: String,
@@ -42,7 +41,6 @@ pub fn skip_jira_sources(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_jira_story(
     app: AppHandle,
     request: JiraRequest,
@@ -347,7 +345,6 @@ fn source_url(link: &str) -> Option<String> {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn open_jira_source(link: String) -> Result<(), CommandError> {
     let url =
         source_url(&link).ok_or_else(|| CommandError::validation("Invalid Jira source link."))?;

@@ -125,7 +125,7 @@ describe('Built application native quick model selection M03', () => {
         const input = await $(quickInput)
         await input.scrollIntoView({ block: 'center', inline: 'nearest' })
         if (await input.getAttribute('aria-expanded') !== 'true') await input.click()
-        await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await $('.model-combobox-popover--chat').waitForDisplayed()
         const geometry = await menuGeometry()
         samples.push({ actual, geometry })
         writeFileSync(join(outputRoot, 'pointer-geometry.json'), JSON.stringify(samples, null, 2))
@@ -142,7 +142,6 @@ describe('Built application native quick model selection M03', () => {
             if (r.top < port.top) list.scrollTop += r.top - port.top
             else if (r.bottom > port.bottom) list.scrollTop += r.bottom - port.bottom
           }, option)
-          await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
           const row = await browser.execute(inspectLayout, option)
           assert.ok(row.visible && row.hit, `Every option must be fully reachable through internal scrolling: ${JSON.stringify(row)}`)
           reached.push(row)
@@ -177,8 +176,8 @@ describe('Built application native quick model selection M03', () => {
         const owner = document.querySelector(selector).closest('.chat-options-content')
         owner.scrollTop = Math.max(0, owner.scrollTop - 8)
       }, quickInput)
-      await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
-      assert.equal((await menuGeometry()).visible, true, 'The open popup must track ancestor scrolling')
+      await browser.waitUntil(async () => (await menuGeometry())?.visible,
+        { timeoutMsg: 'The open popup must track ancestor scrolling' })
       await $(quickInput).setValue('')
       const selected = (await quickOptions()).at(-1)
       await selected.click()
@@ -225,7 +224,7 @@ describe('Built application native quick model selection M03', () => {
         if (width === 640) assert.ok(sample.state.hintLines >= 2, 'The regression must retain the wrapped hint')
         await $(quickInput).moveTo()
         await browser.execute(selector => document.querySelector(selector).focus({ preventScroll: true }), quickInput)
-        await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await browser.waitUntil(() => $(quickInput).isFocused())
         const owners = (await pickerState()).owners
         for (const [name, index] of [['Home', 0], ['End', 40], ['ArrowUp', 39], ['ArrowDown', 40]]) {
           await key(name)
@@ -248,7 +247,13 @@ describe('Built application native quick model selection M03', () => {
       await $(quickInput).setValue('literal-model-39')
       samples.push({ stage: 'exact-query', state: await pickerState() }); persist()
       assert.equal((await quickOptions()).length, 1)
-      await $(quickInput).setValue('synthetic-custom-catalog-id')
+      // A WebDriver clear blurs the combobox and restores its saved label on WebKitGTK.
+      assert.ok(await browser.execute(selector => {
+        const input = document.querySelector(selector)
+        input.select()
+        return document.execCommand('insertText', false, 'synthetic-custom-catalog-id')
+      }, quickInput))
+      assert.equal(await $(quickInput).getValue(), 'synthetic-custom-catalog-id')
       samples.push({ stage: 'custom-query', state: await pickerState() }); persist()
       assert.deepEqual(await layoutViewport(640, short.height), { width: 640, height: short.height })
       const custom = await pickerState(); samples.push({ stage: 'custom-resize', state: custom }); persist()

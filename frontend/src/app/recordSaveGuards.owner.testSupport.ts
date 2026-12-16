@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import type { RecordWriteGuard } from '../bindings'
 import { generationStatusFixture } from '../test/fixtures'
 import { deferred } from './useAppController.testHarness'
+import { isDraftRecord } from './recordActions.coordination'
 import { richBody, type SaveGuardSubject } from './recordSaveGuards.testSupport'
 import type { RecordPatch, RecordValue } from './recordSaveGuards.storage.testSupport'
 
@@ -23,8 +24,8 @@ export async function holdForcedOwner(subject: SaveGuardSubject, beforeCommit = 
 }
 
 export function canonicalizeRecord(subject: SaveGuardSubject, record: RecordValue, base = record) {
-  if ('aiRunId' in record && 'aiRunId' in base) return subject.result.current.canonicalizeGeneratedDraft(record, base)
-  if (!('aiRunId' in record) && !('aiRunId' in base)) return subject.result.current.canonicalizeGeneratedFinding(record, base)
+  if (isDraftRecord(record) && isDraftRecord(base)) return subject.result.current.canonicalizeGeneratedDraft(record, base)
+  if (!isDraftRecord(record) && !isDraftRecord(base)) return subject.result.current.canonicalizeGeneratedFinding(record, base)
   throw new Error('Canonical fixture kinds differ')
 }
 
@@ -51,7 +52,7 @@ export async function captureGeneration(subject: SaveGuardSubject) {
         aiRun: { id: 'owner-run', sessionId: record.sessionId, generationContextId: 'owner-context', provider: 'codex_cli',
           modelSelection: { kind: 'recorded', requested: { kind: 'default' }, reported: null }, reasoningEffort: null,
           promptVersion: 'owner-v1', status: 'completed', errorMessage: null, createdAt: record.createdAt, completedAt: record.createdAt },
-        draft: 'aiRunId' in record ? record : null, finding: 'aiRunId' in record ? null : record, noteEntry: null,
+        draft: isDraftRecord(record) ? record : null, finding: isDraftRecord(record) ? null : record, noteEntry: null,
       },
     }))
   }

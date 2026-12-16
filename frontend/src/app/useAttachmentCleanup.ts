@@ -15,7 +15,7 @@ export function useAttachmentCleanup(isBusy: boolean) {
     // A committed delete is newer than any initial status request still running.
     versionRef.current += 1
     setStatus(next)
-    if (next.pendingFiles !== null) setLastKnownPendingFiles(next.pendingFiles)
+    if (next.pendingFiles != null) setLastKnownPendingFiles(next.pendingFiles)
     setRetryError(null)
   }, [])
 
@@ -28,7 +28,7 @@ export function useAttachmentCleanup(isBusy: boolean) {
       const next = await retryAttachmentCleanup()
       if (!mountedRef.current || version !== versionRef.current) return
       setStatus(next)
-      if (next.pendingFiles !== null) setLastKnownPendingFiles(next.pendingFiles)
+      if (next.pendingFiles != null) setLastKnownPendingFiles(next.pendingFiles)
       setRetryError(null)
     } catch (cause) {
       if (mountedRef.current && version === versionRef.current) setRetryError(formatError(cause))

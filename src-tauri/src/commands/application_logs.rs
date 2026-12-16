@@ -6,7 +6,7 @@ use std::{
     },
 };
 
-use chrono::{TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use qa_scribe_core::domain::{
     AppSettings, ApplicationLogQuery, ApplicationLogSource, AzureSubscription, LogEvidenceDetails,
     LogEvidenceSummary, application_insights_id_parts, azure_subscription_id,
@@ -175,7 +175,6 @@ fn discovery_error(error: LogQueryError) -> CommandError {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_azure_log_subscriptions(
     jobs: State<'_, ApplicationLogJobs>,
     query_id: String,
@@ -188,7 +187,6 @@ pub async fn list_azure_log_subscriptions(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_application_insights_components(
     jobs: State<'_, ApplicationLogJobs>,
     query_id: String,
@@ -206,7 +204,6 @@ pub async fn list_application_insights_components(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn sign_in_azure_cli(
     jobs: State<'_, ApplicationLogJobs>,
     query_id: String,
@@ -230,18 +227,17 @@ pub async fn sign_in_azure_cli(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn check_application_log_access(
     jobs: State<'_, ApplicationLogJobs>,
     source: ApplicationLogSource,
 ) -> Result<ApplicationLogAccess, CommandError> {
     let source = source.validated()?;
-    let end = Utc::now();
+    let end = Timestamp::now();
     let query = ApplicationLogQuery {
         target_id: source.resource_id.clone(),
         kql: "print access = 1".into(),
-        start: (end - TimeDelta::minutes(15)).to_rfc3339(),
-        end: end.to_rfc3339(),
+        start: (end - SignedDuration::from_mins(15)).to_string(),
+        end: end.to_string(),
     }
     .validate(&[source])?;
     let job = jobs.register(uuid::Uuid::new_v4())?;
@@ -251,7 +247,6 @@ pub async fn check_application_log_access(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn capture_application_logs(
     app: AppHandle,
     case_id: String,
@@ -341,7 +336,6 @@ fn discovery_scope(settings: &AppSettings, target_id: &str) -> Option<uuid::Uuid
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn cancel_application_log_query(
     jobs: State<'_, ApplicationLogJobs>,
     query_id: String,
@@ -350,7 +344,6 @@ pub fn cancel_application_log_query(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_application_log_details(
     state: State<'_, AppState>,
     case_id: String,
@@ -360,7 +353,6 @@ pub fn get_application_log_details(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn detach_application_logs(
     state: State<'_, AppState>,
     case_id: String,
@@ -370,7 +362,6 @@ pub fn detach_application_logs(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn recent_application_log_queries(
     state: State<'_, AppState>,
     case_id: String,

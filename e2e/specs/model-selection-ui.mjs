@@ -199,7 +199,7 @@ export async function openQuickPicker() {
   const options = await $('.ask-ai-panel--notes .chat-options')
   if (await options.isExisting() && !await browser.execute(node => node.open, options)) await (await options.$('summary')).click()
   if (await $(quickInput).getAttribute('aria-expanded') !== 'true') await $(`${quickSection} [aria-label="Open model choices"]`).click()
-  await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  await $('.model-combobox-popover--chat').waitForDisplayed()
 }
 
 export async function pickerState() {
@@ -246,5 +246,4 @@ export async function activeQuickOption() {
 export async function domModelKey(key) {
   await browser.execute((selector, key) => document.querySelector(selector)
     .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), quickInput, key)
-  await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
 }

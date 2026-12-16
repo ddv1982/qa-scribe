@@ -127,8 +127,8 @@ function sanitizeDefaultValue(value: ProviderDefaultSnapshot['model']): Provider
   }
 }
 
-function sanitizedDefaultScalar(value: string | null): string | null {
-  if (value === null) return null
+function sanitizedDefaultScalar(value: string | null | undefined): string | null {
+  if (value == null) return null
   const trimmed = value.trim()
   if (!trimmed || trimmed.length > MAX_CACHED_DEFAULT_VALUE_LENGTH) return null
   if ([...trimmed].some((character) => {
@@ -157,7 +157,7 @@ function sanitizeCatalogSnapshot(): ProviderModelCatalogSnapshot {
   }
 }
 
-function sanitizeOrigin(origin: ProviderDefaultOrigin | null): ProviderDefaultOrigin | null {
+function sanitizeOrigin(origin: ProviderDefaultOrigin | null | undefined): ProviderDefaultOrigin | null {
   if (!origin) return null
   const labels: Record<ProviderDefaultOrigin['kind'], string> = {
     userConfig: 'User configuration',
@@ -178,7 +178,7 @@ function sanitizeOrigin(origin: ProviderDefaultOrigin | null): ProviderDefaultOr
 }
 
 function sanitizeDiscoveryError(
-  error: ProviderDiscoveryError | null,
+  error: ProviderDiscoveryError | null | undefined,
   subject: 'catalog' | 'default',
 ): ProviderDiscoveryError | null {
   if (!error) return null
@@ -223,13 +223,13 @@ function cachedProviderIdentity(id: string): { id: string; label: string } | nul
   return null
 }
 
-function sanitizedDisplayPath(path: string | null): string | null {
+function sanitizedDisplayPath(path: string | null | undefined): string | null {
   if (!path || path.includes('..')) return null
   if (path.startsWith('~/') && !path.slice(2).includes('\\')) return path
   return path.includes('/') || path.includes('\\') ? null : path
 }
 
-function sanitizedCheckedAt(value: string | null): string | null {
+function sanitizedCheckedAt(value: string | null | undefined): string | null {
   if (!value) return null
   const parsed = Date.parse(value)
   return Number.isNaN(parsed) ? null : new Date(parsed).toISOString()

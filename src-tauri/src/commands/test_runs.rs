@@ -8,7 +8,6 @@ use tauri::{AppHandle, Manager, State};
 use crate::{commands::CommandError, settings::AppState};
 
 #[tauri::command]
-#[specta::specta]
 pub fn start_test_run(
     state: State<'_, AppState>,
     draft_id: String,
@@ -18,13 +17,11 @@ pub fn start_test_run(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_test_run(state: State<'_, AppState>, run_id: String) -> Result<TestRun, CommandError> {
     state.with_service(|service| service.get_test_run(&run_id))
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn list_test_runs(
     state: State<'_, AppState>,
     session_id: String,
@@ -33,7 +30,6 @@ pub fn list_test_runs(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn set_test_case_result(
     state: State<'_, AppState>,
     case_id: String,
@@ -44,7 +40,6 @@ pub fn set_test_case_result(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn link_test_case_finding(
     state: State<'_, AppState>,
     case_id: String,
@@ -54,13 +49,11 @@ pub fn link_test_case_finding(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn delete_test_run(state: State<'_, AppState>, run_id: String) -> Result<(), CommandError> {
     state.with_service(|service| service.delete_test_run(&run_id))
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn save_test_case_notes(
     app: AppHandle,
     case_id: String,
@@ -94,7 +87,6 @@ pub async fn save_test_case_notes(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn apply_test_run_suggestion(
     state: State<'_, AppState>,
     request: TestRunSuggestionRequest,
@@ -103,7 +95,6 @@ pub fn apply_test_run_suggestion(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn apply_all_test_run_suggestions(
     state: State<'_, AppState>,
     request: TestRunSuggestionsRequest,
@@ -112,7 +103,6 @@ pub fn apply_all_test_run_suggestions(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn undo_test_run_suggestion(
     state: State<'_, AppState>,
     request: TestRunSuggestionRequest,

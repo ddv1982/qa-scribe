@@ -19,7 +19,6 @@ use crate::{commands::CommandError, settings::AppState};
 const MAX_CLIPBOARD_IMAGE_RGBA_BYTES: u64 = 25 * 1024 * 1024;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn import_clipboard_screenshot(
     app: AppHandle,
     session_id: String,
@@ -44,7 +43,6 @@ pub async fn import_clipboard_screenshot(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_attachment(
     app: AppHandle,
     attachment_id: String,
@@ -60,7 +58,6 @@ pub async fn delete_attachment(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_clipboard_image_data_url(app: AppHandle) -> Result<Option<String>, CommandError> {
     attachment_task("Clipboard image read", move || {
         match app.clipboard().read_image() {
@@ -75,7 +72,6 @@ pub async fn read_clipboard_image_data_url(app: AppHandle) -> Result<Option<Stri
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_attachment_preview_data_url(
     app: AppHandle,
     attachment_id: String,
@@ -99,7 +95,6 @@ pub async fn get_attachment_preview_data_url(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn copy_attachment_image_to_clipboard(
     app: AppHandle,
     attachment_id: String,
@@ -134,7 +129,6 @@ pub async fn copy_attachment_image_to_clipboard(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn copy_local_image_to_clipboard(
     app: AppHandle,
     data_url: String,
@@ -190,7 +184,6 @@ fn decode_attachment_image(bytes: &[u8]) -> Result<image::DynamicImage, CommandE
 // This command writes both flavors natively; `alt_text` is the plain-text
 // fallback pasted into targets that do not accept HTML.
 #[tauri::command]
-#[specta::specta]
 pub fn copy_html_to_clipboard(
     app: AppHandle,
     html: String,

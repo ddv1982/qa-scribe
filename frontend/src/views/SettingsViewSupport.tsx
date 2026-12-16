@@ -190,14 +190,14 @@ export function discoveryStatusBody(
   return `Checked ${formatCheckedAt(snapshot?.checkedAt ?? null)}.`
 }
 
-export function formatCheckedAt(value: string | null): string {
+export function formatCheckedAt(value: string | null | undefined): string {
   if (!value) return 'Not checked yet'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export function originDetail(origin: ProviderDefaultOrigin | null): string {
+export function originDetail(origin: ProviderDefaultOrigin | null | undefined): string {
   if (!origin) return 'Not reported'
   return origin.displayPath ?? origin.label
 }

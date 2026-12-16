@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, error::validation};
@@ -175,13 +175,16 @@ impl ApplicationLogQuery {
             return Err(validation("Enter a KQL query of at most 16 KiB."));
         }
         let parse = |value: &str| {
-            DateTime::parse_from_rfc3339(value)
-                .map(|time| time.with_timezone(&Utc))
+            if value.contains('[') {
+                return Err(validation("Enter a valid start and end time."));
+            }
+            value
+                .parse::<Timestamp>()
                 .map_err(|_| validation("Enter a valid start and end time."))
         };
         let start = parse(&self.start)?;
         let end = parse(&self.end)?;
-        if end <= start || end - start > TimeDelta::days(7) {
+        if end <= start || end.duration_since(start) > SignedDuration::from_hours(7 * 24) {
             return Err(validation(
                 "Choose a time window greater than zero and at most 7 days.",
             ));
@@ -189,8 +192,8 @@ impl ApplicationLogQuery {
         Ok(ValidatedApplicationLogQuery {
             target,
             kql: self.kql,
-            start: start.to_rfc3339_opts(SecondsFormat::AutoSi, true),
-            end: end.to_rfc3339_opts(SecondsFormat::AutoSi, true),
+            start: start.to_string(),
+            end: end.to_string(),
         })
     }
 }

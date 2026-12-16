@@ -23,8 +23,8 @@ type CollectionRecord = {
   sessionId: string
   title: string
   body: string
-  bodyJson: string | null
-  bodyFormat: string | null
+  bodyJson?: string | null
+  bodyFormat?: string | null
   updatedAt: string
 }
 

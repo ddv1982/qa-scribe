@@ -4,7 +4,7 @@ import type { InlineImageMaterialization } from './attachmentActions'
 import type { RichEditorDocument } from '../editor/editorDocument'
 import type { Draft, Finding } from '../bindings'
 import { formatError } from '../ui/format'
-import { createRecordActionCoordination } from './recordActions.coordination'
+import { createRecordActionCoordination, isDraftRecord } from './recordActions.coordination'
 import { createDraftPersistence } from './recordPersistence.drafts'
 import { createFindingPersistence } from './recordPersistence.findings'
 import { useStableCapability } from './useStableCapability'
@@ -75,9 +75,9 @@ export function createRecordPersistence(ctx: RecordPersistenceContext) {
       && storedBase.id === record.id && storedBase.sessionId === record.sessionId
       && !savedFor() && intentFor()?.kind !== 'delete'
       && !coordination.latestWriteGuards.has(key) && !coordination.proposalStages.has(key)) {
-      if (kind === 'draft' && 'aiRunId' in storedBase) {
+      if (kind === 'draft' && isDraftRecord(storedBase)) {
         ctx.records.savedDraftsRef.current = coordination.replaceRecord(ctx.records.savedDraftsRef.current, storedBase)
-      } else if (kind === 'finding' && !('aiRunId' in storedBase)) {
+      } else if (kind === 'finding' && !isDraftRecord(storedBase)) {
         ctx.records.savedFindingsRef.current = coordination.replaceRecord(ctx.records.savedFindingsRef.current, storedBase)
       }
     }

@@ -95,7 +95,8 @@ export function createReceipt(phase) {
   } }
 }
 export async function reviewScreenshot(name) {
-  await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  // WebKit can pause animation frames for an occluded native window.
+  if (process.env.QA_SCRIBE_E2E_SCREENSHOTS !== '1') return
   await browser.waitUntil(() => browser.execute(() => Array.from(document.querySelectorAll('dialog[open]')).every(node => Number(getComputedStyle(node).opacity) >= 0.99)))
   const directory = join(dirname(out), 'review'); mkdirSync(directory, { recursive: true })
   await browser.saveScreenshot(join(directory, `${name}.png`))

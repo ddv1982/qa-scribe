@@ -38,6 +38,8 @@ use crate::commands;
 /// the `pub use` re-exports in `commands.rs`.
 pub fn builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
+        // Keep unified TypeScript shapes instead of splitting `*_Serialize` / `*_Deserialize`.
+        .disable_serde_phases()
         // Commands reject with `CommandError`; `Throw` makes the generated
         // wrappers throw it (like the old `invoke(...)`) rather than returning
         // a `Result` enum, keeping the frontend's error handling unchanged.
@@ -165,7 +167,10 @@ pub fn builder() -> Builder<tauri::Wry> {
 /// The exporter configuration used everywhere bindings are written, so the
 /// debug-startup export and the freshness check produce byte-identical output.
 pub fn exporter() -> Typescript {
-    Typescript::default()
+    // Specta always emits its makeEvent runtime, including any and redundant casts.
+    Typescript::default().header(
+        "/* oxlint-disable typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unnecessary-type-assertion */",
+    )
 }
 
 /// Path (relative to `src-tauri/`) of the committed bindings the frontend

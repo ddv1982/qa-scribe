@@ -48,7 +48,6 @@ fn apply_chat_permission_decision(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn decide_chat_permission(
     jobs: State<'_, JobStore>,
     request: ChatPermissionDecisionRequest,
@@ -258,7 +257,6 @@ async fn get_chat_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_chat(app: AppHandle, session_id: String) -> Result<ChatState, CommandError> {
     get_chat_for_state(app.state::<AppState>().inner().clone(), session_id).await
 }
@@ -271,7 +269,6 @@ fn begin_record_chat_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn begin_record_chat(
     state: State<'_, AppState>,
     request: BeginRecordChatRequest,
@@ -280,7 +277,6 @@ pub fn begin_record_chat(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn begin_test_run_chat(
     state: State<'_, AppState>,
     request: BeginTestRunChatRequest,
@@ -299,7 +295,6 @@ async fn get_conversation_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_conversation(
     app: AppHandle,
     reference: ChatRef,
@@ -318,7 +313,6 @@ async fn activate_conversation_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn activate_conversation(
     app: AppHandle,
     reference: ChatRef,
@@ -337,7 +331,6 @@ async fn list_chat_history_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_chat_history(
     app: AppHandle,
     scope: ChatHistoryScope,
@@ -362,7 +355,6 @@ async fn save_chat_composer_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn save_chat_composer(
     app: AppHandle,
     request: ChatComposerRequest,
@@ -371,7 +363,6 @@ pub async fn save_chat_composer(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn import_chat_image(
     app: AppHandle,
     scope: ChatRevision,
@@ -394,7 +385,6 @@ fn restart_chat_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn restart_chat(
     state: State<'_, AppState>,
     request: ChatRestartRequest,
@@ -410,7 +400,6 @@ fn submit_chat_for_state(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn submit_chat(
     state: State<'_, AppState>,
     request: ChatSubmitRequest,
@@ -421,7 +410,6 @@ pub fn submit_chat(
 /// The status channel deliberately shares polling/cancellation with AI actions.
 /// Reload the canonical ChatState when the job reaches a terminal status.
 #[tauri::command]
-#[specta::specta]
 pub async fn start_chat_job(
     app: AppHandle,
     request: StartChatJobRequest,
@@ -476,7 +464,6 @@ fn start_chat_job_blocking(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn resolve_refinement(
     state: State<'_, AppState>,
     request: RefinementRequest,
@@ -488,7 +475,6 @@ pub fn resolve_refinement(
 mod record_assistance_tests;
 
 #[tauri::command]
-#[specta::specta]
 pub fn apply_refinement(
     state: State<'_, AppState>,
     request: ApplyRefinementRequest,
@@ -497,7 +483,6 @@ pub fn apply_refinement(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn apply_note_refinement(
     state: State<'_, AppState>,
     request: ApplyNoteRefinementRequest,
@@ -506,7 +491,6 @@ pub fn apply_note_refinement(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn review_visual_refinement(
     app: AppHandle,
     reference: qa_scribe_core::domain::ChatRef,
@@ -522,7 +506,6 @@ pub async fn review_visual_refinement(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn apply_visual_refinement(
     app: AppHandle,
     request: qa_scribe_core::domain::ApplyVisualRefinementRequest,

@@ -25,9 +25,9 @@ type NormalizedLibraryRecord = {
   sessionTitle: string
   title: string
   body: string
-  bodyJson: string | null
-  bodyFormat: string | null
-  metadataJson: string | null
+  bodyJson?: string | null
+  bodyFormat?: string | null
+  metadataJson?: string | null
   updatedAt: string
   kindValue: string
   /** What a reader needs at a glance: format for test cases; type, set severity and status for findings. */

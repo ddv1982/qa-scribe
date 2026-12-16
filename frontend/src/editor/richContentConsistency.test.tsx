@@ -5,7 +5,16 @@ import { GenerationRecord, EditableRichRecord } from '../views/RichRecordView'
 import { RichTextEditor } from './RichTextEditor'
 import { richEditorDocumentFromHtml } from './editorDocument'
 
-afterEach(cleanup)
+afterEach(() => {
+  // Tiptap schedules editor destruction on unmount. Finish it before jsdom removes window.
+  vi.useFakeTimers()
+  try {
+    cleanup()
+    vi.runOnlyPendingTimers()
+  } finally {
+    vi.useRealTimers()
+  }
+})
 
 const html = '<h2>Requirements</h2><p><strong>Important</strong> <em>context</em> <a href="https://example.test/check">Reference</a></p><ul><li><p>Parent</p><ul><li><p>Nested</p></li></ul></li></ul><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Verified</p></li></ul>'
 

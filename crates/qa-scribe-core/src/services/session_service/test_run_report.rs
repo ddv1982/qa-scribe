@@ -105,13 +105,9 @@ fn label(result: TestCaseResult) -> &'static str {
 
 /// When the run started, in UTC; the stored text when it does not parse.
 fn started(created_at: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(created_at).map_or_else(
+    created_at.parse::<jiff::Timestamp>().map_or_else(
         |_| created_at.to_string(),
-        |time| {
-            time.with_timezone(&chrono::Utc)
-                .format("%Y-%m-%d %H:%M UTC")
-                .to_string()
-        },
+        |time| time.strftime("%Y-%m-%d %H:%M UTC").to_string(),
     )
 }
 

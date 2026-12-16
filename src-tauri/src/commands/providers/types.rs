@@ -385,7 +385,9 @@ pub enum ProviderWarningSeverity {
 }
 
 pub(super) fn checked_at_now() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    jiff::fmt::temporal::DateTimePrinter::new()
+        .precision(Some(0))
+        .timestamp_to_string(&jiff::Timestamp::now())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, specta::Type)]

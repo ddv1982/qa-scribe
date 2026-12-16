@@ -202,7 +202,7 @@ Kinds: acceptance, requirement, precondition, testData, dependency, context, que
             url: self.url.clone(),
             title: self.title.clone(),
             updated: self.updated.clone(),
-            retrieved_at: chrono::Utc::now().to_rfc3339(),
+            retrieved_at: jiff::Timestamp::now().to_string(),
             goal: review.goal,
             focus: self.focus.clone(),
             points: review.points,
@@ -237,7 +237,7 @@ impl Evidence {
         }
         let mut story = old.clone();
         story.updated = self.updated.clone();
-        story.retrieved_at = chrono::Utc::now().to_rfc3339();
+        story.retrieved_at = jiff::Timestamp::now().to_string();
         story.warnings = self.warnings.clone();
         let mut report = self.report.clone();
         report.fingerprint = old.report.as_ref()?.fingerprint.clone();
