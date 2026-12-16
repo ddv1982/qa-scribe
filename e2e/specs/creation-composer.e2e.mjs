@@ -21,10 +21,19 @@ async function choose(selector, value) {
 }
 let session, note, localImage, shared, ordinary, generated, activeRecorder
 
+// Observe the fixture provider in the running app. Reloading WebKit during
+// discovery races the native bridge and can leave the next test without AI.
+async function refreshProvider(expected) {
+  await click('button=Settings')
+  await click('[aria-label="Refresh CLI configuration"]')
+  await $(`[aria-label="Codex CLI: ${expected}"]`).waitForExist()
+  await click('button=Back')
+}
+
 describe('Unified creation composer in the built native application', () => {
   after(async () => { if (activeRecorder) await activeRecorder.stop() })
   it('opens and saves all four ordinary routes without provider setup or blank records', async function () {
-    // Four create/cancel/save/edit routes and reloads can exceed a minute on hosted macOS.
+    // Four create/cancel/save/edit routes can exceed a minute on hosted macOS.
     await $('button=New Session').waitForClickable()
     await click('button=New Session')
     await fill('[aria-label="Session title"]', 'Composer native proof')
@@ -34,8 +43,17 @@ describe('Unified creation composer in the built native application', () => {
     const providerLink = join(fixture, 'bin/codex')
     const providerTarget = readlinkSync(providerLink)
     unlinkSync(providerLink)
-    await browser.refresh()
-    assert.ok((await native('get_provider_status')).providers.every(provider => !provider.available))
+    try {
+      await refreshProvider('Not installed')
+      assert.ok((await native('get_provider_status')).providers.every(provider => !provider.available))
+      await exerciseOrdinaryRoutes()
+    } finally {
+      symlinkSync(providerTarget, providerLink)
+    }
+    await refreshProvider('Ready')
+  }).timeout(120_000)
+
+  async function exerciseOrdinaryRoutes() {
     for (const route of ['Note', 'collection']) {
       for (const kind of ['finding', 'testware']) {
         await tab(route === 'Note' ? 'Note' : kind === 'finding' ? 'Findings' : 'Test cases')
@@ -70,14 +88,15 @@ describe('Unified creation composer in the built native application', () => {
         assert.equal(await $(input(kind)).getValue(), title)
         await click('button=Discard')
         await capture(`uc1-saved-${route}-${kind}`)
-        await native(kind === 'finding' ? 'delete_finding' : 'delete_draft', { id: records[0].id })
-        await browser.refresh()
+        await click(`[aria-label="Delete ${title}"]`)
+        await click(kind === 'finding' ? 'dialog button=Delete finding permanently' : 'dialog button=Delete testware permanently')
+        await $(`h2=${title}`).waitForExist({ reverse: true })
+        assert.deepEqual(await list(kind, session.id), [])
       }
     }
     receipt('ordinary-four-entry-points', { rows: rows(), providers: await native('get_provider_status') })
-    symlinkSync(providerTarget, providerLink)
-    await browser.refresh()
-  }).timeout(120_000)
+  }
+
   it('creates, reopens and copies every manual testware format without AI', async () => {
     const formats = [
       ['qa_cases', 'QA cases', ['Scenario', 'Test case']],
