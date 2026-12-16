@@ -162,13 +162,23 @@ async function openSessionNote() {
   await sessions.click()
 }
 
+async function createNewSessionAndAwaitTitle(newSession) {
+  const before = await browser.tauri.execute(async ({ core }) => (await core.invoke('list_sessions')).length)
+  await newSession.waitForClickable()
+  await newSession.click()
+  await browser.waitUntil(async () => (await browser.tauri.execute(async ({ core }) => (await core.invoke('list_sessions')).length)) === before + 1,
+    { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+  await browser.waitUntil(async () => {
+    const field = await $('[aria-label="Session title"]')
+    return (await field.isDisplayed()) && (await field.getValue()).startsWith('Untitled session')
+  }, { timeout: 10_000, timeoutMsg: 'New Session title input did not mount' })
+  return $('[aria-label="Session title"]')
+}
+
 async function createSessionFixture(titleValue, noteValue) {
   await openSessionNote()
   const newSession = await button('New Session')
-  await newSession.waitForClickable()
-  await newSession.click()
-  const title = await $('[aria-label="Session title"]')
-  await title.waitForDisplayed()
+  const title = await createNewSessionAndAwaitTitle(newSession)
   await replaceValue(title, titleValue)
   const note = await $('[aria-label="Note body"]')
   await replaceValue(note, noteValue)
@@ -205,8 +215,8 @@ const workflows = {
       await assertNoteStructure('bullet', editedBulletNote)
       await waitForNoteAutosave()
 
-      await newSession.click()
-      await replaceValue(await $('[aria-label="Session title"]'), secondaryTitle)
+      const secondaryTitleField = await createNewSessionAndAwaitTitle(newSession)
+      await replaceValue(secondaryTitleField, secondaryTitle)
       await replaceValue(await $('[aria-label="Note body"]'), 'Disposable secondary note.')
       await waitForNoteAutosave()
 

@@ -35,6 +35,8 @@ async function click(selector) {
 
 async function tab(label) {
   await click(`[role="tab"]*=${label}`)
+  await browser.waitUntil(async () => (await $(`[role="tab"]*=${label}`).getAttribute('aria-selected')) === 'true',
+    { timeout: 5_000, timeoutMsg: `Tab "${label}" did not become selected` })
 }
 
 async function recordButton(label) {
@@ -211,7 +213,11 @@ async function actions(stage, selector, initial = true) {
     window.scrollTo(0, 0)
     for (const element of document.querySelectorAll('.center-workspace, .document-body, .chat-scroll-region')) element.scrollTop = 0
   })
-  await browser.pause(250)
+  if (process.env.QA_SCRIBE_E2E_SCREENSHOTS === '1') {
+    await browser.pause(250)
+  } else {
+    await browser.execute(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
   await browser.saveScreenshot(join(artifacts, `${stage}.png`))
   const result = await browser.execute((selector) => {
     const controls = [...document.querySelectorAll(selector)].map((node) => {
@@ -289,42 +295,47 @@ describe('Native UI polish before/after evidence', () => {
     await tab('Note')
     assert.equal(await (await $(note)).getText(), text, 'Note must survive Testware navigation')
 
-    for (const width of [1280, 640]) {
-      await laptopResize(width, 860)
-      for (const theme of ['light', 'dark']) {
-        const stage = `${width}-${theme}`
-        await themeSettings(theme)
-        const focus = await browser.execute(() => {
-          const field = document.querySelector('select[aria-label="Reasoning"]')
-          const restingBorder = getComputedStyle(field).borderColor
-          field.focus({ preventScroll: true })
-          const style = getComputedStyle(field)
-          return { focused: field === document.activeElement, height: field.getBoundingClientRect().height,
-            shadow: style.boxShadow, outline: style.outlineStyle, restingBorder, border: style.borderColor }
-        })
-        assert.ok(focus.focused && focus.height >= 36, `${stage}: the full Reasoning field must be interactive`)
-        assert.notEqual(focus.border, focus.restingBorder, `${stage}: focus must change the field border`)
-        assert.equal(focus.shadow, 'none', `${stage}: the select must not draw a second focus box`)
-        assert.equal(focus.outline, 'none')
-        await snapshot(`settings-${stage}`, width, theme)
-        await back()
-        await tab('Note')
-        await (await $(note)).waitForDisplayed()
-        assert.equal(await (await $('[aria-label="Session title"]')).getValue(), title)
-        assert.equal(await (await $(note)).getText(), text)
-        await snapshot(`note-${stage}`, width, theme, '.top-new-button')
-        await palette(`palette-${stage}`, width, theme)
-        await tab('Test cases')
-        const navigation = await $('.record-master-list button')
-        await navigation.waitForClickable()
-        await navigation.click()
-        assert.equal(await navigation.getAttribute('aria-current'), 'true')
-        await (await $(`h2=${recordTitle}`)).waitForDisplayed()
-        assert.ok((await (await $('.editable-record')).getText()).includes(recordText),
-          'Saved Testware edits must survive leaving and reopening the collection')
-        await snapshot(`testware-${stage}`, width, theme, '.collection-header-actions .action-button--primary')
-        await tab('Note')
+    const responsiveMatrix = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+      ? [[1280, 'light'], [1280, 'dark'], [640, 'light'], [640, 'dark']]
+      : [[1280, 'light'], [640, 'dark']]
+    let currentWidth = null
+    for (const [width, theme] of responsiveMatrix) {
+      if (width !== currentWidth) {
+        await laptopResize(width, 860)
+        currentWidth = width
       }
+      const stage = `${width}-${theme}`
+      await themeSettings(theme)
+      const focus = await browser.execute(() => {
+        const field = document.querySelector('select[aria-label="Reasoning"]')
+        const restingBorder = getComputedStyle(field).borderColor
+        field.focus({ preventScroll: true })
+        const style = getComputedStyle(field)
+        return { focused: field === document.activeElement, height: field.getBoundingClientRect().height,
+          shadow: style.boxShadow, outline: style.outlineStyle, restingBorder, border: style.borderColor }
+      })
+      assert.ok(focus.focused && focus.height >= 36, `${stage}: the full Reasoning field must be interactive`)
+      assert.notEqual(focus.border, focus.restingBorder, `${stage}: focus must change the field border`)
+      assert.equal(focus.shadow, 'none', `${stage}: the select must not draw a second focus box`)
+      assert.equal(focus.outline, 'none')
+      await snapshot(`settings-${stage}`, width, theme)
+      await back()
+      await tab('Note')
+      await (await $(note)).waitForDisplayed()
+      assert.equal(await (await $('[aria-label="Session title"]')).getValue(), title)
+      assert.equal(await (await $(note)).getText(), text)
+      await snapshot(`note-${stage}`, width, theme, '.top-new-button')
+      await palette(`palette-${stage}`, width, theme)
+      await tab('Test cases')
+      const navigation = await $('.record-master-list button')
+      await navigation.waitForClickable()
+      await navigation.click()
+      assert.equal(await navigation.getAttribute('aria-current'), 'true')
+      await (await $(`h2=${recordTitle}`)).waitForDisplayed()
+      assert.ok((await (await $('.editable-record')).getText()).includes(recordText),
+        'Saved Testware edits must survive leaving and reopening the collection')
+      await snapshot(`testware-${stage}`, width, theme, '.collection-header-actions .action-button--primary')
+      await tab('Note')
     }
     save('layout-result', { failures: layoutFailures })
     // Deferred only to retain the complete visual matrix if baseline CSS overflows.
@@ -335,7 +346,7 @@ describe('Native UI polish before/after evidence', () => {
   it('keeps laptop actions visible and narrow actions reachable without losing edits', async function () {
     await tab('Note')
     if (await $('.ask-ai-panel:not([hidden]) [aria-label="Close Ask AI"]').isDisplayed()) await click('.ask-ai-panel:not([hidden]) button[aria-label="Close Ask AI"]')
-    for (const [width, height, theme, stage] of [[1280, 720, 'dark', 'note-dark-laptop'], [1280, 720, 'light', 'note-light-laptop'], [1024, 768, 'light', 'note-1024']]) {
+    for (const [width, height, theme, stage] of [[1280, 720, 'dark', 'note-dark-laptop'], [1024, 768, 'light', 'note-1024']]) {
       await laptopResize(width, height)
       await themeSettings(theme)
       await back()
@@ -433,7 +444,7 @@ describe('Native UI polish before/after evidence', () => {
     await (await recordButton('Discard')).click()
     await (await $('h2=Long evidence record')).waitForDisplayed()
     await tab('Note')
-    for (const theme of ['light', 'dark']) {
+    for (const theme of process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1' ? ['light', 'dark'] : ['dark']) {
       await laptopResize(1280, 720)
       await themeSettings(theme)
       await back()

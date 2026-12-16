@@ -72,12 +72,16 @@ test('opt-in screenshots skip routine saveScreenshot while preserving failure ca
   const calls = []
   const makeBrowser = () => {
     let impl = async (filePath) => { calls.push(filePath); return Buffer.from('png') }
+    const overwritten = new Map()
     return {
+      overwritten,
       saveScreenshot(filePath) { return impl(filePath) },
-      overwriteCommand(name, wrapper) {
-        assert.equal(name, 'saveScreenshot')
-        const prev = impl
-        impl = (filePath) => wrapper(prev, filePath)
+      overwriteCommand(name, wrapper, isElement) {
+        overwritten.set(name, { wrapper, isElement: Boolean(isElement) })
+        if (name === 'saveScreenshot') {
+          const prev = impl
+          impl = (filePath) => wrapper(prev, filePath)
+        }
       },
     }
   }
@@ -88,10 +92,13 @@ test('opt-in screenshots skip routine saveScreenshot while preserving failure ca
   assert.deepEqual(calls, [])
   await saveFailureScreenshot(browser, '/tmp/failure.png')
   assert.deepEqual(calls, ['/tmp/failure.png'])
+  assert.equal(browser.overwritten.get('scrollIntoView')?.isElement, true)
 
   const enabledBrowser = makeBrowser()
   const enabled = new NativeLifecycle({ driverProvider: 'embedded', captureScreenshots: true, logDir: directory }, {}, {})
   await enabled.before({}, [], enabledBrowser)
   await enabledBrowser.saveScreenshot('/tmp/enabled.png')
   assert.deepEqual(calls, ['/tmp/failure.png', '/tmp/enabled.png'])
+  assert.equal(enabledBrowser.overwritten.has('saveScreenshot'), false)
+  assert.equal(enabledBrowser.overwritten.get('scrollIntoView')?.isElement, true)
 })

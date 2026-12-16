@@ -66,11 +66,21 @@ export default class NativeLifecycle extends TauriService {
   async before(capabilities, specs, browser) {
     return measureLifecycle(this.lifecycleDirectory, 'worker.before', async () => {
       const result = await super.before(capabilities, specs, browser)
-      if (!this.captureScreenshots && browser && typeof browser.overwriteCommand === 'function') {
-        browser.overwriteCommand('saveScreenshot', async (originalSaveScreenshot, filePath) => {
-          if (capturingFailureScreenshot) return originalSaveScreenshot(filePath)
-          return Buffer.alloc(0)
-        })
+      if (browser && typeof browser.overwriteCommand === 'function') {
+        if (!this.captureScreenshots) {
+          browser.overwriteCommand('saveScreenshot', async (originalSaveScreenshot, filePath) => {
+            if (capturingFailureScreenshot) return originalSaveScreenshot(filePath)
+            return Buffer.alloc(0)
+          })
+        }
+        // WebdriverIO v9's default scrollIntoView tries WebDriver Actions + execute/async
+        // first, which can stall for 60s on embedded WebDriver before falling back to DOM
+        // Element.scrollIntoView anyway.
+        browser.overwriteCommand('scrollIntoView', async function (_originalScrollIntoView, options = { block: 'center', inline: 'nearest' }) {
+          await browser.execute((element, scrollOptions) => {
+            element.scrollIntoView(scrollOptions)
+          }, this, options)
+        }, true)
       }
       return result
     })

@@ -389,7 +389,10 @@ export async function unifiedWidths(theme) {
   await click('.settings-back-button')
   await click('nav[aria-label="Workspace sections"] button*=Sessions')
   await tab('Note')
-  for (const width of [1280, 1024, 768, 360, 320]) {
+  const widths = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+    ? [1280, 1024, 768, 360, 320]
+    : theme === 'light' ? [1280, 320] : [320]
+  for (const width of widths) {
     await resize(width, 860)
     await capture(`uc3-note-${width}-${theme}`, ['.document-actions .copy-controls .action-button'])
     if (width === 320) {

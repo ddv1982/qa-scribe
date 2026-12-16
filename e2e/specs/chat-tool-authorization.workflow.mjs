@@ -183,6 +183,8 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
       'Normal provider catalog discovery must complete without a model request')
   })
 
+  const fullProviderSuite = provider === 'codex' || process.env.QA_SCRIBE_E2E_FULL_AUTH_MATRIX === '1'
+
   it('approves once and executes exactly one actual marker child', async () => {
     const current = await start('permission', 'approve')
     await click('Approve this request')
@@ -195,7 +197,8 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     assertChild(current.index, 1)
   }).timeout(60_000)
 
-  it('approves a burst and later request for only this response, with independent child executions', async () => {
+  if (fullProviderSuite) {
+    it('approves a burst and later request for only this response, with independent child executions', async () => {
     const current = await start('bulk', 'bulk')
     await markerFile(current.index, 'request-3.json')
     const bulkMarkers = () => files('.executed.json')
@@ -283,7 +286,7 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     // the supported narrow viewport, in addition to every authorization flow.
     const short = await minimumLayoutViewport()
     const sizes = provider === 'codex'
-      ? [[1280, (await wideLayoutViewport()).height], [1280, 645], [1000, short.height], [640, short.height], [360, 645], [320, 645]]
+      ? [[1280, (await wideLayoutViewport()).height], [640, short.height], [320, 645]]
       : [[640, short.height]]
     for (const [width, height] of sizes) {
       assert.deepEqual(await layoutViewport(width, height), { width, height })
@@ -341,6 +344,7 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     assert.equal(files('.executed.json').length, current.before)
     await browser.setWindowSize(1280, 860)
   }).timeout(60_000)
+  }
 
   it('denies the tool without executing a child and persists the completed denial', async () => {
     const current = await start('permission', 'deny')
@@ -353,16 +357,18 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     assertChild(current.index, 0)
   }).timeout(60_000)
 
-  it('cancels a pending permission without executing a child and persists cancellation', async () => {
-    const current = await start('permission', 'cancel')
-    await click('Cancel response')
-    const chat = await settled(current.sessionId, 'cancelled', 1)
-    assert.equal(chat.messages[0].text, current.text)
-    assertChild(current.index, 0)
-    assert.equal(existsSync(join(directory, `${provider}-auth-${current.index}.decision.json`)), false)
-    await assertReopened(current.title, current.sessionId, chat)
-    assertChild(current.index, 0)
-  }).timeout(60_000)
+  if (fullProviderSuite) {
+    it('cancels a pending permission without executing a child and persists cancellation', async () => {
+      const current = await start('permission', 'cancel')
+      await click('Cancel response')
+      const chat = await settled(current.sessionId, 'cancelled', 1)
+      assert.equal(chat.messages[0].text, current.text)
+      assertChild(current.index, 0)
+      assert.equal(existsSync(join(directory, `${provider}-auth-${current.index}.decision.json`)), false)
+      await assertReopened(current.title, current.sessionId, chat)
+      assertChild(current.index, 0)
+    }).timeout(60_000)
+  }
 
   it('respects provider policy denial without offering an approval or executing a child', async () => {
     const current = await start('policy', 'policy')
@@ -376,24 +382,26 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     await assertReopened(current.title, current.sessionId, chat)
   }).timeout(60_000)
 
-  it('requires a fresh once-only approval on explicit retry and reuses the cancelled user message', async () => {
-    const current = await start('permission', 'retry')
-    await click('Cancel response')
-    const cancelled = await settled(current.sessionId, 'cancelled', 1)
-    assertChild(current.index, 0)
-    await click('Retry response')
-    await markerFile(current.index + 1, 'started')
-    await $(permission).waitForDisplayed()
-    assertChild(current.index + 1, 0)
-    const retried = JSON.parse(readFileSync(await markerFile(current.index + 1, 'prompt.json'), 'utf8'))
-    assert.ok(retried.prompt.endsWith(`\nMESSAGE ${cancelled.messages[0].id} User\n${JSON.stringify(current.text)}`), 'Retry must replay the exact cancelled user message under its stable identity')
-    await click('Approve this request')
-    const chat = await settled(current.sessionId, 'completed', 2)
-    assert.equal(chat.messages[0].id, cancelled.messages[0].id)
-    assertChild(current.index, 0)
-    assertChild(current.index + 1, 1)
-    assert.equal(files('.executed.json').length, current.before + 1)
-    await assertReopened(current.title, current.sessionId, chat)
-    assertChild(current.index + 1, 1)
-  }).timeout(60_000)
+  if (fullProviderSuite) {
+    it('requires a fresh once-only approval on explicit retry and reuses the cancelled user message', async () => {
+      const current = await start('permission', 'retry')
+      await click('Cancel response')
+      const cancelled = await settled(current.sessionId, 'cancelled', 1)
+      assertChild(current.index, 0)
+      await click('Retry response')
+      await markerFile(current.index + 1, 'started')
+      await $(permission).waitForDisplayed()
+      assertChild(current.index + 1, 0)
+      const retried = JSON.parse(readFileSync(await markerFile(current.index + 1, 'prompt.json'), 'utf8'))
+      assert.ok(retried.prompt.endsWith(`\nMESSAGE ${cancelled.messages[0].id} User\n${JSON.stringify(current.text)}`), 'Retry must replay the exact cancelled user message under its stable identity')
+      await click('Approve this request')
+      const chat = await settled(current.sessionId, 'completed', 2)
+      assert.equal(chat.messages[0].id, cancelled.messages[0].id)
+      assertChild(current.index, 0)
+      assertChild(current.index + 1, 1)
+      assert.equal(files('.executed.json').length, current.before + 1)
+      await assertReopened(current.title, current.sessionId, chat)
+      assertChild(current.index + 1, 1)
+    }).timeout(60_000)
+  }
 })

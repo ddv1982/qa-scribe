@@ -185,13 +185,16 @@ describe('Unified creation composer in the built native application', () => {
     await click('button=Discard draft')
   })
   it('fits the composer in both themes across the approved native CSS widths', async () => {
-    for (const theme of ['light', 'dark']) {
+    const layoutMatrix = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+      ? [['light', [1280, 1024, 768, 360, 320]], ['dark', [1280, 1024, 768, 360, 320]]]
+      : [['light', [1280, 320]], ['dark', [320]]]
+    for (const [theme, widths] of layoutMatrix) {
       await click('button=Settings')
       await click(`button=${theme === 'light' ? 'Light' : 'Dark'}`)
       await click('button=Back')
       await tab('Findings')
       await create('finding')
-      for (const width of [1280, 1024, 768, 360, 320]) {
+      for (const width of widths) {
         const viewport = await resize(width)
         const geometry = await browser.execute(() => ({ width: innerWidth, pageWidth: Math.max(document.body.scrollWidth, document.documentElement.scrollWidth),
           controls: Array.from(document.querySelectorAll('.creation-composer button'), node => { const box = node.getBoundingClientRect(); return { label: node.textContent.trim(), left: box.left, right: box.right } }) }))
