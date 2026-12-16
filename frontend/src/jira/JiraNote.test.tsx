@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { commands, type JiraStory } from '../bindings'
+import { formatRecordForClipboard } from '../editor/clipboardExport'
 import { sessionFixture } from '../test/fixtures'
 import { jiraTitle } from './requirements'
 import { jiraNote, jiraNoteHtml, sourceInfo } from './note'
@@ -38,9 +39,14 @@ it('uses current criteria, omits unapproved claims and keeps the original eviden
   fireEvent.click(screen.getAllByText('SHOP-419 · description')[0])
   expect(open).toHaveBeenCalledWith('https://shop.atlassian.net/browse/SHOP-419')
   expect(sourceInfo(story, 'Confluence/42').url).toBe('https://shop.atlassian.net/wiki/pages/viewpage.action?pageId=42')
-  expect(jiraNoteHtml(note)).toContain('?focusedCommentId=23')
-  expect(jiraNoteHtml(note)).toContain('Keep my wording &lt;script&gt;')
-  expect(jiraNoteHtml(note)).not.toContain('Not approved')
+  const clipboard = formatRecordForClipboard({ title: session.title, bodyHtml: jiraNoteHtml(note) })
+  expect(clipboard.html).toContain('Keep my wording &lt;script&gt;')
+  for (const body of [clipboard.html, clipboard.plain]) {
+    expect(body).toContain('“reject old links”')
+    expect(body).toContain('“Notification?”')
+    expect(body).toContain('?focusedCommentId=23')
+    expect(body).not.toContain('Not approved')
+  }
 })
 
 it('renames untouched titles and preserves custom titles on import and refresh', () => {

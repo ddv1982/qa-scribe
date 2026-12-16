@@ -63,7 +63,7 @@ export function jiraNoteHtml({ story, sections }: Note) {
   for (const section of sections) {
     blocks.push('<h3>' + section.title + '</h3>')
     for (const line of section.lines) {
-      const source = line.evidence ? ' · ' + link(line.evidence.source) : ''
+      const source = line.evidence ? ' · “' + escapeHtml(line.evidence.quote) + '” · ' + link(line.evidence.source) : ''
       blocks.push('<p>' + escapeHtml([line.id, line.text].filter(Boolean).join(' ')) + source + '</p>')
     }
   }
