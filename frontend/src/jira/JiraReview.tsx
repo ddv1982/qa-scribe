@@ -6,7 +6,7 @@ import { ActionButton } from '../components/ActionButton'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { formatError } from '../ui/format'
-import { applyReview, jiraReference, ready, reviewRows, type JiraIntent, type ReviewRow } from './requirements'
+import { applyReview, jiraIntent, jiraReference, ready, reviewRows, type JiraIntent, type ReviewRow } from './requirements'
 import './jira.css'
 
 const kinds: Record<JiraPointKind, string> = {
@@ -38,7 +38,7 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
   const provider = settings?.selectedAiProvider
   const unavailable = !settings?.generationReadSources?.includes('jira') ? 'Enable Jira issues under Settings → Generate may read, then save Settings.'
     : provider === 'copilot_cli' ? 'Choose Claude Code or Codex in Settings to read Jira. Copilot can generate from approved requirements.' : null
-  const normalized = jiraReference(reference)
+  const normalized = jiraIntent(reference, 'import')?.reference || null
   const differentStory = !!prior && !!normalized && normalized !== prior.story.url && normalized !== prior.story.key
   const target = differentStory ? null : prior?.story.url ?? normalized
   const selected = rows.filter(row => row.action === 'keep' || row.action === 'use').length
@@ -123,7 +123,8 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         <StoryContext story={story} />
         <ActionButton variant="quiet" disabled={!!busy} onClick={() => { setStory(null); setError(null) }}>Change import options</ActionButton>
       </> : <>
-        <Field label="Jira issue key or link"><input value={reference} disabled={!!busy || !!prior} onChange={event => setReference(event.target.value)} placeholder="SHOP-412 or https://…atlassian.net/browse/SHOP-412" /></Field>
+        <Field label="Jira issue key or link"><input value={reference} disabled={!!busy || !!prior} onChange={event => { setReference(event.target.value); setError(null) }} placeholder="SHOP-412 or https://…atlassian.net/browse/SHOP-412" /></Field>
+        {normalized && !jiraReference(reference) ? <p className="field-description">Using {normalized}</p> : null}
         {reference && !normalized ? <p className="field-error" role="alert">Use one issue key or an HTTPS Jira Cloud browse link.</p> : null}
         {differentStory ? <p className="field-error" role="alert">This Session is linked to {prior?.story.key}. Start a new Session for another story.</p> : null}
         <Field label="Testing focus (optional)"><textarea value={focus} maxLength={1000} disabled={!!busy} rows={2} placeholder="Focus on negative cases and boundary values" onChange={event => setFocus(event.target.value)} /></Field>

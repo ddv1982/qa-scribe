@@ -5,8 +5,10 @@ export type JiraIntent = { reference: string; focus: string }
 
 export function jiraReference(input: string): string | null {
   const value = input.trim()
+  if (/\s/.test(value)) return null
   const key = /^[a-z][a-z0-9_]*-[1-9]\d*$/i
   if (key.test(value) && value.length <= 64) return value.toUpperCase()
+  if (!/^https:\/\//i.test(value)) return null
   try {
     const url = new URL(value)
     const issue = /^\/browse\/([^/]+)\/?$/.exec(url.pathname)?.[1]
@@ -17,24 +19,29 @@ export function jiraReference(input: string): string | null {
   return null
 }
 
-/** Only an explicit test/import request, a bare reference or /jira starts a review. */
-export function jiraIntent(input: string): JiraIntent | null {
+/** Chat needs an explicit request or direct reference. The import dialog already has that intent. */
+export function jiraIntent(input: string, mode: 'chat' | 'import' = 'chat'): JiraIntent | null {
   const text = input.trim()
   const direct = jiraReference(text)
-  if (direct && /^AC-\d+$/i.test(direct)) return null
+  if (mode === 'chat' && direct && /^AC-\d+$/i.test(direct)) return null
   if (direct) return { reference: direct, focus: '' }
   const slash = /^\/jira(?:\s|$)/i.test(text)
-  if (!slash && !/\b(test|testing|verify|validate|import|extract|prepare|testcases?|test cases?|requirements|acceptance criteria)\b/i.test(text)) return null
+  if (mode === 'chat' && !slash && !/\b(test|testing|verify|validate|import|extract|prepare|testcases?|test cases?|requirements|acceptance criteria)\b/i.test(text)) return null
   const refs = new Map<string, string>()
   for (const token of text.split(/\s+/)) {
     const reference = jiraReference(token.replace(/^[<([]+|[>),.!?;:\]]+$/g, ''))
-    if (reference && (slash || !/^AC-\d+$/i.test(reference))) refs.set(reference, token)
+    if (reference && (mode === 'import' || slash || !/^AC-\d+$/i.test(reference))) refs.set(reference, token)
   }
   if (!refs.size && !slash) return null
   const reference = refs.size === 1 ? [...refs.keys()][0] : ''
   const phrase = text.replace(/^\/jira\s*/i, '')
   const token = refs.get(reference)
-  const focus = token ? phrase.replace(token, '').replace(/^(?:I (?:want|need) to |please )?(?:test|verify|validate|import|extract|prepare)(?: (?:the |a |this )?(?:Jira )?(?:story|issue|test cases|requirements))?(?: for)?\s*/i, '').trim() : phrase
+  if (!token) return { reference, focus: phrase }
+  const focus = phrase.replace(token, '')
+    .replace(/^(?:I (?:want|need) to |(?:can|could) you )?(?:please )?(?:generate test ?cases?|test|verify|validate|import|extract|prepare)\b\s*/i, '')
+    .replace(/^(?:the |a |this )?(?:Jira )?(?:(?:user ?)?story|issue|ticket|test cases|requirements)\b\s*/i, '')
+    .replace(/^(?:for\b)?\s*:?\s*/i, '')
+    .trim()
   return { reference, focus }
 }
 

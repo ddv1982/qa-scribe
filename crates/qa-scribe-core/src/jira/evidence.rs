@@ -58,9 +58,20 @@ fn sites(calls: &[Read]) -> BTreeMap<String, String> {
         .flat_map(|r| r.result.as_array().into_iter().flatten())
         .filter_map(|r| {
             let url = r["url"].as_str()?.trim_end_matches('/');
-            let id = r["id"].as_str()?;
+            let id = r.get("cloudId").or_else(|| r.get("id"))?.as_str()?;
             let canonical = super::reference(&format!("{url}/browse/QA-1")).ok()?.site?;
-            if id.is_empty() || canonical != url {
+            if id.trim().is_empty() || canonical != url {
+                return None;
+            }
+            if let Some(products) = r.get("products")
+                && !products.as_array()?.iter().any(|product| {
+                    product["id"] == "jira"
+                        && matches!(
+                            product["access"].as_str(),
+                            Some("read" | "read-only" | "read-write")
+                        )
+                })
+            {
                 return None;
             }
             if r["scopes"].as_array().is_some_and(|s| {
@@ -103,22 +114,21 @@ impl Evidence {
     ) -> Result<Self, String> {
         let events = reads(output);
         let sites = sites(&events);
+        if sites.is_empty() {
+            return Err("The connector returned no verifiable Jira sites. Check Atlassian sign-in and Jira read access for the selected provider.".into());
+        }
         let site = match &target.site {
             Some(url) => url,
             None if sites.len() == 1 => sites.keys().next().unwrap(),
-            None if sites.len() > 1 => {
+            None => {
                 return Err(
                     "Several Jira sites are connected. Paste the full Jira browse link.".into(),
                 );
             }
-            _ => return Err(
-                "No Jira site could be verified. Check your Atlassian connection and issue access."
-                    .into(),
-            ),
         };
         let id = sites
             .get(site)
-            .ok_or("The linked Jira site is unavailable to this provider.")?;
+            .ok_or("The connected Jira sites do not match this link. Check the link or the Atlassian account used by your provider.")?;
         let calls: Vec<_> = events
             .iter()
             .filter(|r| r.args["cloudId"] == *id || r.args["cloudId"] == *site)

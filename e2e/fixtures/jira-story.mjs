@@ -32,7 +32,9 @@ export async function jiraStoryFixture(args) {
     assert.equal(enabled, true)
     assert.ok(args.some(arg => arg.endsWith('enabled_tools=["getAccessibleAtlassianResources","getJiraIssue","listJiraIssueComments"]')))
     assert.match(prompt, /SHOP-412/)
-    read('getAccessibleAtlassianResources', {}, [{ id: cloudId, url }])
+    read('getAccessibleAtlassianResources', {}, {
+      data: { resources: [{ cloudId, url, products: [{ id: 'jira', access: 'read-write' }] }] },
+    })
     const refreshed = existsSync(flag)
     read('getJiraIssue', { cloudId, issueIdOrKey: key }, {
       key, fields: { summary: 'Reset a password', description: refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.' },

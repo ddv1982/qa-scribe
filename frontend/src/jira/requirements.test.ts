@@ -10,11 +10,24 @@ function story(...points: Partial<JiraPoint>[]): JiraStory {
 }
 
 describe('Jira recognition', () => {
+  it('counts AC project keys in the import dialog while keeping criteria in chat', () => {
+    expect(jiraIntent('Story for review: AC-123', 'import')?.reference).toBe('AC-123')
+    expect(jiraIntent('Compare SHOP-412 and AC-123', 'import')?.reference).toBe('')
+    expect(jiraIntent('Test AC-123')).toBeNull()
+  })
+
+  it.each(['SHOP-412', 'https://shop.atlassian.net/browse/SHOP-412'])('recognizes a story request with %s', reference => {
+    expect(jiraIntent('I want to test this user story: ' + reference + '. Focus on retries.'))
+      .toEqual({ reference, focus: 'Focus on retries.' })
+    expect(jiraIntent('Please generate test cases for ' + reference)).toEqual({ reference, focus: '' })
+  })
+
   it('accepts a single key, browse URL or testing request and preserves the testing focus', () => {
     expect(jiraIntent('I want to test shop-412. Focus on retries.')).toEqual({ reference: 'SHOP-412', focus: 'Focus on retries.' })
     expect(jiraIntent('/jira APP-1')?.reference).toBe('APP-1')
     expect(jiraIntent('https://shop.atlassian.net/browse/SHOP-412?src=email')?.reference).toBe(story().url)
     expect(jiraIntent('test SHOP-1 and SHOP-2')?.reference).toBe('')
+    expect(jiraIntent(story().url + '?src=mail and test SHOP-2')?.reference).toBe('')
     expect(jiraIntent('What was said about SHOP-412?')).toBeNull()
     expect(jiraReference('https://shop.atlassian.net.example.org/browse/SHOP-412')).toBeNull()
     expect(jiraReference('https://admin@shop.atlassian.net/browse/SHOP-412')).toBeNull()

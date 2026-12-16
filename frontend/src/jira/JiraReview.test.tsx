@@ -28,6 +28,17 @@ it('does not send an issue to a disabled or unsupported provider', () => {
   expect(request).not.toHaveBeenCalled()
 })
 
+it.each(['SHOP-412', 'https://shop.atlassian.net/browse/SHOP-412'])('sends only the single reference from text containing %s to Claude Code', async reference => {
+  const request = vi.spyOn(commands, 'readJiraStory').mockRejectedValue('Stopped')
+  const ui = setup(settingsFixture({ selectedAiProvider: 'claude_code', generationReadSources: ['jira'] }))
+  const input = screen.getByRole('textbox', { name: 'Jira issue key or link' })
+  fireEvent.change(input, { target: { value: 'Compare SHOP-412 and SHOP-413' } })
+  expect(ui.read).toBeDisabled()
+  fireEvent.change(input, { target: { value: 'Story for review: ' + reference } })
+  fireEvent.click(ui.read)
+  await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ reference, focus: 'timeouts' }), expect.anything()))
+})
+
 it('preserves the sheet on connector failure', async () => {
   vi.spyOn(commands, 'readJiraStory').mockRejectedValue({ kind: 'validation', message: 'Sign in again.' })
   const ui = setup()

@@ -8,6 +8,26 @@ pub(super) struct Read {
     pub result: Value,
 }
 
+// Atlassian can wrap the tool payload in a data envelope. Only unwrap
+// known tool shapes after correlating the result with its original call.
+fn payload(tool: &str, block: &Value) -> Option<Value> {
+    let mut result = unpack(block)?;
+    if result["isError"] == true || result["is_error"] == true || !result["error"].is_null() {
+        return None;
+    }
+    let Some(data) = result.get_mut("data") else {
+        return Some(result);
+    };
+    let inner = match tool {
+        "getAccessibleAtlassianResources" => data.get_mut("resources")?,
+        "getJiraIssue" if data.get("issue").is_some() => &mut data["issue"],
+        "getConfluenceContent" if data.get("page").is_some() => &mut data["page"],
+        "getJiraIssue" | "listJiraIssueComments" | "getConfluenceContent" => data,
+        _ => return None,
+    };
+    Some(inner.take())
+}
+
 fn unpack(result: &Value) -> Option<Value> {
     if result["isError"] == true || result["is_error"] == true {
         return None;
@@ -39,10 +59,11 @@ pub(super) fn reads(output: &ProviderGenerationOutput) -> Vec<Read> {
             && i["server"] == crate::ai::codex_read_sources::CODEX_ATLASSIAN_SERVER
             && i["status"] == "completed"
             && i["error"].is_null()
-            && let Some(result) = unpack(&i["result"])
+            && let Some(tool) = i["tool"].as_str()
+            && let Some(result) = payload(tool, &i["result"])
         {
             calls.push(Read {
-                tool: i["tool"].as_str().unwrap_or_default().into(),
+                tool: tool.into(),
                 args: i["arguments"].clone(),
                 result,
             });
@@ -68,7 +89,7 @@ pub(super) fn reads(output: &ProviderGenerationOutput) -> Vec<Read> {
                 && block["is_error"] != true
                 && let Some(id) = block["tool_use_id"].as_str()
                 && let Some((tool, args)) = pending.remove(id)
-                && let Some(result) = unpack(block)
+                && let Some(result) = payload(&tool, block)
             {
                 calls.push(Read { tool, args, result });
             }

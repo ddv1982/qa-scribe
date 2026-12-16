@@ -203,6 +203,14 @@ describe('slash menu', () => {
   })
 })
 
+it.each(['SHOP-412', 'https://shop.atlassian.net/browse/SHOP-412'])('opens review for a standalone %s pasted into an empty Note', async reference => {
+  const onJira = vi.fn()
+  render(<RichTextEditor value={richEditorDocumentFromHtml('<p></p>')} onJira={onJira} />)
+  const editor = await screen.findByRole('textbox', { name: 'Note body' })
+  fireEvent.paste(editor, { clipboardData: { files: [], getData: (type: string) => type === 'text/plain' ? reference : '' } })
+  expect(onJira).toHaveBeenCalledWith({ reference, focus: '' })
+})
+
 it('opens Jira review on /jira and leaves the rest of the Note intact', async () => {
   const onJira = vi.fn()
   render(<RichTextEditor editorId="editor-one" value={richEditorDocumentFromHtml('<p>Keep this</p><p></p>')} onJira={onJira} />)

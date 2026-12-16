@@ -82,7 +82,7 @@ export function RichTextEditor({
         handlePaste(view, event) {
           if (!jiraRef.current || !view.editable || view.state.doc.textContent.trim() || event.clipboardData?.files.length) return false
           const reference = jiraReference(event.clipboardData?.getData('text/plain') ?? '')
-          if (!reference?.startsWith('https://')) return false
+          if (!reference || /^AC-\d+$/.test(reference)) return false
           jiraRef.current({ reference, focus: '' })
           return true
         },
