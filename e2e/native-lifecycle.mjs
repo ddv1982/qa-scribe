@@ -60,7 +60,8 @@ export default class NativeLifecycle extends TauriService {
     super(options, ...args)
     this.lifecycleDirectory = options.logDir
     this.singleWindow = options.singleWindow === true
-    this.captureScreenshots = options.captureScreenshots ?? process.env.QA_SCRIBE_E2E_SCREENSHOTS === '1'
+    this.captureScreenshots = options.captureScreenshots
+      ?? (process.env.QA_SCRIBE_E2E_SCREENSHOTS === '1' || process.env.QA_SCRIBE_E2E_SPEC === 'readme-screenshots.mjs')
     this.commandTimings = new Map()
   }
   async before(capabilities, specs, browser) {

@@ -285,8 +285,12 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     // matrix once; still prove each provider's actual arguments and actions fit
     // the supported narrow viewport, in addition to every authorization flow.
     const short = await minimumLayoutViewport()
+    const fullViewportSweep = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+      || process.env.QA_SCRIBE_E2E_FULL_AUTH_MATRIX === '1'
     const sizes = provider === 'codex'
-      ? [[1280, (await wideLayoutViewport()).height], [640, short.height], [320, 645]]
+      ? fullViewportSweep
+        ? [[1280, (await wideLayoutViewport()).height], [1280, 645], [1000, short.height], [640, short.height], [360, 645], [320, 645]]
+        : [[1280, (await wideLayoutViewport()).height], [640, short.height], [320, 645]]
       : [[640, short.height]]
     for (const [width, height] of sizes) {
       assert.deepEqual(await layoutViewport(width, height), { width, height })

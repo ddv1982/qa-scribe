@@ -346,7 +346,10 @@ describe('Native UI polish before/after evidence', () => {
   it('keeps laptop actions visible and narrow actions reachable without losing edits', async function () {
     await tab('Note')
     if (await $('.ask-ai-panel:not([hidden]) [aria-label="Close Ask AI"]').isDisplayed()) await click('.ask-ai-panel:not([hidden]) button[aria-label="Close Ask AI"]')
-    for (const [width, height, theme, stage] of [[1280, 720, 'dark', 'note-dark-laptop'], [1024, 768, 'light', 'note-1024']]) {
+    const laptopMatrix = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+      ? [[1280, 720, 'dark', 'note-dark-laptop'], [1280, 720, 'light', 'note-light-laptop'], [1024, 768, 'light', 'note-1024']]
+      : [[1280, 720, 'dark', 'note-dark-laptop'], [1024, 768, 'light', 'note-1024']]
+    for (const [width, height, theme, stage] of laptopMatrix) {
       await laptopResize(width, height)
       await themeSettings(theme)
       await back()
