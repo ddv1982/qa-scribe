@@ -277,7 +277,7 @@ fn record_images_and_prepared_intent_save_atomically_and_never_attach_to_notes()
         .unwrap();
     let bytes = std::fs::read(dir.join(&attachment.relative_path)).unwrap();
     use sha2::{Digest, Sha256};
-    assert_eq!(format!("{:x}", Sha256::digest(&bytes)), attachment.sha256);
+    assert_eq!(hex::encode(Sha256::digest(&bytes)), attachment.sha256);
     assert!(
         service
             .list_chat_history(ChatHistoryScope::Record {

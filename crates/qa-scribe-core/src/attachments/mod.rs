@@ -366,8 +366,7 @@ fn read_attachment_stream(reader: impl Read) -> Result<Vec<u8>> {
 }
 
 pub(crate) fn hex_sha256(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    hex::encode(Sha256::digest(bytes))
 }
 
 pub(crate) fn safe_filename(filename: &str) -> String {

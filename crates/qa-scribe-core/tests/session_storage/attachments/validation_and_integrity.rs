@@ -212,7 +212,7 @@ fn attachment_file_bytes_size_fixture(
         .expect("managed attachment directory should be created");
     let bytes = vec![0x5a; actual_size];
     fs::write(temp_dir.join(&relative_path), &bytes).expect("attachment file should write");
-    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    let sha256 = hex::encode(Sha256::digest(&bytes));
     let attachment = service
         .create_attachment(qa_scribe_core::domain::AttachmentDraft {
             session_id: session.id,

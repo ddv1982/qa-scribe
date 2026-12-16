@@ -47,7 +47,7 @@ fn snapshot(connection: &Connection, columns: &[(String, Vec<String>)]) -> Vec<V
 fn genuine_schema18_upgrade_preserves_every_original_cell_and_reopens_twice() {
     let bytes = include_bytes!("../fixtures/ask-ai-schema18/v18.sqlite");
     assert_eq!(
-        format!("{:x}", Sha256::digest(bytes)),
+        hex::encode(Sha256::digest(bytes)),
         "3f68b6b35dd720c719e9d7a959a2ce5c518155b1aaf72009ff3fd05ab4f38ae0"
     );
     let dir = std::env::temp_dir().join(format!("qa-scribe-v18-{}", uuid::Uuid::new_v4()));

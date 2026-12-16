@@ -42,7 +42,7 @@ impl RecordWriteGuard {
             serde_json::to_vec(&(table, session_id, id, fields)).expect("serializable record base");
         Self {
             session_id: session_id.into(),
-            expected_stored_base: format!("{:x}", Sha256::digest(bytes)),
+            expected_stored_base: hex::encode(Sha256::digest(bytes)),
             origin: RecordWriteOrigin::Editor,
         }
     }

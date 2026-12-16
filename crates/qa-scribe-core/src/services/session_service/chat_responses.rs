@@ -11,10 +11,9 @@ impl SessionService {
 pub(super) fn note_fingerprint(connection: &Connection, session_id: &str) -> Result<String> {
     use sha2::{Digest, Sha256};
     let note = super::entries::note_entry(connection, session_id)?;
-    Ok(format!(
-        "{:x}",
-        Sha256::digest(note.map(|entry| entry.body).unwrap_or_default().as_bytes())
-    ))
+    Ok(hex::encode(Sha256::digest(
+        note.map(|entry| entry.body).unwrap_or_default().as_bytes(),
+    )))
 }
 pub(super) fn contract(connection: &Connection, id: &str) -> Result<Option<ChatResponseContract>> {
     let raw: Option<String> = connection

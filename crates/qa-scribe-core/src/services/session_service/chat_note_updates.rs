@@ -84,19 +84,18 @@ impl SessionService {
 pub(super) fn content_fingerprint(note: Option<&Entry>) -> String {
     let content = note.map(|note| (&note.id, &note.body, &note.body_json, &note.body_format));
     format!(
-        "document:{:x}",
-        Sha256::digest(serde_json::json!(content).to_string().as_bytes())
+        "document:{}",
+        hex::encode(Sha256::digest(
+            serde_json::json!(content).to_string().as_bytes()
+        ))
     )
 }
 
 fn revision_fingerprint(note: &Entry) -> String {
     let content = content_fingerprint(Some(note));
-    format!(
-        "{:x}",
-        Sha256::digest(
-            serde_json::json!([content, note.updated_at])
-                .to_string()
-                .as_bytes()
-        )
-    )
+    hex::encode(Sha256::digest(
+        serde_json::json!([content, note.updated_at])
+            .to_string()
+            .as_bytes(),
+    ))
 }
