@@ -55,6 +55,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::creation::abort_creation_save,
             commands::files::copy_local_image_to_clipboard,
             commands::jira::read_jira_story,
+            commands::jira::skip_jira_sources,
+            commands::jira::open_jira_source,
             commands::settings::get_settings,
             commands::settings::update_settings,
             commands::sessions::list_sessions,

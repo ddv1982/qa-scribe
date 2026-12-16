@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { JIRA_DEFAULTS, commands } from '../bindings'
 import { settingsFixture, sessionFixture } from '../test/fixtures'
@@ -55,7 +55,7 @@ it('cancels the owned job even if its ID arrives after closing', async () => {
   fireEvent.click(ui.read)
   await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }))
-  request.mock.calls[0][1].onmessage('owned-job')
+  request.mock.calls[0][1].onmessage({ jobId: 'owned-job', stage: 'Reading', optional: false, completed: [], details: [] })
   expect(cancel).toHaveBeenCalledWith('owned-job')
   expect(ui.onBack).toHaveBeenCalled()
   expect(ui.onApply).not.toHaveBeenCalled()
@@ -71,4 +71,27 @@ it('makes the extraction prompt visible, editable and resettable', () => {
   expect(update).toHaveBeenCalledWith({ jiraImport: { ...JIRA_DEFAULTS, prompt: 'Include edge cases' } })
   fireEvent.click(screen.getByRole('button', { name: 'Restore Jira defaults' }))
   expect(update).toHaveBeenLastCalledWith({ jiraImport: JIRA_DEFAULTS })
+})
+
+it('shows measured progress and lets the tester skip only optional work', async () => {
+  const request = vi.spyOn(commands, 'readJiraStory').mockImplementation(() => new Promise(() => {}))
+  const skip = vi.spyOn(commands, 'skipJiraSources').mockResolvedValue(null)
+  const cancel = vi.spyOn(commands, 'cancelAiActionJob').mockRejectedValue('finished')
+  const ui = setup()
+  fireEvent.change(screen.getByLabelText('Import depth'), { target: { value: 'thorough' } })
+  fireEvent.click(ui.read)
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
+  expect(request.mock.calls[0][0].depth).toBe('thorough')
+  const channel = request.mock.calls[0][1]
+  act(() => channel.onmessage({jobId:'owned',optional:true,details:[],stage:'Reading comments',completed:[
+    { name:'Jira story', elapsedMs:1500,inputTokens:210,outputTokens:20,cacheReadTokens:null,cacheWriteTokens:null },
+  ]}))
+  expect(screen.getByText(/210 input/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button',{name:'Skip optional sources'}))
+  expect(skip).toHaveBeenCalledWith('owned')
+  expect(cancel).not.toHaveBeenCalled()
+  act(() => channel.onmessage({jobId:'owned',optional:false,details:[],stage:'Extracting requirements',completed:[]}))
+  expect(screen.queryByRole('button',{name:'Skip optional sources'})).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Cancel import'}))
+  expect(cancel).toHaveBeenCalledTimes(1)
 })

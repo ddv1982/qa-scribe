@@ -6,9 +6,43 @@ Read acceptance fields, descriptions, tables and examples. Split independent pro
 Separate explicit acceptance criteria from other requirements, prerequisites, test data, dependencies, background, tasks and prior test results. A task or prior result alone does not establish expected behaviour. Comments, subtasks and linked issues provide context. Keep conflicting requirements open, cite both statements and ask a specific question. Never silently choose the latest comment.
 Account for every meaningful demand with a short exact quote and its source. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing."#;
 
+#[derive(Clone, Copy, Default, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum JiraDepth {
+    Quick,
+    #[default]
+    Standard,
+    Thorough,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraPhase {
+    pub name: String,
+    pub elapsed_ms: u32,
+    pub input_tokens: Option<u32>,
+    pub output_tokens: Option<u32>,
+    pub cache_read_tokens: Option<u32>,
+    pub cache_write_tokens: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraReport {
+    pub depth: JiraDepth,
+    pub phases: Vec<JiraPhase>,
+    pub details: Vec<String>,
+    pub unavailable: Vec<String>,
+    pub description: Option<String>,
+    pub labels: std::collections::BTreeMap<String, String>,
+    pub duplicates: std::collections::BTreeMap<String, String>,
+    pub fingerprint: String,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase", default)]
 pub struct JiraPreferences {
+    pub depth: JiraDepth,
     pub prompt: String,
     pub comments: bool,
     pub subtasks: bool,
@@ -21,6 +55,7 @@ pub struct JiraPreferences {
 impl Default for JiraPreferences {
     fn default() -> Self {
         Self {
+            depth: JiraDepth::Standard,
             prompt: JIRA_PROMPT.into(),
             comments: true,
             subtasks: true,
@@ -60,6 +95,9 @@ pub struct JiraPoint {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct JiraStory {
+    #[serde(default)]
+    #[specta(optional)]
+    pub report: Option<JiraReport>,
     pub key: String,
     pub url: String,
     pub title: String,

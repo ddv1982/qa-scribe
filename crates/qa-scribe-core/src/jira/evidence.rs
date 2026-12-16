@@ -1,12 +1,15 @@
 use super::{
     JiraRequest, Reference,
     events::{Read, reads},
+    lookup::{issue, key_matches},
 };
+use crate::domain::JiraReport;
 use crate::{ai::ProviderGenerationOutput, domain::JiraPreferences};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub struct Evidence {
+    pub report: JiraReport,
     pub(super) key: String,
     pub(super) url: String,
     pub(super) focus: String,
@@ -51,94 +54,43 @@ fn text(v: &Value) -> String {
     }
 }
 
-fn sites(calls: &[Read]) -> BTreeMap<String, String> {
-    calls
-        .iter()
-        .filter(|r| r.tool == "getAccessibleAtlassianResources")
-        .flat_map(|r| r.result.as_array().into_iter().flatten())
-        .filter_map(|r| {
-            let url = r["url"].as_str()?.trim_end_matches('/');
-            let id = r.get("cloudId").or_else(|| r.get("id"))?.as_str()?;
-            let canonical = super::reference(&format!("{url}/browse/QA-1")).ok()?.site?;
-            if id.trim().is_empty() || canonical != url {
-                return None;
-            }
-            if let Some(products) = r.get("products")
-                && !products.as_array()?.iter().any(|product| {
-                    product["id"] == "jira"
-                        && matches!(
-                            product["access"].as_str(),
-                            Some("read" | "read-only" | "read-write")
-                        )
-                })
-            {
-                return None;
-            }
-            if r["scopes"].as_array().is_some_and(|s| {
-                !s.is_empty()
-                    && !s
-                        .iter()
-                        .any(|v| v.as_str().is_some_and(|v| v.contains("jira")))
-            }) {
-                return None;
-            }
-            Some((url.to_string(), id.to_string()))
-        })
-        .collect()
-}
-
-fn key_matches(r: &Read, key: &str) -> bool {
-    r.args["issueIdOrKey"]
-        .as_str()
-        .is_some_and(|s| s.eq_ignore_ascii_case(key))
-}
-fn issue<'a>(calls: &[&'a Read], key: &str) -> Option<&'a Value> {
-    calls
-        .iter()
-        .rev()
-        .find(|r| {
-            r.tool == "getJiraIssue"
-                && key_matches(r, key)
-                && r.result["key"] == key
-                && r.result["fields"].is_object()
-        })
-        .map(|r| &r.result)
-}
-
 impl Evidence {
+    pub fn add_warning(&mut self, warning: &str) {
+        self.warnings.push(warning.into());
+    }
+
     pub fn collect(
         output: &ProviderGenerationOutput,
         target: &Reference,
         req: &JiraRequest,
         prefs: &JiraPreferences,
     ) -> Result<Self, String> {
-        let events = reads(output);
-        let sites = sites(&events);
-        if sites.is_empty() {
-            return Err("The connector returned no verifiable Jira sites. Check Atlassian sign-in and Jira read access for the selected provider.".into());
-        }
-        let site = match &target.site {
-            Some(url) => url,
-            None if sites.len() == 1 => sites.keys().next().unwrap(),
-            None => {
-                return Err(
-                    "Several Jira sites are connected. Paste the full Jira browse link.".into(),
-                );
-            }
-        };
-        let id = sites
-            .get(site)
-            .ok_or("The connected Jira sites do not match this link. Check the link or the Atlassian account used by your provider.")?;
-        let calls: Vec<_> = events
+        let lookup = super::Lookup::new(output, target, prefs)?;
+        Self::from_lookup(lookup, None, req, prefs)
+    }
+
+    pub fn from_lookup(
+        lookup: super::Lookup,
+        extra: Option<&ProviderGenerationOutput>,
+        req: &JiraRequest,
+        prefs: &JiraPreferences,
+    ) -> Result<Self, String> {
+        let key = &lookup.key;
+        let primary = &lookup.primary;
+        let site = &lookup.site;
+        let optional = extra.map(reads).unwrap_or_default();
+        let calls: Vec<_> = lookup
+            .events
             .iter()
-            .filter(|r| r.args["cloudId"] == *id || r.args["cloudId"] == *site)
+            .chain(&optional)
+            .filter(|r| r.args["cloudId"] == lookup.id || r.args["cloudId"] == *site)
             .collect();
-        let key = &target.key;
-        let primary = issue(&calls, key).ok_or(
-            "No successful Jira read matched this site and issue. Check access, sign-in and the issue key.",
-        )?;
         let fields = &primary["fields"];
         let mut e = Self {
+            report: JiraReport {
+                depth: prefs.depth,
+                ..Default::default()
+            },
             key: key.clone(),
             url: format!("{site}/browse/{key}"),
             focus: req.focus.trim().into(),
@@ -151,65 +103,85 @@ impl Evidence {
             return Err("The Jira response is missing a usable summary.".into());
         }
         e.add_fields(primary);
+        if let Some(description) = e.fragments.get(&format!("{key}/description")) {
+            let mut excerpt: String = description.chars().take(6000).collect();
+            if excerpt.len() < description.len() {
+                excerpt.push('…');
+            }
+            e.report.description = Some(excerpt);
+        }
         if prefs.comments {
-            e.add_comments(&calls, key);
+            e.add_comments(&calls, key, &fields["comment"], lookup.comment_limit);
         }
-        let mut related = BTreeSet::new();
-        if prefs.subtasks {
-            for child in fields["subtasks"].as_array().into_iter().flatten() {
-                if let Some(k) = child["key"].as_str() {
-                    related.insert(k);
-                }
-            }
-        }
-        if prefs.linked_issues {
-            if let Some(parent) = fields["parent"]["key"].as_str() {
-                related.insert(parent);
-            }
-            for link in fields["issuelinks"].as_array().into_iter().flatten() {
-                for dir in ["inwardIssue", "outwardIssue"] {
-                    if let Some(k) = link[dir]["key"].as_str() {
-                        related.insert(k);
-                    }
-                }
-            }
-        }
-        if related.len() > 8 {
-            e.warnings
-                .push("Only the first eight related issues were considered.".into())
-        }
-        for k in related.into_iter().take(8) {
-            if let Some(item) = issue(&calls, k) {
+        let mut related_read = 0;
+        for (index, (k, kind)) in lookup.related.iter().enumerate() {
+            if index >= lookup.issue_limit {
+                e.warnings.push(format!(
+                    "Skipped {} related issues at the import limit.",
+                    lookup.related.len() - index
+                ));
+                break;
+            } else if let Some(item) = issue(&calls, k) {
+                let title = text(&item["fields"]["summary"]);
+                e.report.labels.insert(
+                    k.clone(),
+                    format!("{kind} · {}", title.chars().take(140).collect::<String>()),
+                );
+                related_read += 1;
                 e.add_fields(item)
             } else {
+                e.report.unavailable.push(k.clone());
                 e.warnings.push(format!("{k} was not read."))
             }
         }
-        if prefs.confluence {
-            let raw = fields["description"].to_string();
-            let page_ids = raw
-                .split(&format!("{site}/wiki/"))
-                .skip(1)
-                .filter_map(|s| {
-                    let path = s.split(['"', ' ', '<', '>', '\n']).next()?;
-                    let (_, rest) = path.split_once("/pages/")?;
-                    rest.split(['/', '?', '#']).next()
-                })
-                .collect::<BTreeSet<_>>();
-            let mut found = false;
-            for r in calls.iter().filter(|r| r.tool == "getConfluenceContent") {
-                let page = text(&r.result["id"]);
-                if !page.is_empty()
-                    && page.bytes().all(|b| b.is_ascii_digit())
-                    && page_ids.contains(page.as_str())
-                {
-                    found |= e.add(format!("Confluence/{page}"), text(&r.result["body"]));
+        if !lookup.related.is_empty() {
+            e.report.details.push(format!(
+                "Related issues read · {related_read} of {}",
+                lookup.related.len()
+            ));
+        }
+        let mut pages_read = 0;
+        if prefs.confluence && lookup.pages.is_empty() {
+            e.report
+                .details
+                .push("Confluence skipped · no supported page links in the description".into());
+        }
+        for (index, page) in lookup.pages.iter().enumerate() {
+            let source = format!("Confluence/{page}");
+            if index >= lookup.page_limit {
+                e.warnings.push(format!(
+                    "Skipped {} Confluence pages at the import limit.",
+                    lookup.pages.len() - index
+                ));
+                break;
+            } else if let Some(r) = calls
+                .iter()
+                .find(|r| r.tool == "getConfluenceContent" && text(&r.result["id"]) == *page)
+            {
+                let title = text(&r.result["title"]);
+                if !title.is_empty() {
+                    e.report
+                        .labels
+                        .insert(source.clone(), title.chars().take(140).collect());
                 }
-            }
-            if !found {
+                if e.add(source.clone(), text(&r.result["body"])) {
+                    pages_read += 1;
+                } else {
+                    e.report.unavailable.push(source);
+                    e.warnings
+                        .push(format!("No usable text from Confluence page {page}."));
+                }
+            } else {
+                e.report.unavailable.push(source);
                 e.warnings
-                    .push("No referenced Confluence page could be verified.".into())
+                    .push(format!("Confluence page {page} was not read."));
             }
+        }
+        if !lookup.pages.is_empty() {
+            e.report.details.push(format!(
+                "Confluence pages read · {pages_read} of {}",
+                lookup.pages.len()
+            ));
         }
         for file in &req.attachments {
             if !fields["attachment"]
@@ -229,6 +201,12 @@ impl Evidence {
                 e.warnings.push(format!("Attachment not read: {name}"));
             }
         }
+        if !e.report.duplicates.is_empty() {
+            e.report.details.push(format!(
+                "Repeated passages sent once · {}",
+                e.report.duplicates.len()
+            ));
+        }
         if !e.fragments.keys().any(|k| !k.ends_with("/summary")) {
             return Err(
                 "Jira returned no requirement text. Check the description and acceptance fields."
@@ -242,6 +220,19 @@ impl Evidence {
         let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
         if value.is_empty() {
             return false;
+        }
+        if source.len() <= 260
+            && !source.ends_with("/summary")
+            && !self.fragments.contains_key(&source)
+            && !self.report.duplicates.contains_key(&source)
+            && self.report.duplicates.len() < 160
+            && let Some((original, _)) = self
+                .fragments
+                .iter()
+                .find(|(k, v)| !k.ends_with("/summary") && **v == value)
+        {
+            self.report.duplicates.insert(source, original.clone());
+            return true;
         }
         let left = 64_000usize.saturating_sub(self.fragments.values().map(String::len).sum());
         if value.len() > left || self.fragments.len() >= 160 || source.len() > 260 {
@@ -286,17 +277,19 @@ impl Evidence {
         }
     }
 
-    fn add_comments(&mut self, calls: &[&Read], key: &str) {
+    fn add_comments(&mut self, calls: &[&Read], key: &str, embedded: &Value, limit: usize) {
         let mut count = 0;
         let mut expected = None;
-        for r in calls
-            .iter()
-            .filter(|r| r.tool == "listJiraIssueComments" && key_matches(r, key))
-        {
-            expected = r.result["total"].as_u64().or(expected);
-            for comment in r.result["comments"]
+        for page in std::iter::once(embedded).chain(
+            calls
+                .iter()
+                .filter(|r| r.tool == "listJiraIssueComments" && key_matches(r, key))
+                .map(|r| &r.result),
+        ) {
+            expected = page["total"].as_u64().or(expected);
+            for comment in page["comments"]
                 .as_array()
-                .or_else(|| r.result.as_array())
+                .or_else(|| page.as_array())
                 .into_iter()
                 .flatten()
                 .take(100)
@@ -305,14 +298,16 @@ impl Evidence {
                 let source = format!("{key}/comment/{id}");
                 if !id.is_empty()
                     && !self.fragments.contains_key(&source)
-                    && count < 100
+                    && !self.report.duplicates.contains_key(&source)
+                    && count < limit
                     && self.add(source, text(&comment["body"]))
                 {
                     count += 1;
                 }
             }
         }
-        if expected != Some(count) {
+        self.report.details.push(format!("Comments read · {count}"));
+        if expected != Some(count as u64) {
             self.warnings.push(format!(
                 "Read {count} comments. The complete discussion could not be verified."
             ));

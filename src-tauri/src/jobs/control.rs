@@ -11,6 +11,7 @@ pub struct JobControl {
     cancel_requested: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
     finalization: Arc<Mutex<()>>,
+    optional_read: Arc<Mutex<Option<bool>>>,
 }
 
 impl JobControl {
@@ -18,12 +19,37 @@ impl JobControl {
         self.cancel_requested.load(Ordering::SeqCst)
     }
 
+    // Hold the same gate when skipping and when leaving the optional phase.
+    // A late click must never terminate the extraction process.
+    pub(crate) fn optional_read<T>(&self, read: impl FnOnce() -> T) -> Option<T> {
+        *self.optional_read.lock().ok()? = Some(false);
+        let result = read();
+        let skipped = self.optional_read.lock().ok()?.take()?;
+        (!skipped).then_some(result)
+    }
+
+    pub(crate) fn skip_optional_read(&self) -> Result<(), String> {
+        let mut phase = self
+            .optional_read
+            .lock()
+            .map_err(|_| "Jira read lock failed")?;
+        if phase.is_some() {
+            *phase = Some(true);
+            self.kill_registered_child()?;
+        }
+        Ok(())
+    }
+
     pub fn set_child(&self, mut child: Child) -> Result<(), String> {
+        let phase = self
+            .optional_read
+            .lock()
+            .map_err(|_| "Provider phase lock failed")?;
         let mut slot = self
             .child
             .lock()
             .map_err(|_| "Generation process lock was poisoned".to_string())?;
-        if self.is_cancelled() {
+        if self.is_cancelled() || *phase == Some(true) {
             crate::process_io::kill_child_group(&mut child);
         }
         *slot = Some(child);

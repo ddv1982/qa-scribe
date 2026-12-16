@@ -1,4 +1,4 @@
-import type { JiraPoint, JiraSnapshot, JiraStory } from '../bindings'
+import type { JiraPoint, JiraSnapshot, JiraStory, Session } from '../bindings'
 import { normalizeCriteria, parseCriteria } from '../testware/acceptanceCriteria'
 
 export type JiraIntent = { reference: string; focus: string }
@@ -142,4 +142,11 @@ export function applyReview(story: JiraStory, previous: JiraSnapshot | null, cri
   }
   const snapshot: JiraSnapshot = { story: { ...story, points }, bindings, needsReview, excluded: [...excluded, ...skipped], retired: [...retired] }
   return { snapshot, criteria: lines.map(line => `${line.id} ${line.text}`).join('\n') }
+}
+
+export function jiraTitle(session: Session, story: JiraStory) {
+  const format = (item: JiraStory) => Array.from(item.key + ' · ' + item.title.replace(/\s+/g, ' ').trim()).slice(0, 160).join('').trim()
+  const previous = session.jiraSnapshot?.story
+  if (previous ? session.title !== format(previous) : !/^Untitled session(?: \d+)?$/i.test(session.title)) return undefined
+  return format(story)
 }

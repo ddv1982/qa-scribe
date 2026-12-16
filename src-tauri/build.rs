@@ -12,6 +12,8 @@ fn main() {
         "abort_creation_save",
         "copy_local_image_to_clipboard",
         "read_jira_story",
+        "skip_jira_sources",
+        "open_jira_source",
         "get_settings",
         "update_settings",
         "list_sessions",

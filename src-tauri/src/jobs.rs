@@ -216,6 +216,12 @@ impl JobStore {
             .collect())
     }
 
+    pub(crate) fn skip_jira_sources(&self, job_id: &str) -> Result<(), JobStoreError> {
+        self.permission_control(job_id)?
+            .skip_optional_read()
+            .map_err(JobStoreError::internal)
+    }
+
     pub fn status(&self, job_id: &str) -> Result<GenerationJobStatus, JobStoreError> {
         self.inner
             .lock()
