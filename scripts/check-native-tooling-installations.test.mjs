@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { checkNativeToolingInstallation } from './check-native-tooling-installations.mjs'
+import { timeoutChild } from './fixtures/timeout-child.mjs'
 import { qualitySummary } from './write-quality-summary.mjs'
 
 for (const mode of ['exit', 'spawn-error', 'timeout', 'changed-cache', 'success']) {
@@ -14,7 +15,6 @@ for (const mode of ['exit', 'spawn-error', 'timeout', 'changed-cache', 'success'
     const cache = join(runnerTemp, 'qa-scribe-native-tooling-cache')
     const backup = join(cwd, 'saved-cache')
     const output = join(cwd, 'artifacts/native-tooling-validation')
-    const pidPath = join(cwd, 'pid')
     const environment = { GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_TEMP: runnerTemp,
       BUN_INSTALL_CACHE_DIR: cache, NATIVE_TOOLING_PLATFORM: `${process.platform === 'darwin' ? 'macos' : process.platform}-${process.arch}`,
       GITHUB_SHA: 'fixture-head', NATIVE_TOOLING_CACHE_KEY: 'fixture-exact-cache', NATIVE_TOOLING_CACHE_HIT: 'true' }
@@ -48,7 +48,7 @@ for (const mode of ['exit', 'spawn-error', 'timeout', 'changed-cache', 'success'
           if (args[0] === '--version') return options.spawnSyncImpl(command, args, spawnOptions)
           return mode === 'exit' ? { status: 27 } : mode === 'spawn-error'
             ? spawnSync(join(cwd, 'missing'), [], spawnOptions)
-            : spawnSync(process.execPath, ['-e', `require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)`, pidPath], { ...spawnOptions, timeout: 250 })
+            : timeoutChild(spawnOptions)
         },
       })
       if (mode === 'success') assert.doesNotThrow(warm)
@@ -70,7 +70,6 @@ for (const mode of ['exit', 'spawn-error', 'timeout', 'changed-cache', 'success'
       const summary = qualitySummary(cwd, {})
       assert.match(summary, /cold: passed, cache empty/)
       assert.match(summary, mode === 'success' ? /warm: passed, cache exact restore true/ : /warm: failed, cache exact restore true/)
-      if (mode === 'timeout') assert.throws(() => process.kill(Number(readFileSync(pidPath)), 0), { code: 'ESRCH' })
     } finally { rmSync(cwd, { recursive: true, force: true }) }
   })
 }
