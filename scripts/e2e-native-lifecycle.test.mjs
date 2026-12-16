@@ -102,3 +102,63 @@ test('opt-in screenshots skip routine saveScreenshot while preserving failure ca
   assert.equal(enabledBrowser.overwritten.has('saveScreenshot'), false)
   assert.equal(enabledBrowser.overwritten.get('scrollIntoView')?.isElement, true)
 })
+
+test('scrollIntoView override waits for late-mounting elements and retries stale references', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'pr82-lifecycle-scroll-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.mock.method(TauriService.prototype, 'before', async () => {})
+
+  let scrollOverride
+  const executed = []
+  let failNextWithStale = false
+  const browser = {
+    overwriteCommand(name, wrapper) {
+      if (name === 'scrollIntoView') scrollOverride = wrapper
+    },
+    async execute(fn, element, options) {
+      if (!element.elementId) {
+        throw new Error(`The element with selector "${element.selector}" you are trying to pass into the execute method wasn't found`)
+      }
+      if (failNextWithStale) {
+        failNextWithStale = false
+        throw new Error('stale element reference: element is not attached to the page document')
+      }
+      executed.push({ elementId: element.elementId, options })
+      fn({ scrollIntoView(received) { executed.at(-1).domOptions = received } }, options)
+    },
+  }
+
+  const service = new NativeLifecycle({ driverProvider: 'embedded', captureScreenshots: true, logDir: directory }, {}, {})
+  await service.before({}, [], browser)
+  assert.equal(typeof scrollOverride, 'function')
+
+  let waited = 0
+  const mountedElement = { elementId: 'el-mounted', selector: '.creation-composer .action-button--primary' }
+  const lateElement = {
+    elementId: undefined,
+    selector: '.creation-composer .action-button--primary',
+    parent: { async $(selector) { assert.equal(selector, '.creation-composer .action-button--primary'); return mountedElement } },
+    async waitForExist() { waited += 1 },
+  }
+  await scrollOverride.call(lateElement, () => {})
+  assert.equal(waited, 1)
+  assert.deepEqual(executed, [{
+    elementId: 'el-mounted',
+    options: { block: 'center', inline: 'nearest' },
+    domOptions: { block: 'center', inline: 'nearest' },
+  }])
+
+  failNextWithStale = true
+  const freshElement = { elementId: 'el-fresh', selector: '.stale-target' }
+  const staleElement = {
+    elementId: 'el-stale',
+    selector: '.stale-target',
+    parent: { async $(selector) { assert.equal(selector, '.stale-target'); return freshElement } },
+  }
+  await scrollOverride.call(staleElement, () => {}, true)
+  assert.deepEqual(executed[1], {
+    elementId: 'el-fresh',
+    options: { block: 'start', inline: 'nearest' },
+    domOptions: { block: 'start', inline: 'nearest' },
+  })
+})

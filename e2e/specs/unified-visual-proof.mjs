@@ -32,11 +32,21 @@ export async function click(selector) {
 export async function waitForSavedConversation() {
   await browser.waitUntil(async () => await $('.chat-status').getText() === 'Conversation saved')
 }
-const tab = label => click(`.session-workspace-tabs button*=${label}`)
+async function tab(label) {
+  await click(`.session-workspace-tabs button*=${label}`)
+  await browser.waitUntil(
+    async () => (await (await $('.session-workspace-tabs')).$(`button*=${label}`).getAttribute('aria-selected')) === 'true',
+    { timeout: 5_000, timeoutMsg: `Tab "${label}" did not become selected` },
+  )
+}
 const native = (command, args = {}) => browser.tauri.execute(({ core }, { command, args }) => core.invoke(command, args), { command, args })
 const receipts = []
 async function capture(name, selectors = []) {
-  if (selectors.length === 1) await $(selectors[0]).scrollIntoView()
+  if (selectors.length === 1) {
+    const target = await $(selectors[0])
+    await target.waitForExist()
+    await target.scrollIntoView()
+  }
   await browser.waitUntil(() => browser.execute(() => !document.querySelector('dialog[open]') || getComputedStyle(document.querySelector('dialog[open]')).opacity === '1'))
   const value = await browser.execute(selectors => ({
     viewport: { width: innerWidth, height: innerHeight }, theme: document.documentElement.dataset.theme,

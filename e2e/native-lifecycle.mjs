@@ -55,6 +55,28 @@ export async function saveFailureScreenshot(browser, filePath) {
   }
 }
 
+async function refetchElementForScroll(element, browser) {
+  if (element.index !== undefined && element.parent && typeof element.parent.$$ === 'function' && element.selector) {
+    const matches = await element.parent.$$(element.selector)
+    return matches[element.index] ?? element
+  }
+  if (element.parent && typeof element.parent.$ === 'function' && element.selector) {
+    return await element.parent.$(element.selector)
+  }
+  if (typeof browser.$ === 'function' && element.selector) {
+    return await browser.$(element.selector)
+  }
+  return element
+}
+
+async function resolveElementForScroll(element, browser) {
+  if (element.elementId) return element
+  if (typeof element.waitForExist === 'function') {
+    await element.waitForExist()
+  }
+  return refetchElementForScroll(element, browser)
+}
+
 export default class NativeLifecycle extends TauriService {
   constructor(options, ...args) {
     super(options, ...args)
@@ -76,11 +98,25 @@ export default class NativeLifecycle extends TauriService {
         }
         // WebdriverIO v9's default scrollIntoView tries WebDriver Actions + execute/async
         // first, which can stall for 60s on embedded WebDriver before falling back to DOM
-        // Element.scrollIntoView anyway.
+        // Element.scrollIntoView anyway. Preserve implicit-wait and stale-element refetch
+        // because overwriteCommand bypasses WDIO's built-in implicitWait wrapper.
         browser.overwriteCommand('scrollIntoView', async function (_originalScrollIntoView, options = { block: 'center', inline: 'nearest' }) {
-          await browser.execute((element, scrollOptions) => {
-            element.scrollIntoView(scrollOptions)
-          }, this, options)
+          const scrollOptions = options === true
+            ? { block: 'start', inline: 'nearest' }
+            : options === false
+              ? { block: 'end', inline: 'nearest' }
+              : options
+          const runScroll = (target) => browser.execute((element, opts) => {
+            element.scrollIntoView(opts)
+          }, target, scrollOptions)
+          const target = await resolveElementForScroll(this, browser)
+          try {
+            await runScroll(target)
+          } catch (error) {
+            if (!/stale element/i.test(String(error)) || !this.selector) throw error
+            const refreshed = await refetchElementForScroll(this, browser)
+            await runScroll(refreshed?.elementId ? refreshed : await resolveElementForScroll(refreshed, browser))
+          }
         }, true)
       }
       return result
