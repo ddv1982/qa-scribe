@@ -176,10 +176,10 @@ fn includes_only_selected_context_and_exposes_incomplete_reads() {
     req.attachments[0].name = "unrelated.csv".into();
     assert!(collect(events(), &req, &prefs).is_err());
 }
-#[test]
-fn claude_requires_the_corresponding_successful_atlassian_tool_result() {
+
+fn claude_output(events: &[Value]) -> ProviderGenerationOutput {
     let mut log = vec![];
-    for (i, e) in events().iter().enumerate() {
+    for (i, e) in events.iter().enumerate() {
         let item = &e["item"];
         let name = format!(
             "mcp__claude_ai_Atlassian_MCP__{}",
@@ -188,18 +188,114 @@ fn claude_requires_the_corresponding_successful_atlassian_tool_result() {
         log.push(json!({"type":"assistant","message":{"content":[{"type":"tool_use","id":i.to_string(),"name":name,"input":item["arguments"]}]}}));
         log.push(json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":i.to_string(),"content":item["result"]["content"]}]}}));
     }
-    let read = |log| {
+    result(log, GenerationOutputFormat::ClaudeStreamJson)
+}
+
+#[test]
+fn claude_requires_the_corresponding_successful_atlassian_tool_result() {
+    let read = |output: &ProviderGenerationOutput| {
         Evidence::collect(
-            &result(log, GenerationOutputFormat::ClaudeStreamJson),
+            output,
             &reference("SHOP-12").unwrap(),
             &request(),
             &JiraPreferences::default(),
         )
     };
-    assert!(read(log.clone()).is_ok());
+    let output = claude_output(&events());
+    assert!(read(&output).is_ok());
+    let mut log: Vec<_> = output.claude_events().collect();
     log[3]["message"]["content"][0]["tool_use_id"] = json!("unrelated");
-    assert!(read(log).is_err());
+    assert!(read(&result(log, GenerationOutputFormat::ClaudeStreamJson)).is_err());
 }
+
+#[test]
+fn claude_resource_discovery_accepts_links_and_keys_only_for_readable_jira_sites() {
+    let site = json!({"url":"https://shop.atlassian.net","cloudId":"shop",
+        "products":[{"id":"jira","access":"read-write"}]});
+    let other = json!({"url":"https://other.atlassian.net","cloudId":"other",
+        "products":[{"id":"confluence","access":"read-write"}]});
+    let read = |resources: Value, input: &str| {
+        let mut events = events();
+        events[0] = tool(
+            "getAccessibleAtlassianResources",
+            json!({}),
+            json!({"data":{"resources":resources}}),
+        );
+        let req = JiraRequest {
+            reference: input.into(),
+            ..request()
+        };
+        Evidence::collect(
+            &claude_output(&events),
+            &reference(input)?,
+            &req,
+            &JiraPreferences::default(),
+        )
+    };
+    let link = "https://shop.atlassian.net/browse/SHOP-12";
+    for input in [link, "shop-12"] {
+        assert_eq!(read(json!([site, other]), input).unwrap().url, link);
+    }
+    let mut second = other.clone();
+    second["products"] = json!([{"id":"jira","access":"read-only"}]);
+    assert!(
+        read(json!([site, second]), "SHOP-12")
+            .err()
+            .unwrap()
+            .contains("Several")
+    );
+    assert!(read(json!([site, second]), link).is_ok());
+    assert!(read(json!([second]), link).is_err());
+    let mut invalid = site.clone();
+    invalid["cloudId"] = json!("unrelated");
+    assert!(read(json!([invalid]), link).is_err());
+    invalid["cloudId"] = json!("shop");
+    for products in [
+        json!([]),
+        other["products"].clone(),
+        json!([{"id":"jira","access":"none"}]),
+    ] {
+        invalid["products"] = products;
+        assert!(read(json!([invalid]), link).is_err());
+    }
+}
+
+#[test]
+fn wrapped_issue_and_comment_reads_still_require_the_requested_key_and_a_successful_call() {
+    let mut data = events();
+    let args = json!({"cloudId":"shop", "issueIdOrKey":"SHOP-12"});
+    let wrapped = json!({"data":{"issue":{"key":"SHOP-12","fields":{
+        "summary":"Reset","description":"Expire old codes."
+    }}}});
+    data[1] = tool("getJiraIssue", args.clone(), wrapped.clone());
+    data[2] = tool(
+        "listJiraIssueComments",
+        args.clone(),
+        json!({"data":{
+            "comments":[{"id":"123","body":"Also test retries."}],"total":1
+        }}),
+    );
+    let read = |events: &[Value]| {
+        Evidence::collect(
+            &claude_output(events),
+            &reference("SHOP-12")?,
+            &request(),
+            &JiraPreferences::default(),
+        )
+    };
+    let e = read(&data).unwrap();
+    assert_eq!(e.fragments["SHOP-12/description"], "Expire old codes.");
+    assert_eq!(e.fragments["SHOP-12/comment/123"], "Also test retries.");
+    let mut wrong = wrapped.clone();
+    wrong["data"]["issue"]["key"] = json!("SHOP-99");
+    data[1] = tool("getJiraIssue", args.clone(), wrong);
+    assert!(read(&data).is_err());
+    let mut failed = wrapped;
+    failed["isError"] = json!(true);
+    data[1] = tool("getJiraIssue", args, failed);
+    assert!(read(&data).is_err());
+}
+
 #[test]
 fn ungrounded_quotes_and_malformed_reviews_are_rejected() {
     let parse = |response: &str| {
