@@ -119,3 +119,26 @@ fn distinguishes_empty_unknown_and_denied_without_echoing_tool_errors() {
             .contains("Private diagnostic")
     );
 }
+
+#[test]
+fn quick_depth_marks_unread_discussion_as_limited_unless_known_empty() {
+    let prefs = JiraPreferences {
+        depth: crate::domain::JiraDepth::Quick,
+        ..Default::default()
+    };
+    for total in [json!(2), Value::Null, json!(0)] {
+        let mut data = events();
+        data.truncate(2);
+        data[1] = tool(
+            "getJiraIssue",
+            json!({"cloudId":"shop","issueIdOrKey":"SHOP-12"}),
+            json!({"key":"SHOP-12","fields":{"summary":"Reset","description":"Expire links.",
+                "comment":{"total":total,"comments":[]}}}),
+        );
+        let evidence = collect(data, &request(), &prefs).unwrap();
+        assert_eq!(
+            evidence.report.coverage.get("SHOP-12/comments"),
+            (total != 0).then_some(&State::Limit)
+        );
+    }
+}

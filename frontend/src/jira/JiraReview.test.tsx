@@ -141,11 +141,17 @@ it('supplements a saved review without restoring exclusions or clearing existing
   const prior = { story: original, bindings: [{ id: 'AC-1', point: 0, approved: 'Reject reuse.' }], retired: ['AC-2'], needsReview: ['AC-1'] }
   const extra = { ...original, sources: [page], report: { ...original.report, unavailable: [] },
     points: [{ kind: 'requirement' as const, source: page, text: 'Notify owner.', quote: 'notify' }] }
-  vi.spyOn(commands, 'readJiraStory').mockResolvedValueOnce({ ...extra, updated: 'version 2' }).mockResolvedValueOnce(extra)
+  const abandoned = { ...original, points: [...original.points,
+    { ...original.points[0], text: 'Require a security code.', quote: 'security code' }] }
+  vi.spyOn(commands, 'readJiraStory').mockResolvedValueOnce(abandoned)
+    .mockResolvedValueOnce({ ...extra, updated: 'version 2' }).mockResolvedValueOnce(extra)
   const onApply = vi.fn()
   render(<JiraReview initial={{ reference: '', focus: '' }} session={sessionFixture({ jiraSnapshot: prior })}
     settings={settingsFixture({ generationReadSources: ['jira', 'confluence'], jiraImport: { ...JIRA_DEFAULTS, confluence: true } })}
     criteria="AC-1 My local change." onApply={onApply} onBack={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Extract requirements' }))
+  expect(await screen.findByLabelText('Wording for Requirement 2')).toHaveValue('Require a security code.')
+  fireEvent.click(screen.getByRole('button', { name: 'Change import options' }))
   fireEvent.click(screen.getByText(/Saved review/))
   fireEvent.click(screen.getByText(/Source coverage/))
   const retry = screen.getByRole('button', { name: 'Retry Confluence page 99' })
@@ -153,6 +159,7 @@ it('supplements a saved review without restoring exclusions or clearing existing
   expect(await screen.findByRole('alert')).toHaveTextContent('story changed')
   fireEvent.click(retry)
   await screen.findByText(/Additional requirements/)
+  expect(screen.getByLabelText('Wording for Requirement 2')).toHaveValue('Notify owner.')
   fireEvent.click(screen.getByRole('button', { name: 'Apply to Note' }))
   expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
     bindings: [...prior.bindings, { id: 'AC-3', point: 1, approved: 'Notify owner.' }],

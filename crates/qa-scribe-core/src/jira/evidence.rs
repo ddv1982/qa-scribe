@@ -347,6 +347,12 @@ impl Evidence {
     }
 
     fn add_comments(&mut self, calls: &[&Read], key: &str, embedded: &Value, limit: usize) {
+        if limit == 0 {
+            if embedded["total"] != 0 {
+                self.missing(format!("{key}/comments"), State::Limit);
+            }
+            return;
+        }
         let mut count = 0;
         let mut expected = None;
         for page in std::iter::once(embedded).chain(

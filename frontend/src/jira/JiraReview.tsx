@@ -62,6 +62,13 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
     onBack()
   }
 
+  function changeOptions() {
+    setStory(null)
+    setRows([])
+    setSupplement(false)
+    setError(null)
+  }
+
   const retry = (source: string) => { void read(source) }
 
   async function read(retrySource?: string) {
@@ -164,7 +171,7 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         {rows.map((row, i) => <Requirement key={i} story={story} row={row} disabled={busy !== null}
           update={patch => setRows(before => before.map((r, n) => n === i ? { ...r, ...patch } : r))} />)}
         <StoryContext story={story} />
-        <ActionButton variant="quiet" disabled={!!busy} onClick={() => { setStory(null); setError(null) }}>Change import options</ActionButton>
+        <ActionButton variant="quiet" disabled={!!busy} onClick={changeOptions}>Change import options</ActionButton>
       </> : <>
         <Field label="Jira issue key or link"><input value={reference} disabled={!!busy || !!prior} onChange={event => { setReference(event.target.value); setError(null) }} placeholder="SHOP-412 or https://…atlassian.net/browse/SHOP-412" /></Field>
         {normalized && !jiraReference(reference) ? <p className="field-description">Using {normalized}</p> : null}
