@@ -10,6 +10,12 @@ function story(...points: Partial<JiraPoint>[]): JiraStory {
 }
 
 describe('Jira recognition', () => {
+  it('counts AC project keys in the import dialog while keeping criteria in chat', () => {
+    expect(jiraIntent('Story for review: AC-123', 'import')?.reference).toBe('AC-123')
+    expect(jiraIntent('Compare SHOP-412 and AC-123', 'import')?.reference).toBe('')
+    expect(jiraIntent('Test AC-123')).toBeNull()
+  })
+
   it.each(['SHOP-412', 'https://shop.atlassian.net/browse/SHOP-412'])('recognizes a story request with %s', reference => {
     expect(jiraIntent('I want to test this user story: ' + reference + '. Focus on retries.'))
       .toEqual({ reference, focus: 'Focus on retries.' })

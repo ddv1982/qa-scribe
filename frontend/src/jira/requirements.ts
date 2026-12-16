@@ -30,7 +30,7 @@ export function jiraIntent(input: string, mode: 'chat' | 'import' = 'chat'): Jir
   const refs = new Map<string, string>()
   for (const token of text.split(/\s+/)) {
     const reference = jiraReference(token.replace(/^[<([]+|[>),.!?;:\]]+$/g, ''))
-    if (reference && (slash || !/^AC-\d+$/i.test(reference))) refs.set(reference, token)
+    if (reference && (mode === 'import' || slash || !/^AC-\d+$/i.test(reference))) refs.set(reference, token)
   }
   if (!refs.size && !slash) return null
   const reference = refs.size === 1 ? [...refs.keys()][0] : ''
