@@ -182,6 +182,7 @@ describe('useAppController workflows and record hydration', () => {
     await waitFor(() => expect(result.current.activeSession?.id).toBe('session-1'))
     await act(async () => { await result.current.handleAiAction('testware') })
     await waitFor(() => expect(result.current.testwareDrafts.map((draft) => draft.id)).toEqual([generated.id]))
+    await waitFor(() => expect(tauriMock.updateDraft).toHaveBeenCalledTimes(1))
 
     act(() => result.current.requestDeleteDraft(result.current.testwareDrafts[0]))
     await act(async () => { await result.current.confirmDelete() })
@@ -210,6 +211,7 @@ describe('useAppController workflows and record hydration', () => {
     await waitFor(() => expect(result.current.activeSession?.id).toBe('session-1'))
     await act(async () => { await result.current.handleAiAction('finding') })
     await waitFor(() => expect(result.current.findings.map((finding) => finding.id)).toEqual([generated.id]))
+    await waitFor(() => expect(tauriMock.updateFinding).toHaveBeenCalledTimes(1))
 
     act(() => result.current.requestDeleteFinding(result.current.findings[0]))
     await act(async () => { await result.current.confirmDelete() })

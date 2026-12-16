@@ -411,6 +411,7 @@ describe('useAppController workflows and record hydration', () => {
     const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
     expect(result.current.activeSession?.id).toBe('session-1')
     await act(async () => { await result.current.handleAiAction('testware') })
+    await waitFor(() => expect(tauriMock.updateDraft).toHaveBeenCalledTimes(1))
     act(() => result.current.updateLocalDraft(generated.id, { body: newer.body }))
     await act(async () => { await result.current.handleSaveDraft(result.current.testwareDrafts[0]) })
 
@@ -443,6 +444,7 @@ describe('useAppController workflows and record hydration', () => {
     const { result } = await renderWithControllerStartup(() => renderHook(() => useAppController()))
     expect(result.current.activeSession?.id).toBe('session-1')
     await act(async () => { await result.current.handleAiAction('finding') })
+    await waitFor(() => expect(tauriMock.updateFinding).toHaveBeenCalledTimes(1))
     act(() => result.current.updateLocalFinding(generated.id, { body: newer.body }))
     await act(async () => { await result.current.handleSaveFinding(result.current.findings[0]) })
 

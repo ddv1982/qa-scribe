@@ -51,6 +51,7 @@ describe('useAppController lifecycle and memoization', () => {
     await act(async () => {
       await result.current.handleAiAction('testware')
     })
+    await waitFor(() => expect(tauriMock.updateDraft).toHaveBeenCalledTimes(1))
     expect(result.current.testwareDrafts.map((draft) => draft.id)).toContain('draft-from-session-1')
 
     const otherSession = sessionFixture({ id: 'session-2', title: 'Other session' })
