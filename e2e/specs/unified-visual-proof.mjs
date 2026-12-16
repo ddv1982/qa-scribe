@@ -95,11 +95,19 @@ async function unifiedRouteBody() {
   await $('[aria-label="Finding title"]').setValue('UC3 clipboard finding')
   await $('[aria-label="Creation draft body"]').setValue('Authored visual migration evidence.')
   await click('button=Save finding')
-  await $('.record-detail-pane .record-title').waitForDisplayed()
+  await $('.creation-composer').waitForExist({ reverse: true })
+  await browser.waitUntil(async () => {
+    const title = await $('.record-detail-pane .record-title')
+    return await title.isDisplayed() && (await title.getText()).trim() === 'UC3 clipboard finding'
+  })
   await click('//*[contains(concat(" ", normalize-space(@class), " "), " record-detail-pane ")]//button[normalize-space(.)="Edit"]')
   await $('.record-detail-pane [contenteditable="true"]').setValue('Edited native clipboard evidence.')
   await click('.record-detail-pane button=Save')
-  await $('.record-detail-pane .record-title').waitForDisplayed()
+  await $('.record-detail-pane [contenteditable="true"]').waitForExist({ reverse: true })
+  await browser.waitUntil(async () => {
+    const title = await $('.record-detail-pane .record-title')
+    return await title.isDisplayed() && (await title.getText()).trim() === 'UC3 clipboard finding'
+  })
   await click('[aria-label="Copy UC3 clipboard finding"]')
   await $('[aria-label="UC3 clipboard finding copied"]').waitForDisplayed()
   const clipboard = readClipboardText().plain

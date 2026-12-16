@@ -154,7 +154,14 @@ describe('Jira story review in the built app', () => {
     await click('button=Save settings')
     await browser.waitUntil(async () => (await browser.tauri.execute(({ core }) => core.invoke('get_settings'))).generationReadSources.includes('jira'))
     await click('button=Back')
+    const sessionsBefore = (await browser.tauri.execute(({ core }) => core.invoke('list_sessions'))).length
     await click('button=New Session')
+    await browser.waitUntil(async () => (await browser.tauri.execute(({ core }) => core.invoke('list_sessions'))).length === sessionsBefore + 1,
+      { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+    await browser.waitUntil(async () => {
+      const input = await $('[aria-label="Session title"]')
+      return await input.isDisplayed() && (await input.getValue()).startsWith('Untitled session')
+    }, { timeout: 10_000, timeoutMsg: 'New Session title input did not switch' })
     await click('[role="tab"]*=Note')
     await openSheet('button[aria-label="Session sheet"]')
     await typeInto(labelled('Ticket or reference', 'input'), 'SHOP-412')
