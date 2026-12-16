@@ -306,6 +306,13 @@ describe('Native UI polish before/after evidence', () => {
       }
       const stage = `${width}-${theme}`
       await themeSettings(theme)
+      // In an inactive WebKit window, activeElement can be the select while
+      // :focus is false. Activate the test window before sampling focus styles.
+      if (process.platform === 'darwin' && !await browser.execute(() => document.hasFocus())) {
+        await browser.execute(() => window.__TAURI__.window.getCurrentWindow().setFocus())
+        await browser.waitUntil(() => browser.execute(() => document.hasFocus()),
+          { timeoutMsg: 'The test window did not receive focus' })
+      }
       const focus = await browser.execute(() => {
         const field = document.querySelector('select[aria-label="Reasoning"]')
         const restingBorder = getComputedStyle(field).borderColor
@@ -362,11 +369,14 @@ describe('Native UI polish before/after evidence', () => {
     await browser.execute(() => { document.querySelector('.chat-composer textarea').style.height = '280px' })
     await scroll('.chat-compose-actions .action-button--primary')
     await actions('chat-composer-expanded', '.chat-compose-actions .action-button--primary', false)
-    const description = await browser.execute(() => {
-      const input = document.querySelector('.ask-ai-panel--notes textarea')
-      return input.getAttribute('aria-describedby').split(/\s+/).map(id => document.getElementById(id)?.textContent).join(' ')
-    })
-    assert.match(description, /Write a message or attach an image to send/, 'The empty composer must expose its disabled Send reason to assistive technology')
+    // The textarea is editable while the opening mode save still describes Send as busy.
+    await browser.waitUntil(() => browser.execute(() => {
+      const input = document.querySelector('.ask-ai-panel--notes .chat-composer textarea')
+      const send = input?.closest('.chat-composer')?.querySelector('.chat-compose-actions .action-button--primary')
+      const ids = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? []
+      return input?.value === '' && send?.disabled && ids.some(id =>
+        document.getElementById(id)?.textContent.includes('Write a message or attach an image to send'))
+    }), { timeoutMsg: 'The empty composer must expose its disabled Send reason to assistive technology' })
     await browser.execute(() => { document.querySelector('.chat-composer textarea').style.height = '' })
     await (await $('.chat-options summary')).click()
     await scroll('.next-model-selection', 'end')
