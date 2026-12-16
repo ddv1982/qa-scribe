@@ -12,22 +12,26 @@ export function authorizationTurn(provider, prompt, complete, requestPermission)
   const configuration = JSON.parse(readFileSync(join(directory, 'authorization-case.json'), 'utf8'))
   const index = reserveInvocation(directory, `${provider}-auth`)
   const marker = join(directory, `${provider}-auth-${index}.executed.json`)
-  const bulk = configuration.mode === 'bulk'
+  const sequence = configuration.mode === 'reads'
+  const bulk = configuration.mode === 'bulk' || sequence
   const pending = new Map()
   let resolved = 0
   const issue = (ordinal) => {
     const id = bulk ? `fixture-permission-${index}-${ordinal}` : 'fixture-permission'
     const path = bulk ? join(directory, `${provider}-auth-${index}.tool-${ordinal}.executed.json`) : marker
-    pending.set(id, { path, ordinal })
+    const read = (sequence && ordinal <= 11) || configuration.mode === 'singleRead'
+    const tool = read ? (ordinal % 2 ? 'getJiraIssue' : 'listJiraIssueComments') : null
+    const input = read ? { cloudId: 'demo', issueIdOrKey: 'SHOP-' + ordinal } : { command: 'fixture-marker-child', marker: path }
+    pending.set(id, { path, ordinal, input })
     record(directory, `${provider}-auth-${index}.request-${ordinal}.json`, { id, marker: path })
-    requestPermission(path, id)
+    requestPermission(path, id, tool, input)
   }
   record(directory, `${provider}-auth-${index}.prompt.json`, { prompt, configuration })
   record(directory, `${provider}-auth-${index}.started`, process.pid)
   if (configuration.mode === 'policy') {
     record(directory, `${provider}-auth-${index}.policy.json`, { decision: 'deny', source: 'provider-policy' })
     complete('Provider policy denied the marker tool. No child executed.')
-  } else if (bulk) {
+  } else if (bulk && !sequence) {
     for (let ordinal = 1; ordinal <= 3; ordinal += 1) issue(ordinal)
   } else issue(1)
   return (approved, wire) => {
@@ -36,18 +40,20 @@ export function authorizationTurn(provider, prompt, complete, requestPermission)
     assert.ok(request, `Unknown or duplicate permission correlation: ${id}`)
     const expected = provider === 'claude'
       ? { type: 'control_response', response: { subtype: 'success', request_id: id, response: approved
-        ? { behavior: 'allow', updatedInput: { command: 'fixture-marker-child', marker: request.path } }
+        ? { behavior: 'allow', updatedInput: request.input }
         : { behavior: 'deny', message: 'User denied permission' } } }
       : provider === 'copilot'
         ? { jsonrpc: '2.0', id, result: { outcome: { outcome: 'selected', optionId: optionId(approved, id) } } }
         : { id, result: { action: approved ? 'accept' : 'decline', content: {} } }
     assert.deepEqual(wire, expected, 'Permission replies must retain exact correlation and ordinary once-only semantics')
-    if (bulk) assert.equal(approved, true, 'Every bulk permission must receive its normal once-only approval')
+    if (bulk) assert.equal(approved, !sequence || request.ordinal <= 11, 'Only the requested marker tools may run')
     pending.delete(id)
     resolved += 1
     record(directory, `${provider}-auth-${index}.${bulk ? `decision-${request.ordinal}` : 'decision'}.json`, { approved, wire })
     if (approved) executeMarker(request.path)
-    if (bulk && resolved === 3) issue(4)
+    if (sequence && resolved < 12) issue(resolved + 1)
+    else if (sequence) complete('Read sequence complete.')
+    else if (bulk && resolved === 3) issue(4)
     else if (!pending.size) complete(bulk ? 'Four independent marker children executed after response approval.'
       : approved ? 'Marker child executed once after approval.' : 'Marker tool denied. No child executed.')
   }
@@ -94,8 +100,8 @@ function claude(argv) {
     } else if (message.type === 'user') {
       authorize = authorizationTurn('claude', message.message.content,
         (text) => emit({ type: 'result', subtype: 'success', is_error: false, result: text }),
-        (marker, id) => emit({ type: 'control_request', request_id: id,
-          request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'fixture-marker-child', marker } } }))
+        (_marker, id, tool, input) => emit({ type: 'control_request', request_id: id,
+          request: { subtype: 'can_use_tool', tool_name: tool ? 'mcp__claude_ai_Atlassian_MCP__' + tool : 'Bash', input } }))
     } else if (message.type === 'control_response' && authorize) {
       authorize(message.response?.response?.behavior === 'allow', message)
     } else throw new Error(`Unexpected Claude message: ${JSON.stringify(message)}`)

@@ -1,6 +1,9 @@
 use std::sync::mpsc::{self, Receiver};
 
-use qa_scribe_core::domain::AiProvider;
+use qa_scribe_core::{
+    ai::response_reads::eligible_read,
+    domain::{AiProvider, GenerationReadSource},
+};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -25,6 +28,9 @@ pub struct ChatPermissionDetails {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatPermissionRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub eligible_read: Option<String>,
     #[serde(default = "default_can_approve", skip_serializing_if = "is_true")]
     pub can_approve: bool,
     pub request_id: String,
@@ -51,7 +57,8 @@ pub struct ChatLogQueryApproval {
 #[serde(rename_all = "camelCase")]
 pub enum ChatPermissionDecision {
     Approve,
-    ApproveBatch,
+    ApproveResponse,
+    StopAutomatic,
     Deny,
 }
 
@@ -63,19 +70,51 @@ pub struct ChatPermissionDecisionRequest {
     pub request_id: String,
     pub provider: AiProvider,
     pub decision: ChatPermissionDecision,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub additional_request_ids: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct PermissionReply {
-    pub decision: ChatPermissionDecision,
-    pub additional: usize,
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ResponseApprovals {
+    pub grant_id: String,
+    pub provider: AiProvider,
+    pub count: u32,
+    pub recent: Vec<String>,
 }
 
-impl From<ChatPermissionDetails> for ChatPermissionRequest {
-    fn from(details: ChatPermissionDetails) -> Self {
+impl ResponseApprovals {
+    fn record(&mut self, tool: String) {
+        self.count += 1;
+        if self.recent.len() == 32 {
+            self.recent.remove(0);
+        }
+        self.recent.push(tool);
+    }
+}
+
+pub(crate) type PermissionReply = ChatPermissionDecision;
+
+impl ChatPermissionRequest {
+    fn new(details: ChatPermissionDetails, sources: &[GenerationReadSource]) -> Self {
+        let eligible_read = if details.can_approve && details.log_query.is_none() {
+            details
+                .tool_name
+                .as_deref()
+                .zip(details.input_json.as_deref())
+                .and_then(|(name, args)| {
+                    eligible_read(
+                        details.provider,
+                        details.server_name.as_deref(),
+                        name,
+                        args,
+                        sources,
+                    )
+                })
+                .map(str::to_owned)
+        } else {
+            None
+        };
         Self {
+            eligible_read,
             can_approve: details.can_approve,
             request_id: uuid::Uuid::new_v4().to_string(),
             provider: details.provider,
@@ -91,6 +130,20 @@ impl From<ChatPermissionDetails> for ChatPermissionRequest {
 type PublishedPermission = (GenerationJobStatus, Receiver<PermissionReply>);
 
 impl JobStore {
+    pub fn enable_chat_reads(
+        &self,
+        job_id: &str,
+        sources: Vec<GenerationReadSource>,
+    ) -> Result<(), JobStoreError> {
+        self.with_permission_job(job_id, |record| {
+            if record.status.permission_revision != 0 {
+                return Err(invalid("Cannot change sources during a permission request"));
+            }
+            record.enabled_reads = sources;
+            Ok(())
+        })
+    }
+
     #[cfg(test)]
     pub fn publish_chat_permission(
         &self,
@@ -112,9 +165,22 @@ impl JobStore {
                 return Ok(None);
             }
             let (sender, receiver) = mpsc::channel();
-            record.status.pending_permission = Some(details.into());
+            let request = ChatPermissionRequest::new(details, &record.enabled_reads);
             record.status.permission_revision += 1;
-            record.permission_reply = Some(sender);
+            // Each FIFO head, including a late arrival, crosses the same job
+            // and cancellation gate. Never approve a queue by length.
+            if let Some(grant) = record.status.automatic_approvals.as_mut()
+                && grant.provider == request.provider
+                && let Some(tool) = &request.eligible_read
+            {
+                grant.record(tool.clone());
+                sender
+                    .send(ChatPermissionDecision::Approve)
+                    .map_err(|_| invalid("Permission receiver disconnected"))?;
+            } else {
+                record.status.pending_permission = Some(request);
+                record.permission_reply = Some(sender);
+            }
             Ok(Some((record.status.clone(), receiver)))
         })
     }
@@ -141,7 +207,7 @@ impl JobStore {
                         && request.input_json.is_some()
                         && validate_details(request).is_ok()
                 })
-                .map(ChatPermissionRequest::from)
+                .map(|details| ChatPermissionRequest::new(details, &record.enabled_reads))
                 .collect();
             if batch.is_empty() {
                 return Ok(None);
@@ -157,6 +223,23 @@ impl JobStore {
         request: ChatPermissionDecisionRequest,
     ) -> Result<GenerationJobStatus, JobStoreError> {
         self.with_permission_job(&request.job_id, |record| {
+            if request.decision == ChatPermissionDecision::StopAutomatic {
+                if record.status.session_id != request.session_id
+                    || !record
+                        .status
+                        .automatic_approvals
+                        .as_ref()
+                        .is_some_and(|grant| {
+                            grant.grant_id == request.request_id
+                                && grant.provider == request.provider
+                        })
+                {
+                    return Err(invalid("Automatic approval grant no longer matches"));
+                }
+                record.status.automatic_approvals = None;
+                record.status.permission_revision += 1;
+                return Ok(record.status.clone());
+            }
             let pending = record
                 .status
                 .pending_permission
@@ -171,45 +254,31 @@ impl JobStore {
             if request.decision != ChatPermissionDecision::Deny && !pending.can_approve {
                 return Err(invalid("Chat permission request does not offer approval"));
             }
-            let additional = request.additional_request_ids.len();
-            if request.decision == ChatPermissionDecision::ApproveBatch {
-                if additional == 0
-                    || pending.log_query.is_some()
-                    || pending.input_json.is_none()
-                    || additional > record.status.queued_permissions.len()
-                    || !record
-                        .status
-                        .queued_permissions
-                        .iter()
-                        .zip(&request.additional_request_ids)
-                        .all(|(entry, id)| {
-                            entry.can_approve
-                                && entry.provider == request.provider
-                                && entry.request_id == *id
-                        })
-                {
-                    return Err(invalid(
-                        "Visible permission requests changed. Review the current requests.",
-                    ));
-                }
-            } else if additional != 0 {
-                return Err(invalid(
-                    "Only a batch approval can include additional requests",
-                ));
-            }
+            let grant = if request.decision == ChatPermissionDecision::ApproveResponse {
+                let tool = pending
+                    .eligible_read
+                    .clone()
+                    .ok_or_else(|| invalid("This request requires individual approval"))?;
+                Some(ResponseApprovals {
+                    grant_id: uuid::Uuid::new_v4().to_string(),
+                    provider: request.provider,
+                    count: 1,
+                    recent: vec![tool],
+                })
+            } else {
+                None
+            };
             let sender = record
                 .permission_reply
                 .take()
                 .ok_or_else(|| invalid("Chat permission receiver is unavailable"))?;
-            record.clear_permission();
-            // Unbounded mpsc send cannot block. Keep delivery inside the gate
-            // and store lock so accepted cancellation cannot interleave it.
+            record.clear_pending();
             sender
-                .send(PermissionReply {
-                    decision: request.decision,
-                    additional,
-                })
+                .send(request.decision)
                 .map_err(|_| invalid("Chat permission receiver was disconnected"))?;
+            if grant.is_some() {
+                record.status.automatic_approvals = grant;
+            }
             Ok(record.status.clone())
         })
     }
@@ -285,6 +354,13 @@ impl JobStore {
 
 impl JobRecord {
     pub(super) fn clear_permission(&mut self) {
+        if self.status.automatic_approvals.take().is_some() {
+            self.status.permission_revision += 1;
+        }
+        self.clear_pending();
+    }
+
+    fn clear_pending(&mut self) {
         if self.status.pending_permission.take().is_some()
             || !self.status.queued_permissions.is_empty()
         {

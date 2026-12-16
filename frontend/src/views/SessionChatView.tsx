@@ -59,7 +59,7 @@ export type SharedChatViewProps = {
   onCancel: () => Promise<void>
   onConfigureAi: () => void
   onOpenOptions?: () => void
-  onDecidePermission?: (requestId: string, decision: ChatPermissionDecision, additionalRequestIds?: string[]) => Promise<void>
+  onDecidePermission?: (requestId: string, decision: ChatPermissionDecision) => Promise<void>
   onRecheck?: () => Promise<void>
 }
 
@@ -105,7 +105,6 @@ export function SessionChatView(props: SessionChatViewProps) {
   const composerImages = props.composerImages ?? chat?.composerImages ?? []
   const imageFailures = props.imageFailures ?? []
   const inputRecoveryPending = props.inputRecoveryPending ?? false
-  const [selectedBatch, setSelectedBatch] = useState<string | null>(null)
   const [expandedPermissionKey, setExpandedPermissionKey] = useState<string | null>(null)
   const attentionRef = useRef<HTMLElement>(null)
   const permissionContextRef = useRef<HTMLDivElement>(null)
@@ -130,11 +129,11 @@ export function SessionChatView(props: SessionChatViewProps) {
   const permissionExpanded = permissionKey !== null && expandedPermissionKey === permissionKey
   const permissionInput = pendingPermission?.inputJson
   const queuedPermissions = !approvalUnavailable && permissionInput != null ? job?.queuedPermissions ?? [] : []
-  const queuedIds = queuedPermissions.map(request => request.requestId)
-  const batchKey = JSON.stringify([permissionKey, queuedIds])
+  const grant = chat && job?.sessionId === chat.sessionId && job.action === 'chat' && job.state === 'running'
+    ? job.automaticApprovals : null
+  const canApproveResponse = pendingPermission?.eligibleRead && !logQuery && !approvalUnavailable && !grant
   const permissionPreview = permissionExpanded ? permissionInput : permissionInput?.slice(0, permissionPreviewLimit)
   const permissionTruncated = !permissionExpanded && Boolean(permissionInput && permissionInput.length > permissionPreviewLimit)
-  const approveBatch = queuedIds.length > 0 && !permissionTruncated && selectedBatch === batchKey
   const permissionAttention = Boolean(pendingPermission || permissionRecoveryPending)
   const preview = structuredOutput && activeJob && !refinementOutput ? replyPreview(job?.partialText ?? '') : ''
   const { viewportRef, transcriptRef } = useChatTranscriptScroll({ conversationId: chat?.draftId ?? null,
@@ -225,9 +224,11 @@ export function SessionChatView(props: SessionChatViewProps) {
 
   const permissionPanel = permissionAttention ? (
         <section ref={attentionRef} className="chat-permission" aria-label={pendingPermission ? 'Tool permission' : 'Permission status recovery'} aria-describedby={pendingPermission ? `${id}-permission-scope` : undefined}>
-          <header className="chat-permission-identity">
+          <header className="chat-permission-identity" data-read={pendingPermission?.eligibleRead || undefined}>
             <h3 ref={permissionHeadingRef} tabIndex={-1}>{permissionRecoveryPending ? 'Permission status recovery' : 'Tool permission'}</h3>
-            {pendingPermission ? <p className="chat-help" aria-live="polite">{permissionProviderLabels[pendingPermission.provider]} is waiting for your decision.{pendingPermission.toolName ? ` · ${pendingPermission.toolName}` : ''}</p> : null}
+            {pendingPermission ? <p className="chat-help" aria-live="polite">{permissionProviderLabels[pendingPermission.provider]}{pendingPermission.eligibleRead
+              ? ' · ' + pendingPermission.eligibleRead
+              : ' is waiting for your decision.' + (pendingPermission.toolName ? ' · ' + pendingPermission.toolName : '')}</p> : null}
           </header>
           <div ref={permissionContextRef} className="chat-permission-context" role="region" aria-label="Permission context" tabIndex={0}>
             {error || job?.errorMessage ? <p className="chat-error" role="alert">{error || job?.errorMessage}</p> : null}
@@ -253,6 +254,7 @@ export function SessionChatView(props: SessionChatViewProps) {
                 <p className="chat-help">Full KQL</p>
                 <pre className="chat-message-text chat-permission-input" tabIndex={0} aria-label="Full KQL" dir="ltr">{logQuery.kql}</pre>
               </div> : <div className="chat-permission-details">
+                {pendingPermission.eligibleRead ? null : <>
                 <p className="chat-help">{pendingPermission.toolName == null ? 'Provider description' : 'Request'}</p>
                 <p className="chat-message-text">{pendingPermission.title}</p>
                 {pendingPermission.serverName != null ? <>
@@ -263,6 +265,7 @@ export function SessionChatView(props: SessionChatViewProps) {
                   <p className="chat-help">Tool</p>
                   <p className="chat-message-text">{pendingPermission.toolName}</p>
                 </> : <p className="chat-help">The provider did not supply a named tool identity.</p>}
+                </>}
                 {permissionInput != null ? <>
                   <p className="chat-help">{permissionExpanded ? 'Complete arguments' : 'Arguments preview'}</p>
                   <p id={`${id}-permission-input`} className="chat-message-text chat-permission-input" tabIndex={0} aria-label={permissionExpanded ? 'Complete arguments' : 'Arguments preview'}>{permissionPreview}</p>
@@ -279,13 +282,10 @@ export function SessionChatView(props: SessionChatViewProps) {
                     <p className="chat-message-text chat-permission-input">{request.inputJson}</p>
                   </li>)}
                 </ul>
-                <label className="chat-help">
-                  <input type="checkbox" checked={approveBatch} disabled={permissionDisabled || permissionTruncated}
-                    onChange={event => setSelectedBatch(event.target.checked ? batchKey : null)} />
-                  Include the {queuedIds.length} additional requests shown
-                </label>
               </> : null}
-              <p className="chat-help" id={`${id}-permission-scope`}>{approveBatch ? 'Approval covers the requests shown. Later requests still ask.' : 'Approval covers this request only.'}</p>
+              <p className="chat-help" id={`${id}-permission-scope`}>{canApproveResponse
+                ? 'Approve all covers this and later eligible reads from enabled sources for this response. Other actions still ask.'
+                : 'Approval covers this request only.'}</p>
               {approvalUnavailable ? <p className="chat-help" id={`${id}-permission-approval-reason`}>The provider does not offer one-time approval.</p> : null}
               {permissionWorking ? <p className="chat-help">Sending permission decision… You can still cancel the response.</p>
                 : !onDecidePermission ? <p className="chat-help">Permission decisions are unavailable. You can cancel the response.</p> : null}
@@ -298,9 +298,13 @@ export function SessionChatView(props: SessionChatViewProps) {
                   aria-describedby={approvalUnavailable ? `${id}-permission-approval-reason` : `${id}-permission-scope`}
                   onClick={() => {
                     if (permissionDisabled || approvalUnavailable) return
-                    if (approveBatch) void onDecidePermission?.(pendingPermission.requestId, 'approveBatch', queuedIds)
-                    else void onDecidePermission?.(pendingPermission.requestId, 'approve')
-                  }}>{approveBatch ? `Approve ${queuedIds.length + 1} requests` : logQuery ? 'Approve this query' : 'Approve this request'}</ActionButton>
+                    void onDecidePermission?.(pendingPermission.requestId, 'approve')
+                  }}>{logQuery ? 'Approve this query' : canApproveResponse ? 'Approve once' : 'Approve this request'}</ActionButton>
+                {canApproveResponse ? <ActionButton variant="secondary" type="button" disabled={permissionDisabled || permissionTruncated}
+                  aria-describedby={`${id}-permission-scope`}
+                  onClick={() => void onDecidePermission?.(pendingPermission.requestId, 'approveResponse')}>
+                  Approve all for this response
+                </ActionButton> : null}
                 <ActionButton variant="secondary" type="button" disabled={permissionDisabled} onClick={() => { if (!permissionDisabled) void onDecidePermission?.(pendingPermission.requestId, 'deny') }}>Deny</ActionButton>
               </div>
             ) : null}
@@ -314,6 +318,15 @@ export function SessionChatView(props: SessionChatViewProps) {
 
   return (
     <section className="session-chat" aria-label={record ? 'Record conversation' : 'Session chat'} data-conversation-id={chat?.draftId}>
+        {grant ? <div className="chat-read-approvals">
+          <details>
+            <summary>Automatic approvals active · {grant.count} approved</summary>
+            <small>Recent connector reads for this response</small>
+            <ol>{grant.recent.map((tool, i) => <li key={i}>{tool}</li>)}</ol>
+          </details>
+          <ActionButton type="button" variant="quiet" disabled={permissionDisabled}
+            onClick={() => void onDecidePermission?.(grant.grantId, 'stopAutomatic')}>Stop automatic approvals</ActionButton>
+        </div> : null}
       {notes ? permissionPanel : null}
       <div ref={viewportRef} className="chat-scroll-region" role="region" aria-label="Conversation and actions" tabIndex={0}>
         {record ? permissionPanel : null}

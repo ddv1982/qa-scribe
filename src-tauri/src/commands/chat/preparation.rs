@@ -64,10 +64,10 @@ impl ChatPreparationSnapshot {
             None
         };
         let context = if matches!(chat.owner, ConversationOwner::Notes { .. }) {
-            let context = notes_session_context(
-                session_context,
-                note.as_ref().map_or("", |entry| entry.body.as_str()),
-            );
+            let context = match &note {
+                Some(entry) => notes_session_context(session_context, &entry.body),
+                None => format!("SESSION_NOTE (unavailable; do not edit)\n{session_context}"),
+            };
             qa_scribe_core::chat::with_reviewed_context(context, &session)
         } else {
             session_context.to_owned()

@@ -29,7 +29,7 @@ export function GenerationReadSourcesSetting({ settingsDraft, updateSettingsDraf
       <fieldset className="read-source-fieldset" aria-describedby="generation-read-sources-note">
         <legend><h2>Generate may read</h2></legend>
         <p className="settings-note" id="generation-read-sources-note">
-          Generate, Create Finding and Summarize run without tools. Turn on a source to let them look up items your note refers to, read-only. Claude Code uses its Atlassian and Microsoft 365 connectors. Codex looks up Jira and Confluence after you sign in to Atlassian for Codex below; it can't read Teams yet. Copilot always runs without tools. Teams chats can include private conversations.
+          Generate, Create Finding and Summarize run without tools. Turn on a source to let them look up items your note refers to, read-only. Claude Code uses its Atlassian and Microsoft 365 connectors. Codex looks up Jira and Confluence after you sign in to Atlassian for Codex below; it can't read Teams yet. Copilot always runs without tools. Teams chats can include private conversations. Ask AI also uses these sources to decide which connector reads qualify for “Approve all for this response”.
         </p>
         <div className="read-source-options">
           {readSourceOptions.map(({ source, label }) => (

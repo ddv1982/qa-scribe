@@ -74,6 +74,7 @@ impl JobStore {
             partial_text: None,
             pending_permission: None,
             permission_revision: 0,
+            automatic_approvals: None,
             queued_permissions: vec![],
         };
         let control = JobControl::default();
@@ -83,6 +84,7 @@ impl JobStore {
                 status: status.clone(),
                 control: control.clone(),
                 terminal_sequence: None,
+                enabled_reads: vec![],
                 permission_reply: None,
             },
         );

@@ -102,6 +102,9 @@ pub struct GenerationJobStatus {
     pub pending_permission: Option<ChatPermissionRequest>,
     #[specta(optional)]
     pub permission_revision: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub automatic_approvals: Option<permission::ResponseApprovals>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub queued_permissions: Vec<ChatPermissionRequest>,
 }
@@ -141,6 +144,7 @@ struct JobRecord {
     status: GenerationJobStatus,
     control: JobControl,
     terminal_sequence: Option<u64>,
+    enabled_reads: Vec<qa_scribe_core::domain::GenerationReadSource>,
     permission_reply: Option<std::sync::mpsc::Sender<permission::PermissionReply>>,
 }
 

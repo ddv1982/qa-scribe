@@ -169,7 +169,8 @@ describe('AUTHENTICATED candidate native app Chat authorization (not fixtures)',
       assert.ok(pending.requestId)
       const displayed = await $(panel).getText()
       assert.ok(displayed.includes('read_marker'))
-      assert.ok(displayed.includes('This approval applies to this tool call only.'))
+      assert.ok(displayed.includes('Approval covers this request only.'))
+      assert.equal(await $('button=Approve all for this response').isExisting(), false)
       assert.equal(calls().length, 0, 'Pending permission must precede actual marker execution')
       evidence.pendingPanel = true
       evidence.stage = 'decision'
@@ -211,10 +212,16 @@ describe('AUTHENTICATED candidate native app Chat authorization (not fixtures)',
       evidence.markerCalls = calls().length
       assert.equal(evidence.markerCalls, scenario === 'approve' ? 1 : 0)
       assert.equal(evidence.nonceInFinal, scenario === 'approve')
+      let rendered
       if (scenario !== 'cancel') {
         assert.ok(terminal.aiRunId, 'Completed turn must link the native AI Run')
         assert.equal(durable.messages[1].aiRunId, terminal.aiRunId)
-        assert.ok((await $('[aria-label="Conversation transcript"]').getText()).includes(final))
+        // The assistant reply is rendered Markdown. Check the actual outcome
+        // inside that reply and compare its complete rendered text after reload.
+        await browser.waitUntil(async () => {
+          rendered = await $('.chat-message-assistant').getText()
+          return scenario === 'approve' ? rendered.includes(nonce) : /DENIED/i.test(rendered)
+        })
       }
       const before = durable.messages
       evidence.stage = 'reload'
@@ -230,8 +237,8 @@ describe('AUTHENTICATED candidate native app Chat authorization (not fixtures)',
       await $('[aria-label="Conversation transcript"]').waitForDisplayed()
       assert.deepEqual((await read('get_chat', { sessionId })).messages, before)
       await browser.waitUntil(async () => {
-        const text = await $('[aria-label="Conversation transcript"]').getText()
-        return scenario === 'cancel' ? text.includes('Cancelled') : text.includes(final)
+        if (scenario === 'cancel') return (await $('[aria-label="Conversation transcript"]').getText()).includes('Cancelled')
+        return (await $('.chat-message-assistant').getText()) === rendered
       })
       assert.equal(calls().length, evidence.markerCalls, 'Reopen must not execute the marker again')
       evidence.persistence = true

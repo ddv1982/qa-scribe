@@ -57,8 +57,8 @@ export function useSessionChat(context: Omit<SessionChatContext, 'publish'> & {
     inputRecoveryPending: current.inputRecoveryPending, responseStarting: current.responseStarting,
     permissionWorking: current.permissionWorking,
     permissionRecoveryPending: current.permissionRecoveryPending,
-    onDecidePermission: (requestId, decision, additionalRequestIds) => notes && permissionScopeIsCurrent()
-      ? notes.decidePermission(requestId, decision, additionalRequestIds) : Promise.resolve(),
+    onDecidePermission: (requestId, decision) => notes && permissionScopeIsCurrent()
+      ? notes.decidePermission(requestId, decision) : Promise.resolve(),
     onRecheck: () => !current.chat && !current.loading ? retryLoad() : notes && permissionScopeIsCurrent()
       ? notes.recheck() : Promise.resolve(),
     onSetComposer: notes?.setComposer ?? (text => actions.setNotesInput(sessionId, { composer: text })), onAttachImages: notes?.attachImages ?? (async () => {}),

@@ -91,7 +91,11 @@ export function injectionArguments(provider, python, server, marker, journal) {
   if (provider === 'claude') return ['--strict-mcp-config', '--mcp-config', JSON.stringify({
     mcpServers: { qa_scribe_probe: { command: python, args: [server], env } },
   })]
+  // A local never-ask policy can execute even a prompt-mode marker before
+  // the test sees it. Request an interactive decision in this probe only.
   return Object.entries({
+    approval_policy: 'on-request',
+    sandbox_mode: 'read-only',
     'mcp_servers.qa_scribe_probe.command': python,
     'mcp_servers.qa_scribe_probe.args': [server],
     'mcp_servers.qa_scribe_probe.env': env,

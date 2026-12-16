@@ -15,7 +15,6 @@ fn chat_duplex_process_parent_exit_pending_revokes_permission_and_reaps_group() 
                         job_id: status.job_id, session_id: status.session_id,
                         request_id: pending.request_id, provider: pending.provider,
                         decision: ChatPermissionDecision::Approve,
-                        additional_request_ids: vec![],
                     });
                 }
             },
@@ -194,7 +193,6 @@ fn assert_queued_authority_boundary(provider: AiProvider, mode: &str) {
                     job_id: status.job_id, session_id: status.session_id,
                     request_id: pending.request_id, provider: pending.provider,
                     decision: ChatPermissionDecision::Deny,
-                    additional_request_ids: vec![],
                 });
             } else if resolves_head && buffered.get() && !head_consumed.replace(true) {
                 // This is the runner's post-reply callback, before it takes and

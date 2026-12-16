@@ -350,7 +350,7 @@ export type ChatMessage = {
 
 export type ChatMode = "write_note" | "chat";
 
-export type ChatPermissionDecision = "approve" | "approveBatch" | "deny";
+export type ChatPermissionDecision = "approve" | "approveResponse" | "stopAutomatic" | "deny";
 
 export type ChatPermissionDecisionRequest = {
 	jobId: string,
@@ -358,10 +358,10 @@ export type ChatPermissionDecisionRequest = {
 	requestId: string,
 	provider: AiProvider,
 	decision: ChatPermissionDecision,
-	additionalRequestIds?: string[],
 };
 
 export type ChatPermissionRequest = {
+	eligibleRead?: string | null,
 	canApprove?: boolean,
 	requestId: string,
 	provider: AiProvider,
@@ -697,6 +697,7 @@ export type GenerationJobStatus = {
 	partialText?: string | null,
 	pendingPermission?: ChatPermissionRequest | null,
 	permissionRevision?: number,
+	automaticApprovals?: ResponseApprovals | null,
 	queuedPermissions?: ChatPermissionRequest[],
 };
 
@@ -1046,6 +1047,13 @@ export type RefinementState = { kind: "offered" } | { kind: "applied" } | { kind
 export type ReportedModel = { source: "claudeInitialization"; id: string } | { source: "claudeAssistantMessage"; id: string } | { source: "codexThreadConfiguration"; id: string };
 
 export type RequestedModel = { kind: "default" } | { kind: "copilotAutomatic" } | { kind: "explicit"; id: string };
+
+export type ResponseApprovals = {
+	grantId: string,
+	provider: AiProvider,
+	count: number,
+	recent: string[],
+};
 
 export type RunModelSelection = { kind: "legacy"; value: string } | { kind: "recorded"; requested: RequestedModel; reported?: ReportedModel | null };
 

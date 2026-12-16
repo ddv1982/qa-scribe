@@ -184,9 +184,9 @@ fn notes_context_carries_the_saved_note_within_the_context_limit() {
     assert!(context.contains("## Setup\n\nPay with the saved card"));
     assert!(!context.contains("<p>"));
 
-    assert_eq!(notes_session_context("", "<p></p>"), "");
+    assert!(notes_session_context("", "<p></p>").contains("SESSION_NOTE (empty"));
     let empty_note = notes_session_context("Only context", "");
-    assert_eq!(empty_note, "Only context");
+    assert!(empty_note.starts_with("Only context\n\nSESSION_NOTE (empty"));
 
     let long = notes_session_context(
         "",
@@ -197,7 +197,7 @@ fn notes_context_carries_the_saved_note_within_the_context_limit() {
     let one = [message(ChatPromptRole::User, "Rewrite the setup")];
     assert!(build_chat_prompt(&long, &one).is_ok());
     let full = "c".repeat(MAX_CHAT_CONTEXT_BYTES);
-    assert_eq!(notes_session_context(&full, "<p>note</p>"), full);
+    assert!(notes_session_context(&full, "<p>note</p>").ends_with("note"));
 }
 
 #[test]

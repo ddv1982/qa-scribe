@@ -67,11 +67,11 @@ export function codexAppServer(argv) {
         complete(await logTurn('codex', argv, prompt))
       } else if (process.env.QA_SCRIBE_E2E_AUTH_PROVIDER) {
         emit({ id: request.id, result: { turn: { id: turnId, status: 'inProgress' } } })
-        authorize = authorizationTurn('codex', prompt, complete, (marker, id) => {
+        authorize = authorizationTurn('codex', prompt, complete, (marker, id, tool, input) => {
           emit({ id, method: 'mcpServer/elicitation/request', params: {
-            ...scope(), serverName: 'fixture-marker', mode: 'form', message: 'Execute the marker child once',
+            ...scope(), serverName: tool ? 'qa_scribe_atlassian' : 'fixture-marker', mode: 'form', message: tool ?? 'Execute the marker child once',
             requestedSchema: { type: 'object', properties: {} },
-            _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'execute_marker', tool_params: { marker } },
+            _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: tool ?? 'execute_marker', tool_params: tool ? input : { marker } },
           } })
         })
       } else {

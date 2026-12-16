@@ -43,27 +43,28 @@ const choice = (name: string) => within(panel()).getByRole('button', { name })
 const noPanel = () => expect(screen.queryByRole('region', { name: 'Tool permission' })).not.toBeInTheDocument()
 
 describe('SessionChatView tool permission contract (F4auth-ui)', () => {
-  it('uses one action to approve the reviewed batch and clears the selection when the queue changes', () => {
-    const extra = permission({ requestId: 'second', toolName: 'search' })
-    const { props, rerender } = mount({ job: job({ queuedPermissions: [extra] }) })
-    expect(choice('Approve this request')).toBeEnabled()
-    fireEvent.click(within(panel()).getByRole('checkbox'))
-    fireEvent.click(choice('Approve 2 requests'))
-    expect(props.onDecidePermission).toHaveBeenCalledExactlyOnceWith('opaque-request-token', 'approveBatch', ['second'])
-    rerender(<SessionChatView {...props} job={job({ queuedPermissions: [extra, permission({ requestId: 'late' })] })} />)
-    expect(within(panel()).getByRole('checkbox')).not.toBeChecked()
-    expect(choice('Approve this request')).toBeEnabled()
-    expect(props.onSend).not.toHaveBeenCalled()
+  it('offers one-response approval on the first eligible read and can revoke it without cancelling', () => {
+    const { props, rerender } = mount({ job: job({ pendingPermission: permission({ eligibleRead: 'getJiraIssue' }) }) })
+    expect(choice('Approve once')).toBeEnabled()
+    fireEvent.click(choice('Approve all for this response'))
+    expect(props.onDecidePermission).toHaveBeenCalledExactlyOnceWith('opaque-request-token', 'approveResponse')
+    rerender(<SessionChatView {...props} job={job({ pendingPermission: null, automaticApprovals: {
+      grantId: 'grant', provider: 'claude_code', count: 2, recent: ['getJiraIssue', 'getConfluenceContent'],
+    } })} />)
+    fireEvent.click(screen.getByText('Automatic approvals active · 2 approved'))
+    expect(screen.getByText('getConfluenceContent')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop automatic approvals' }))
+    expect(props.onDecidePermission).toHaveBeenLastCalledWith('grant', 'stopAutomatic')
+    expect(props.onCancel).not.toHaveBeenCalled()
   })
 
-  it('shows the complete queued arguments and requires revealing truncated primary arguments before batching', () => {
-    mount({ job: job({ pendingPermission: permission({ inputJson: 'long argument '.repeat(400) }),
+  it('requires revealing truncated primary arguments before granting later reads', () => {
+    mount({ job: job({ pendingPermission: permission({ eligibleRead: 'searchConfluence', inputJson: 'long argument '.repeat(400) }),
       queuedPermissions: [permission({ requestId: 'next', inputJson: '{"destination":"another project"}' })] }) })
     expect(within(panel()).getByText('{"destination":"another project"}')).toBeVisible()
-    const include = within(panel()).getByRole('checkbox')
-    expect(include).toBeDisabled()
+    expect(choice('Approve all for this response')).toBeDisabled()
     fireEvent.click(choice('Show complete arguments'))
-    expect(include).toBeEnabled()
+    expect(choice('Approve all for this response')).toBeEnabled()
   })
 
   it.each(['claude_code', 'codex_cli', 'copilot_cli'] as const)('keeps deny available for a reject-only %s request', (provider) => {

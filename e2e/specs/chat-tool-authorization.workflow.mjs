@@ -113,7 +113,7 @@ async function start(mode, caseName, text = `Check the marker tool authorization
   if (mode !== 'policy') {
     await $(permission).waitForDisplayed()
     assert.equal(files('.executed.json').length, before, 'A permission request must not execute a child before approval')
-    assert.match(await $(permission).getText(), /this request only/i)
+    assert.match(await $(permission).getText(), mode === 'reads' ? /later eligible reads/i : /this request only/i)
   }
   return { title, sessionId, index, before, text }
 }
@@ -164,8 +164,10 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     }, providerIds[provider]), 'Native provider select must commit the matching enabled option')
     await browser.waitUntil(async () => (await selection.getValue()) === providerIds[provider],
       { timeout: 5_000, timeoutMsg: 'Settings provider selection did not reflect the rendered option' })
+    const jira = await $('//*[@id="generation-read-sources-settings"]//label[contains(., "Jira issues")]/input')
+    if (!await jira.isSelected()) await jira.click()
     const save = await $('button=Save settings')
-    if ((await read('get_settings')).selectedAiProvider !== providerIds[provider]) {
+    if ((await read('get_settings')).selectedAiProvider !== providerIds[provider] || !(await read('get_settings')).generationReadSources.includes('jira')) {
       await save.waitForEnabled()
       await save.click()
       const saved = await $('.settings-save-feedback [role="status"]')
@@ -197,66 +199,49 @@ describe(`Built application native ${provider} Chat tool authorization`, () => {
     assertChild(current.index, 1)
   }).timeout(60_000)
 
+  if (provider !== 'copilot') {
+    it('approves ten later reads, asks about a restricted operation and resets on the next message', async () => {
+      const current = await start('reads', 'automatic-reads')
+      if (provider === 'claude') await layoutViewport(320, 645)
+      await browser.saveScreenshot(join(process.env.QA_SCRIBE_E2E_ARTIFACTS, 'approve-response.png'))
+      await click('Approve all for this response')
+      await markerFile(current.index, 'request-12.json')
+      await $('button=Approve this request').waitForDisplayed()
+      await $('button=Stop automatic approvals').waitForDisplayed()
+      assert.match(await $('.chat-read-approvals').getText(), /11 approved/)
+      assert.equal(files('.executed.json').length, current.before + 11)
+      await browser.saveScreenshot(join(process.env.QA_SCRIBE_E2E_ARTIFACTS, 'automatic-reads.png'))
+      if (provider === 'claude') {
+        await click('Stop automatic approvals')
+        await $('.chat-read-approvals').waitForExist({ reverse: true })
+        await layoutViewport(1024, 642)
+      }
+      await click('Deny')
+      await settled(current.sessionId, 'completed', 2)
+      await $('.chat-read-approvals').waitForExist({ reverse: true })
+      writeFileSync(join(directory, 'authorization-case.json'), JSON.stringify({ mode: 'singleRead', caseName: 'next-message' }))
+      await $(composer).setValue('Check the next response separately.')
+      await click('Send')
+      await $('button=Approve all for this response').waitForDisplayed()
+      await click('Deny')
+      await settled(current.sessionId, 'completed', 4)
+      assert.equal(files('.executed.json').length, current.before + 11)
+    }).timeout(60_000)
+  } else {
+    it('keeps description-only requests manual even with a burst and a later request', async () => {
+      const current = await start('bulk', 'manual-burst')
+      for (let i=1; i<=4; i++) {
+        await markerFile(current.index, `request-${i}.json`)
+        await browser.waitUntil(async () => (await $(`${permission} .chat-permission-details`).getText()).includes(`.tool-${i}.executed.json`))
+        assert.equal(await $('button=Approve all for this response').isExisting(), false)
+        await click('Approve this request')
+      }
+      await settled(current.sessionId, 'completed', 2)
+      assert.equal(files('.executed.json').length, current.before + 4)
+    }).timeout(60_000)
+  }
+
   if (fullProviderSuite) {
-    it('approves a burst and later request for only this response, with independent child executions', async () => {
-    const current = await start('bulk', 'bulk')
-    await markerFile(current.index, 'request-3.json')
-    const bulkMarkers = () => files('.executed.json')
-      .filter((name) => name.startsWith(`${provider}-auth-${current.index}.tool-`))
-    assert.equal(bulkMarkers().length, 0, 'The initial burst cannot execute before consent')
-    assert.equal(existsSync(join(directory, `${provider}-auth-${current.index}.request-4.json`)), false,
-      'The later request must not be emitted with the initial burst')
-    const include = await $(`${permission} input[type=checkbox]`)
-    await include.waitForDisplayed()
-    await include.click()
-    await click('Approve 3 requests')
-    await markerFile(current.index, 'request-4.json')
-    await click('Approve this request')
-    const chat = await settled(current.sessionId, 'completed', 2)
-    assert.equal(chat.messages[1].text, 'Four independent marker children executed after response approval.')
-    assert.equal(bulkMarkers().length, 4, 'A reviewed batch and a separate approval execute four children')
-    assert.equal(files('.executed.json').length, current.before + 4)
-    const parent = Number(readFileSync(await markerFile(current.index, 'started'), 'utf8').trim())
-    const children = []
-    const ids = []
-    for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
-      const request = JSON.parse(readFileSync(await markerFile(current.index, `request-${ordinal}.json`), 'utf8'))
-      const decision = JSON.parse(readFileSync(await markerFile(current.index, `decision-${ordinal}.json`), 'utf8'))
-      const marker = JSON.parse(readFileSync(request.marker, 'utf8'))
-      assert.equal(request.id, `fixture-permission-${current.index}-${ordinal}`)
-      assert.equal(decision.approved, true)
-      assert.equal(provider === 'claude' ? decision.wire.response.request_id : decision.wire.id, request.id)
-      // The fixture rejects any reply differing from its full, ordinary once-only wire payload.
-      assert.equal(marker.parent, parent)
-      assert.notEqual(marker.pid, parent, 'Each side effect must run in an actual child process')
-      children.push(marker.pid)
-      ids.push(request.id)
-    }
-    assert.equal(new Set(children).size, 4, 'Four separate marker child processes must execute')
-    assert.equal(new Set(ids).size, 4, 'Every permission must retain its distinct provider request ID')
-
-    // A new prompt in the same Session must not inherit the completed response's consent.
-    writeFileSync(join(directory, 'authorization-case.json'), JSON.stringify({ mode: 'permission', caseName: 'after-bulk' }))
-    const text = 'Check a new marker tool request after the bulk-approved response.'
-    await $(composer).setValue(text)
-    await click('Send')
-    await markerFile(current.index + 1, 'started')
-    await $(permission).waitForDisplayed()
-    await $('button=Approve this request').waitForDisplayed()
-    const followUpPrompt = JSON.parse(readFileSync(await markerFile(current.index + 1, 'prompt.json'), 'utf8'))
-    assert.ok(followUpPrompt.prompt.includes(JSON.stringify(text)), 'The new response must receive the follow-up user prompt')
-    assertChild(current.index + 1, 0)
-    assert.equal(files('.executed.json').length, current.before + 4,
-      'Response-wide approval must not authorize the next response')
-    await click('Deny')
-    const followUp = await settled(current.sessionId, 'completed', 4)
-    assert.equal(followUp.messages[2].text, text)
-    assert.equal(followUp.messages[3].text, 'Marker tool denied. No child executed.')
-    assertChild(current.index + 1, 0)
-    assert.equal(files('.executed.json').length, current.before + 4)
-    await assertReopened(current.title, current.sessionId, followUp)
-  }).timeout(60_000)
-
   it('reveals a new permission above long scrolled history with reachable context and decisions', async () => {
     await browser.setWindowSize(1280, 720)
     const longText = 'Checkout history: preserve cart and discount after declined payment. '.repeat(100)

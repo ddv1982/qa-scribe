@@ -72,6 +72,10 @@ impl ChatTransport<'_> {
             restrict_local_edit(&mut command, request.provider, &servers);
         }
         #[cfg(unix)]
+        if !input.local_edit() {
+            self.configure_reads(request.provider, &mut command)?;
+        }
+        #[cfg(unix)]
         let logs = self.application_logs(request, input, &mut command)?;
         #[cfg(unix)]
         let (input, log_mcp_token) = match &logs {
@@ -125,6 +129,60 @@ impl ChatTransport<'_> {
                 let _ = self.events.send(status);
             },
         )
+    }
+
+    #[cfg(unix)]
+    fn configure_reads(
+        &self,
+        provider: qa_scribe_core::domain::AiProvider,
+        command: &mut qa_scribe_core::ai::GenerationCommand,
+    ) -> Result<(), String> {
+        use qa_scribe_core::{
+            ai::codex_read_sources::{
+                CODEX_ATLASSIAN_SERVER, CodexAtlassianStatus, codex_atlassian_config_args,
+                codex_atlassian_tools,
+            },
+            domain::AiProvider,
+        };
+        use tauri::Manager;
+        if provider == AiProvider::CopilotCli {
+            return Ok(());
+        }
+        let sources = self
+            .app
+            .state::<crate::settings::AppState>()
+            .with_service(|service| Ok(service.get_settings()?.generation_read_sources))
+            .map_err(|e| e.message)?;
+        if sources.is_empty() {
+            return Ok(());
+        }
+        if provider == AiProvider::CodexCli {
+            let tools = codex_atlassian_tools(&sources);
+            // Validate the reserved name before supplying scoped config. Never
+            // inherit headers or auto-approve a similarly named user server.
+            if tools.is_empty()
+                || !codex_mcp_inventory_for_job(self.control, &sources)
+                    .is_ok_and(|i| i.atlassian == Some(CodexAtlassianStatus::SignedIn))
+            {
+                return Ok(());
+            }
+            command.args.extend(codex_atlassian_config_args());
+            command.args.extend([
+                "-c".into(),
+                format!("mcp_servers.{CODEX_ATLASSIAN_SERVER}.enabled_tools={tools:?}"),
+            ]);
+            for tool in tools {
+                command.args.extend([
+                    "-c".into(),
+                    format!(
+                        "mcp_servers.{CODEX_ATLASSIAN_SERVER}.tools.{tool}.approval_mode=\"prompt\""
+                    ),
+                ]);
+            }
+        }
+        self.jobs
+            .enable_chat_reads(self.job_id, sources)
+            .map_err(|e| e.to_string())
     }
 
     #[cfg(unix)]

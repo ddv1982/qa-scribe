@@ -313,10 +313,10 @@ fn wait_for_approval(
     notify(status.clone());
     while eligible() {
         match replies.recv_timeout(POLL) {
-            Ok(reply) if reply.decision == ChatPermissionDecision::Approve && eligible() => {
+            Ok(ChatPermissionDecision::Approve) if eligible() => {
                 return Ok(());
             }
-            Ok(reply) if reply.decision == ChatPermissionDecision::Deny => {
+            Ok(ChatPermissionDecision::Deny) => {
                 return Err("The tester denied the application log query.".into());
             }
             Ok(_) => break,
@@ -330,7 +330,6 @@ fn wait_for_approval(
         request_id: request.request_id.clone(),
         provider: request.provider,
         decision: ChatPermissionDecision::Deny,
-        additional_request_ids: vec![],
     }) {
         notify(status);
     }
@@ -435,7 +434,6 @@ mod tests {
                 request_id: status.pending_permission.unwrap().request_id,
                 provider: AiProvider::CodexCli,
                 decision,
-                additional_request_ids: vec![],
             })
             .unwrap();
         };
@@ -458,10 +456,7 @@ mod tests {
                 Err(RecvTimeoutError::Timeout)
             ));
             decide(first, ChatPermissionDecision::Deny);
-            assert_eq!(
-                replies.try_recv().unwrap().decision,
-                ChatPermissionDecision::Deny
-            );
+            assert_eq!(replies.try_recv().unwrap(), ChatPermissionDecision::Deny);
             decide(
                 ready.recv_timeout(Duration::from_secs(1)).unwrap(),
                 ChatPermissionDecision::Approve,

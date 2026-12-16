@@ -34,7 +34,7 @@ export interface SessionChatViewState {
   recoveryPending?: boolean
   permissionWorking?: boolean
   permissionRecoveryPending?: boolean
-  onDecidePermission?: (requestId: string, decision: ChatPermissionDecision, additionalRequestIds?: string[]) => Promise<void>
+  onDecidePermission?: (requestId: string, decision: ChatPermissionDecision) => Promise<void>
   onRecheck?: () => Promise<void>
   onSetComposer: (text: string) => void
   onAttachImages: (files: File[]) => Promise<void>
