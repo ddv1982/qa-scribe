@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::{
     commands::providers::{ProviderDiscoveryError, ProviderDiscoveryErrorCode},
-    process_io::{configure_process_group, kill_child_group},
+    process_io::{configure_process_group, kill_child_group, spawn_command},
     provider_command::{NeutralProviderCwd, apply_provider_path},
 };
 
@@ -97,7 +97,7 @@ pub(super) fn discover_with_cancellation(
     apply_provider_path(&mut command);
     configure_process_group(&mut command);
 
-    let child = command.spawn().map_err(|_| {
+    let child = spawn_command(&mut command).map_err(|_| {
         discovery_error(
             ProviderDiscoveryErrorCode::SpawnFailed,
             "Could not start GitHub Copilot model discovery.",

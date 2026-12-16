@@ -28,7 +28,7 @@ use qa_scribe_core::ai::{
 
 use crate::{
     jobs::JobControl,
-    process_io::{configure_process_group, kill_child_group},
+    process_io::{configure_process_group, kill_child_group, spawn_command},
     provider_command::{NeutralProviderCwd, apply_provider_path, provider_process_path},
 };
 
@@ -199,7 +199,7 @@ impl ProviderExecutor for ProcessProviderExecutor<'_> {
         apply_provider_path(&mut process);
         configure_process_group(&mut process);
 
-        let mut child = process.spawn().map_err(|error| error.to_string())?;
+        let mut child = spawn_command(&mut process).map_err(|error| error.to_string())?;
 
         // Take the pipes up front. If any is missing, kill+reap before
         // returning so we never leak a zombie (defect 2).

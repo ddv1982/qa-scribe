@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::process_io::{configure_process_group, kill_child_group};
+use crate::process_io::{configure_process_group, kill_child_group, spawn_command};
 
 use super::CommandProbe;
 use super::cancel::DiscoveryCancellation;
@@ -54,10 +54,11 @@ fn run_command_with_output_files(
     let (stdout, stderr) = output_files.create()?;
     configure_process_group(&mut command);
     let mut child = ProbeChild {
-        child: command
-            .stdout(Stdio::from(stdout))
-            .stderr(Stdio::from(stderr))
-            .spawn()?,
+        child: spawn_command(
+            command
+                .stdout(Stdio::from(stdout))
+                .stderr(Stdio::from(stderr)),
+        )?,
         cleanup_needed: true,
     };
     let started_at = Instant::now();

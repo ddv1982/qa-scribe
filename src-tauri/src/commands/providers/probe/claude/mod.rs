@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::{
     commands::providers::{ProviderDiscoveryError, ProviderDiscoveryErrorCode},
-    process_io::configure_process_group,
+    process_io::{configure_process_group, spawn_command},
     provider_command::{NeutralProviderCwd, apply_provider_path},
 };
 
@@ -154,7 +154,7 @@ pub(super) fn discover_with_cancellation(
     apply_provider_path(&mut command);
     configure_process_group(&mut command);
 
-    let mut child = super::ProbeChildGuard(command.spawn().map_err(|_| {
+    let mut child = super::ProbeChildGuard(spawn_command(&mut command).map_err(|_| {
         discovery_error(
             ProviderDiscoveryErrorCode::SpawnFailed,
             "Could not start Claude model discovery",

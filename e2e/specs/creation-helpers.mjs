@@ -4,12 +4,21 @@ export const creationGenerateSetup = '.creation-composer .creation-generate'
 /** Opens a new draft of this kind, if none is open, and switches it to Generate. Returns the switch option. */
 export async function openCreationAi(kind) {
   const label = kind === 'finding' ? 'Create finding' : 'Create test cases'
-  const composer = await $(`.creation-composer[aria-label="${kind === 'finding' ? 'New finding' : 'New test cases'}"]`)
-  if (!await composer.isExisting()) {
+  const composerSelector = `.creation-composer[aria-label="${kind === 'finding' ? 'New finding' : 'New test cases'}"]`
+  let clicked = false
+  await browser.waitUntil(async () => {
+    if (await $(composerSelector).isExisting()) return true
+    if (clicked) return false
     const create = await $(`button=${label}`)
-    await create.waitForClickable()
-    await create.click()
-  }
+    if (!await create.isClickable()) return false
+    try {
+      await create.click()
+      clicked = true
+    } catch {
+      // Button can unmount while an earlier click finishes opening the composer.
+    }
+    return await $(composerSelector).isExisting()
+  }, { timeout: 10_000, timeoutMsg: `Creation composer for ${kind} did not open` })
   const option = await (await $('[role="group"][aria-label="How to create"]')).$('button=Generate')
   await option.waitForClickable()
   if (await option.getAttribute('aria-pressed') !== 'true') await option.click()

@@ -25,7 +25,7 @@ use crate::{
         ChatPermissionDecision, ChatPermissionDecisionRequest, ChatPermissionDetails,
         GenerationJobStatus, JobControl, JobStore, PermissionReply,
     },
-    process_io::{configure_process_group, kill_child_group},
+    process_io::{configure_process_group, kill_child_group, spawn_command},
     provider_command::{NeutralProviderCwd, apply_provider_path, provider_process_path},
 };
 
@@ -135,8 +135,7 @@ fn execute_chat_duplex(
         process.env(crate::log_mcp::TOKEN_ENV, token);
     }
     configure_process_group(&mut process);
-    let mut child = process
-        .spawn()
+    let mut child = spawn_command(&mut process)
         .map_err(|error| format!("Could not start provider: {error}"))?;
     let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
     let (Some(mut stdin), Some(stdout), Some(stderr)) = pipes else {
