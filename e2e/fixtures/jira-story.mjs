@@ -30,7 +30,7 @@ export async function jiraStoryFixture(args) {
   const flag = join(process.env.QA_SCRIBE_E2E_FIXTURE_DIR, 'jira-retrieved')
   if (prompt.startsWith('QA_SCRIBE_JIRA_READ_V1')) {
     assert.equal(enabled, true)
-    assert.ok(args.some(arg => arg.endsWith('enabled_tools=["getAccessibleAtlassianResources","getJiraIssue","listJiraIssueComments"]')))
+    assert.ok(args.some(arg => arg.endsWith('enabled_tools=["getAccessibleAtlassianResources","getJiraIssue"]')))
     assert.match(prompt, /SHOP-412/)
     read('getAccessibleAtlassianResources', {}, {
       data: { resources: [{ cloudId, url, products: [{ id: 'jira', access: 'read-write' }] }] },
@@ -39,8 +39,15 @@ export async function jiraStoryFixture(args) {
     read('getJiraIssue', { cloudId, issueIdOrKey: key }, {
       key, fields: { summary: 'Reset a password', description: refreshed ? 'Expire links after 30 minutes.' : 'Expire links after 15 minutes.' },
     })
-    read('listJiraIssueComments', { cloudId, issueIdOrKey: key }, { comments: [{ id: '18', body: 'Do we also revoke active sessions?' }], total: 1 })
     writeFileSync(flag, 'read')
+    answer('done')
+    process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 215, output_tokens: 12, cached_input_tokens: 100 } }) + '\n')
+    return
+  }
+  if (prompt.startsWith('QA_SCRIBE_JIRA_CONTEXT_V1')) {
+    assert.ok(args.some(arg => arg.endsWith('enabled_tools=["listJiraIssueComments"]')))
+    assert.match(prompt, /SHOP-412/)
+    read('listJiraIssueComments', { cloudId, issueIdOrKey: key }, { comments: [{ id: '18', body: 'Do we also revoke active sessions?' }], total: 1 })
     answer('done')
     return
   }
@@ -57,6 +64,7 @@ export async function jiraStoryFixture(args) {
   }
   assert.match(prompt, /AC-1 Expire links after 15 minutes/)
   assert.match(prompt, /jira_context/)
+  assert.equal(prompt.split('Expire links after 15 minutes.').length, 2)
   const tag = prompt.match(/<html_fragment_[a-f0-9]+>/)?.[0]
   assert.ok(tag)
   answer(`${tag}<h2>Password reset</h2><h3>Expired link</h3><p>Open the link after 16 minutes.</p><p>Expected result: Link rejected.</p><p>Covers: AC-1</p>${tag.replace('<', '</')}`)

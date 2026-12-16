@@ -1,4 +1,4 @@
-import { MANAGED_ATTACHMENT_PROTOCOL } from '../tauri'
+import { MANAGED_ATTACHMENT_PROTOCOL } from '../bindings'
 
 export const managedAttachmentProtocol: string = MANAGED_ATTACHMENT_PROTOCOL
 

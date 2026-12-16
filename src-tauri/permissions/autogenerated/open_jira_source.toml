@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-jira-source"
+description = "Enables the open_jira_source command without any pre-configured scope."
+commands.allow = ["open_jira_source"]
+
+[[permission]]
+identifier = "deny-open-jira-source"
+description = "Denies the open_jira_source command without any pre-configured scope."
+commands.deny = ["open_jira_source"]

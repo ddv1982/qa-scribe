@@ -374,12 +374,22 @@ export function createSessionWriteActions(ctx: SessionActionsContext) {
   /**
    * Saves the Session sheet from its dialog: an explicit save, outside the pending-changes
    * machinery. Earlier Session writes settle first, so their responses cannot overwrite the
-   * sheet afterwards. Only the sheet fields are published, which leaves title state alone.
+   * sheet afterwards. Only a Jira import may also adopt a title for an untouched Session.
    * Throws on failure so the dialog can stay open with the error.
    */
   async function saveSessionSheet(sessionId: string, patch: SessionSheetPatch): Promise<void> {
     await waitForPendingSessionWrites()
+    const title = ctx.session.savedTitleRef.current
+    if (patch.title && (ctx.session.activeSessionIdRef.current !== sessionId || ctx.session.sessionTitleRef.current !== title)) {
+      throw new Error('Save your Session title before applying the Jira story.')
+    }
     const saved = await trackWrite(updateSession(sessionId, patch))
+    if (patch.title) {
+      resetTitleIntent(sessionId, saved.title)
+      publishTitleBaseline(sessionId, saved, title)
+      ctx.feedback.setNotice('Jira story added to Note')
+      return
+    }
     const withSheet = (session: Session): Session => session.id === saved.id ? {
       ...session,
       objectiveNotes: saved.objectiveNotes,

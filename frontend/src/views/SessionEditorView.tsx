@@ -1,3 +1,7 @@
+import { JiraNote } from '../jira/JiraNote'
+import { jiraNote, jiraNoteHtml } from '../jira/note'
+import { countWords } from '../ui/format'
+import { stripHtml } from '../editor/editorHtml'
 import { AlertCircle, CheckCircle2, ClipboardList, FileText, Loader2, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import type { ClipboardSnapshot, CopyState } from '../app/copyActions'
 import { RecordCreationActions, type RecordCreationCommands } from './RecordCreationActions'
@@ -11,7 +15,7 @@ import type { Notice } from '../app/types'
 import { SessionSheetRow } from './SessionSheetDialog'
 import type { BusyAction } from '../ui/types'
 import type { PendingAiActions } from '../ui/types'
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ChatMode } from '../bindings'
 
@@ -99,6 +103,9 @@ export function SessionEditorView({
   /** Host beside the Session tabs. `null` waits for the host; omit it to render the actions in place. */
   headerActionsTarget?: HTMLElement | null
 }) {
+  const imported = useMemo(() => activeSession && jiraNote(activeSession), [activeSession])
+  const storyHtml = useMemo(() => imported ? jiraNoteHtml(imported) : '', [imported])
+  const storyWords = useMemo(() => storyHtml ? countWords(stripHtml(storyHtml)) : 0, [storyHtml])
   const deletingSession = busyAction === 'delete-session'
   const undoingGeneration = busyAction === 'undo-generation'
   const summaryPending = Boolean(pendingAiActions.summary)
@@ -157,7 +164,7 @@ export function SessionEditorView({
       </div>
       <ActionButton variant="quiet" size="compact" iconOnly icon={ClipboardList} aria-label="Session sheet" tooltip="Session sheet" onClick={onOpenSessionSheet} />
       <CopyControls
-        snapshot={{ target: { kind: 'note', sessionId: activeSession.id, action: 'jira-text' }, title: sessionTitle, bodyHtml: noteBodyHtml }}
+        snapshot={{ target: { kind: 'note', sessionId: activeSession.id, action: 'jira-text' }, title: sessionTitle, bodyHtml: storyHtml + noteBodyHtml }}
         copyState={copyState} onCopy={onCopy} disabled={isBusy} label="Note" screenshotCount={noteScreenshotCount} size="compact" />
       <ActionButton variant="destructive-quiet" size="compact" iconOnly icon={Trash2} aria-label="Delete Session" tooltip="Delete Session" tooltipAlign="end" loading={deletingSession} disabled={isBusy} onClick={() => void onDeleteSession()} />
     </div>
@@ -188,11 +195,12 @@ export function SessionEditorView({
             {onRecoverNote ? <ActionButton variant="secondary" type="button" disabled={isBusy} onClick={() => void onRecoverNote()}>Recover Session Note</ActionButton> : null}
           </div> : null}
           {sessionMode === 'write_note' && !noteReadOnly ? noteHandoffContent : null}
+          {imported ? <JiraNote note={imported} /> : null}
           <RichTextEditor onJira={onJira} editorId={editorId} value={noteBody} readOnly={noteReadOnly} onChange={onSetNoteBody} className="note-rich-editor" />
         </div>
         <footer className="editor-footer">
           <StatusPill notice={notice} error={sessionTitleValidationError ?? error} busyAction={busyAction} saveState={sessionSaveState} />
-          <span>{noteWordCount} words</span>
+          <span>{noteWordCount + storyWords} words</span>
         </footer>
       </section>
 

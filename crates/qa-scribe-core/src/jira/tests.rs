@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 fn request() -> JiraRequest {
     JiraRequest {
+        depth: None,
         session_id: "s".into(),
         reference: "SHOP-12".into(),
         focus: "expiry".into(),
@@ -396,4 +397,103 @@ fn formatted_identifiers_survive_jira_extraction_and_quote_verification() {
         "Return ERR_AUTH. Retry. Stop."
     );
     assert!(evidence.extract(&draft.to_string()).is_ok());
+}
+
+#[test]
+fn optional_reads_only_request_explicit_same_site_sources_and_missing_comments() {
+    let target = reference("SHOP-12").unwrap();
+    let mut prefs = JiraPreferences {
+        confluence: true,
+        subtasks: false,
+        ..Default::default()
+    };
+    let primary = |description: &str| {
+        let mut data = events();
+        data[1] = tool(
+            "getJiraIssue",
+            json!({"cloudId":"shop","issueIdOrKey":"SHOP-12"}),
+            json!({
+                "key":"SHOP-12","fields":{"summary":"Reset","description":description,
+                    "comment":{"total":0,"comments":[]},"parent":{"key":"SHOP-99"}}
+            }),
+        );
+        data.truncate(2);
+        result(data, GenerationOutputFormat::CodexJsonl)
+    };
+    let no_pages = primary("See https://other.atlassian.net/wiki/spaces/M/pages/111/Title");
+    let lookup = Lookup::new(&no_pages, &target, &prefs).unwrap();
+    assert!(lookup.follow_up().is_none());
+    let e = Evidence::from_lookup(lookup, None, &request(), &prefs).unwrap();
+    assert!(e.warnings.is_empty());
+    assert!(
+        e.report
+            .details
+            .iter()
+            .any(|d| d.contains("Confluence skipped"))
+    );
+    let linked = primary(
+        "See https://shop.atlassian.net/wiki/spaces/M/pages/222/Title and https://other.atlassian.net/wiki/spaces/M/pages/111/Title",
+    );
+    let lookup = Lookup::new(&linked, &target, &prefs).unwrap();
+    let (prompt, tools) = lookup.follow_up().unwrap();
+    assert_eq!(tools, vec!["getConfluenceContent"]);
+    assert!(prompt.contains("222") && !prompt.contains("111") && !prompt.contains("SHOP-99"));
+    let e = Evidence::from_lookup(lookup, None, &request(), &prefs).unwrap();
+    assert_eq!(e.report.unavailable, vec!["Confluence/222"]);
+    prefs.depth = crate::domain::JiraDepth::Quick;
+    assert!(
+        Lookup::new(&linked, &target, &prefs)
+            .unwrap()
+            .follow_up()
+            .is_none()
+    );
+}
+
+#[test]
+fn duplicate_passages_keep_citations_and_reuse_only_identical_extractions() {
+    let mut data = events();
+    data[2] = tool(
+        "listJiraIssueComments",
+        json!({"cloudId":"shop","issueIdOrKey":"SHOP-12"}),
+        json!({"total":2,"comments":[{"id":"20","body":"Reject reused links."},{"id":"21","body":"Reject reused links."}]}),
+    );
+    let req = request();
+    let prefs = JiraPreferences::default();
+    let e = collect(data, &req, &prefs).unwrap();
+    assert_eq!(
+        e.prompt(&prefs, None)
+            .matches("Reject reused links.")
+            .count(),
+        1
+    );
+    assert_eq!(
+        e.report.duplicates["SHOP-12/comment/20"],
+        "SHOP-12/description"
+    );
+    let saved = JiraSnapshot {
+        story: e.parse_review(&review().to_string()).unwrap(),
+        bindings: vec![],
+        retired: vec![],
+        excluded: vec![],
+        needs_review: vec![],
+    };
+    let mut saved = saved;
+    assert!(e.reuse(Some(&saved), &prefs, "model").is_none());
+    let mut report = e.report.clone();
+    report.fingerprint = e.fingerprint(&prefs, "model", &saved.story);
+    saved.story.report = Some(report);
+    let refreshed = e.reuse(Some(&saved), &prefs, "model").unwrap();
+    assert!(
+        refreshed
+            .sources
+            .contains(&"SHOP-12/comment/21".to_string())
+    );
+    assert!(e.reuse(Some(&saved), &prefs, "other").is_none());
+    let changed = JiraPreferences {
+        prompt: "Different instructions".into(),
+        ..prefs.clone()
+    };
+    assert!(e.reuse(Some(&saved), &changed, "model").is_none());
+    let new_data = collect(events(), &req, &prefs).unwrap();
+    assert!(new_data.reuse(Some(&saved), &prefs, "model").is_none());
 }

@@ -7,8 +7,16 @@ import test from 'node:test'
 
 const childSource = `
 import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
 import { pathToFileURL } from 'node:url'
 const input = JSON.parse(process.argv[1])
+if (input.broken) {
+  // A parallel native test can already be serving /status on the default port.
+  const socket = createServer()
+  await new Promise((resolve, reject) => socket.once('error', reject).listen(0, '127.0.0.1', resolve))
+  input.options.embeddedPort = socket.address().port
+  await new Promise(resolve => socket.close(resolve))
+}
 const require = createRequire(import.meta.url)
 const Module = require('node:module')
 const load = Module._load

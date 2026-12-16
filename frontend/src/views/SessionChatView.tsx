@@ -427,7 +427,7 @@ export function SessionChatView(props: SessionChatViewProps) {
             {!story && !testRun && !submitted && props.onSuggestEdit ? <ActionButton variant="secondary" type="button" disabled={Boolean(sendReason)}
               onClick={() => { if (!sendReason) void props.onSuggestEdit?.(null) }}>Suggest edit</ActionButton> : null}
             {story ? <ActionButton variant="quiet" disabled={Boolean(sendReason)} onClick={() => void onSend()}>Send as chat</ActionButton> : null}
-            <ActionButton variant="primary" type="button" disabled={!story && Boolean(sendReason)} aria-describedby={story ? undefined : `${id}-send-reason`} onClick={send}>{story ? 'Review Jira story' : 'Send'}</ActionButton>
+            <ActionButton variant="primary" type="button" disabled={!story && Boolean(sendReason)} aria-describedby={story ? undefined : `${id}-send-reason`} onClick={send}>{story ? 'Import Jira story' : 'Send'}</ActionButton>
             </div>
           </div>
         </div>

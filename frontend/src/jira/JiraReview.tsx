@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Channel } from '@tauri-apps/api/core'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { commands, JIRA_DEFAULTS, type AppSettings, type JiraAttachment, type JiraPointKind, type JiraSnapshot, type JiraStory, type Session } from '../bindings'
+import { commands, JIRA_DEFAULTS, type AppSettings, type JiraDepth, type JiraProgress, type JiraAttachment, type JiraPointKind, type JiraSnapshot, type JiraStory, type Session } from '../bindings'
 import { ActionButton } from '../components/ActionButton'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { formatError } from '../ui/format'
 import { applyReview, jiraIntent, jiraReference, ready, reviewRows, type JiraIntent, type ReviewRow } from './requirements'
+import { Citation, Sources } from './JiraNote'
+import { ImportDepth, ImportUsage, ReadingStory } from './JiraProgress'
 import './jira.css'
 
 const kinds: Record<JiraPointKind, string> = {
@@ -33,8 +35,11 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const current = useRef<AbortController | null>(null)
   const preferences = settings?.jiraImport ?? JIRA_DEFAULTS
+  const [depth, setDepth] = useState<JiraDepth>(prior?.story.report?.depth ?? preferences.depth ?? 'standard')
+  const [progress, setProgress] = useState<JiraProgress | null>(null)
   const provider = settings?.selectedAiProvider
   const unavailable = !settings?.generationReadSources?.includes('jira') ? 'Enable Jira issues under Settings → Generate may read, then save Settings.'
     : provider === 'copilot_cli' ? 'Choose Claude Code or Codex in Settings to read Jira. Copilot can generate from approved requirements.' : null
@@ -55,19 +60,26 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
     if (current.current) return
     const request = new AbortController()
     current.current = request
+    setProgress(null)
+    bodyRef.current?.scrollTo?.(0, 0)
     setBusy('reading')
     setError(null)
     try {
       if (files.length > 4 || files.some(file => file.size > 16000 || !/\.(txt|csv|md|json)$/i.test(file.name))) throw new Error('Choose up to four text, Markdown, JSON or CSV files of 16 KB each.')
       const attachments: JiraAttachment[] = await Promise.all(files.map(async file => ({ name: file.name, text: await file.text() })))
       if (request.signal.aborted) return
-      const started = new Channel<string>()
-      started.onmessage = jobId => {
+      const started = new Channel<JiraProgress>()
+      let registered = false
+      started.onmessage = status => {
+        if (!request.signal.aborted && current.current === request) setProgress(status)
+        if (registered) return
+        registered = true
+        const { jobId } = status
         const cancel = () => { void commands.cancelAiActionJob(jobId).catch(() => undefined) }
         if (request.signal.aborted) cancel()
         else request.signal.addEventListener('abort', cancel, { once: true })
       }
-      const result = await commands.readJiraStory({ sessionId: session.id, reference: target, focus, attachments }, started)
+      const result = await commands.readJiraStory({ sessionId: session.id, reference: target, focus, attachments, depth }, started)
       if (request.signal.aborted) return
       if (prior && result.url !== prior.story.url) throw new Error('This Session already has another Jira story. Import this one in a new Session.')
       setRows(reviewRows(result, prior, criteria))
@@ -93,23 +105,25 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
     }
   }
 
-  const sources = ['Description and acceptance fields', preferences.comments && 'comments', preferences.subtasks && 'subtasks',
-    preferences.linkedIssues && 'parent and linked issues', preferences.confluence && settings?.generationReadSources?.includes('confluence') && 'Confluence'].filter(Boolean).join(', ')
-  return <Dialog title={story ? `${story.key} · ${story.title}` : prior ? 'Refresh Jira requirements' : 'Import Jira story'}
+  const sources = ['Description and acceptance fields', depth !== 'quick' && preferences.comments && (depth === 'standard' ? 'up to 20 comments' : 'up to 100 comments'),
+    depth !== 'quick' && preferences.subtasks && 'subtasks', depth === 'thorough' && preferences.linkedIssues && 'parent and linked issues',
+    depth !== 'quick' && preferences.confluence && settings?.generationReadSources?.includes('confluence') && 'direct Confluence links'].filter(Boolean).join(', ')
+  return <Dialog title={story ? `${story.key} · ${story.title}` : prior ? 'Update from Jira' : 'Import Jira story'}
     className="jira-review" initialFocus="title" onCancel={leave}
     actions={<>
       <ActionButton variant="quiet" disabled={busy === 'saving'} onClick={leave}>{busy === 'reading' ? 'Cancel import' : 'Back to sheet'}</ActionButton>
       {story ? <>
-        <ActionButton disabled={busy !== null || (!prior && !selected)} onClick={() => void save(false)}>Apply to Session</ActionButton>
-        <ActionButton variant="primary" disabled={busy !== null || !selected} onClick={() => void save(true)}>Apply and set up tests</ActionButton>
+        <ActionButton disabled={busy !== null} onClick={() => void save(false)}>Apply to Note</ActionButton>
+        <ActionButton variant="primary" disabled={busy !== null || !selected} onClick={() => void save(true)}>Apply &amp; prepare tests</ActionButton>
       </> : <ActionButton variant="primary" icon={RefreshCw} loading={busy === 'reading'} disabled={Boolean(unavailable) || !target}
         onClick={() => void read()}>{busy === 'reading' ? 'Reading story…' : 'Extract requirements'}</ActionButton>}
     </>}>
-    <div className="jira-body" key={story?.retrievedAt ?? 'start'}>
+    <div ref={bodyRef} className="jira-body" key={story?.retrievedAt ?? 'start'}>
       {story ? <>
         <p className="jira-summary">{story.goal}<small>{story.url} · Read {new Date(story.retrievedAt).toLocaleString()}</small></p>
-        <details><summary><ChevronRight size={14} className="disclosure-chevron" />Sources read ({story.sources.length})</summary>
-          {story.sources.map(source => <p key={source}>{source}</p>)}</details>
+        <Sources story={story} />
+        <ImportUsage story={story} />
+        <p className="field-description">Applying updates the Jira section and Session sheet. Your own notes, screenshots and custom title stay intact.</p>
         {story.updated ? <p className="field-description">Last updated in Jira · {story.updated}</p> : null}
         {story.warnings.map((warning, index) => <p className="inline-message advisory" key={index}>{warning}</p>)}
         <h3>Requirements · {selected} selected</h3>
@@ -117,17 +131,19 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         {prior ? <p className="field-description">Keep local edits or replace them. Replacements get new IDs and flag older test cases for review.</p> : null}
         {session.relatedReference && !prior && jiraReference(session.relatedReference) !== story.key && jiraReference(session.relatedReference) !== story.url ?
           <p className="inline-message advisory">Applying will replace the current reference “{session.relatedReference}”.</p> : null}
-        {!rows.length ? <p role="status">No testable requirements were found. Check the source material and open questions.</p> : null}
+        {!rows.length ? <p role="status">No testable requirements were found. You can still add the story and its sources to your Note.</p> : null}
         {rows.map((row, i) => <Requirement key={i} story={story} row={row} disabled={busy !== null}
           update={patch => setRows(before => before.map((r, n) => n === i ? { ...r, ...patch } : r))} />)}
         <StoryContext story={story} />
         <ActionButton variant="quiet" disabled={!!busy} onClick={() => { setStory(null); setError(null) }}>Change import options</ActionButton>
       </> : <>
+        {busy === 'reading' ? <ReadingStory progress={progress} /> : null}
         <Field label="Jira issue key or link"><input value={reference} disabled={!!busy || !!prior} onChange={event => { setReference(event.target.value); setError(null) }} placeholder="SHOP-412 or https://…atlassian.net/browse/SHOP-412" /></Field>
         {normalized && !jiraReference(reference) ? <p className="field-description">Using {normalized}</p> : null}
         {reference && !normalized ? <p className="field-error" role="alert">Use one issue key or an HTTPS Jira Cloud browse link.</p> : null}
         {differentStory ? <p className="field-error" role="alert">This Session is linked to {prior?.story.key}. Start a new Session for another story.</p> : null}
         <Field label="Testing focus (optional)"><textarea value={focus} maxLength={1000} disabled={!!busy} rows={2} placeholder="Focus on negative cases and boundary values" onChange={event => setFocus(event.target.value)} /></Field>
+        <ImportDepth value={depth} onChange={setDepth} disabled={!!busy} />
         <p className="field-description">{sources}. Change sources in Settings → Jira story requirements.</p>
         <details><summary><ChevronRight size={14} className="disclosure-chevron" />Include local copies of Jira attachments</summary>
           <p>Only select matching text files you want to send to the provider. Up to four files, 16 KB each. QA Scribe checks the filenames against Jira, not the contents.</p>
@@ -136,12 +152,13 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         {files.length ? <p>{files.map(file => file.name).join(', ')} <ActionButton variant="quiet" disabled={!!busy} onClick={() => setFiles([])}>Clear files</ActionButton></p> : null}
         <p className="field-description">Uses the saved provider ({provider === 'claude_code' ? 'Claude Code' : provider === 'copilot_cli' ? 'Copilot' : 'Codex'}). Jira is read-only. Applying also saves the Session sheet.</p>
         {unavailable ? <p role="alert" className="inline-message advisory">{unavailable}</p> : null}
-        {busy === 'reading' ? <p role="status">Checking Jira sources and extracting requirements…</p> : null}
         {prior ? <details><summary><ChevronRight className="disclosure-chevron" size={14} />Saved review · {new Date(prior.story.retrievedAt).toLocaleString()}</summary>
           <p>{prior.story.goal}</p>
           {prior.story.warnings.map((warning, index) => <p key={index}>{warning}</p>)}
           {prior.bindings.map(b => <p key={b.id}>{b.id} · {b.approved}<br /><small>{prior.story.points[b.point].source} · “{prior.story.points[b.point].quote}”</small></p>)}
           <StoryContext story={prior.story} />
+          <Sources story={prior.story} />
+          <ImportUsage story={prior.story} />
         </details> : null}
       </>}
       {error ? <p role="alert" className="field-error">{error}</p> : null}
@@ -165,7 +182,7 @@ function Requirement({ story, row, disabled, update }: { story: JiraStory; row: 
     </> : <label className="read-source-option"><input type="checkbox" checked={row.action === 'use'} disabled={disabled}
       onChange={e => update({ action: e.target.checked ? 'use' : 'skip' })} />{kinds[point.kind]}{row.action === 'skip' ? ` · ${point.text}` : ''}</label>}
     {row.action === 'use' ? <Field label={<span className="sr-only">{`Wording for ${label}`}</span>}><textarea rows={2} value={row.text} disabled={disabled} maxLength={1000} onChange={e => update({ text: e.target.value })} /></Field> : null}
-    {point ? <small>{point.source} · “{point.quote}”</small> : null}
+    {point ? <Citation story={story} point={point} /> : null}
   </div>
 }
 
@@ -173,6 +190,6 @@ function StoryContext({ story }: { story: JiraStory }) {
   return <>{story.points.map((point, index) => ready(point) ? null : <div className="jira-context" data-kind={point.kind} key={index}>
     <strong>{kinds[point.kind]}</strong>
     <p>{point.text}</p>
-    <small>{point.source} · “{point.quote}”</small>
+    <Citation story={story} point={point} />
   </div>)}</>
 }

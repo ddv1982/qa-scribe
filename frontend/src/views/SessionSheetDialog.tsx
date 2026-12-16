@@ -5,13 +5,13 @@ import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import type { Session, AppSettings, JiraSnapshot } from '../tauri'
 import { JiraReview } from '../jira/JiraReview'
-import { jiraReference, type JiraIntent } from '../jira/requirements'
+import { jiraTitle, jiraReference, type JiraIntent } from '../jira/requirements'
 import { ACCEPTANCE_CRITERIA_MAX_LENGTH, normalizeCriteria, parseCriteria } from '../testware/acceptanceCriteria'
 import { formatError } from '../ui/format'
 
 /** The Session fields the sheet edits. The charter is stored as Objective Notes. */
 export type SessionSheetPatch = Pick<Session,
-  'objectiveNotes' | 'relatedReference' | 'acceptanceCriteria' | 'timeboxMinutes' | 'debriefNotes' | 'testingPercent' | 'bugPercent' | 'setupPercent'> & { jiraSnapshot?: JiraSnapshot | null; expectedSheetVersion?: string }
+  'objectiveNotes' | 'relatedReference' | 'acceptanceCriteria' | 'timeboxMinutes' | 'debriefNotes' | 'testingPercent' | 'bugPercent' | 'setupPercent'> & { title?: string; jiraSnapshot?: JiraSnapshot | null; expectedSheetVersion?: string }
 
 type SheetValues = {
   charter: string
@@ -141,7 +141,8 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
     onApply={async (snapshot, criteria, generate) => {
       const result = sheetPatch({ ...values, reference: snapshot.story.url, criteria }, snapshot)
       if ('error' in result) throw new Error(result.error)
-      await onSave({ ...result.patch, jiraSnapshot: snapshot, expectedSheetVersion: original.updatedAt }, generate)
+      const title = jiraTitle(original, snapshot.story)
+      await onSave({ ...result.patch, ...(title ? { title } : {}), jiraSnapshot: snapshot, expectedSheetVersion: original.updatedAt }, generate)
     }} />
 
   return (
@@ -167,7 +168,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
         <ActionButton variant="quiet" disabled={saving} onClick={() => setRequest({
           reference: original.jiraSnapshot?.story.url ?? jiraReference(values.reference) ?? values.reference,
           focus: original.jiraSnapshot?.story.focus ?? '',
-        })}>{original.jiraSnapshot ? 'Review or refresh Jira story' : 'Import Jira story'}</ActionButton>
+        })}>{original.jiraSnapshot ? 'Update from Jira' : 'Import Jira story'}</ActionButton>
         <Field label="Acceptance criteria" hint="One per line. Lines without an id are numbered AC-1, AC-2, … when you save.">
           <textarea aria-label="Acceptance criteria" aria-invalid={error?.field === 'criteria' ? true : undefined} rows={3} placeholder="AC-1 Empty street shows an error" {...bind('criteria')} />
         </Field>

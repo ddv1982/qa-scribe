@@ -356,7 +356,7 @@ it('keeps missing and legacy historical model evidence explicit', () => {
 it('routes explicit Jira test requests to review without losing the chat option', () => {
   const onJira = vi.fn()
   const { props } = mount({ composer: 'I want to test SHOP-412. Focus on retries.', onJira })
-  fireEvent.click(button('Review Jira story'))
+  fireEvent.click(button('Import Jira story'))
   expect(onJira).toHaveBeenCalledWith({ reference: 'SHOP-412', focus: 'Focus on retries.' })
   expect(props.onSend).not.toHaveBeenCalled()
   fireEvent.click(button('Send as chat'))
