@@ -44,16 +44,44 @@ class NativeLifecycleLauncher extends TauriLauncher {
 }
 export { NativeLifecycleLauncher as launcher }
 
+let capturingFailureScreenshot = false
+
+export async function saveFailureScreenshot(browser, filePath) {
+  capturingFailureScreenshot = true
+  try {
+    return await browser.saveScreenshot(filePath)
+  } finally {
+    capturingFailureScreenshot = false
+  }
+}
+
 export default class NativeLifecycle extends TauriService {
   constructor(options, ...args) {
     super(options, ...args)
     this.lifecycleDirectory = options.logDir
+    this.singleWindow = options.singleWindow === true
+    this.captureScreenshots = options.captureScreenshots ?? process.env.QA_SCRIBE_E2E_SCREENSHOTS === '1'
     this.commandTimings = new Map()
   }
-  before(...args) { return measureLifecycle(this.lifecycleDirectory, 'worker.before', () => super.before(...args)) }
+  async before(capabilities, specs, browser) {
+    return measureLifecycle(this.lifecycleDirectory, 'worker.before', async () => {
+      const result = await super.before(capabilities, specs, browser)
+      if (!this.captureScreenshots && browser && typeof browser.overwriteCommand === 'function') {
+        browser.overwriteCommand('saveScreenshot', async (originalSaveScreenshot, filePath) => {
+          if (capturingFailureScreenshot) return originalSaveScreenshot(filePath)
+          return Buffer.alloc(0)
+        })
+      }
+      return result
+    })
+  }
   async beforeCommand(name, ...args) {
     const start = performance.now()
     try {
+      // QA Scribe is a single-window application; skipping @wdio/tauri-service's
+      // per-command ensureActiveWindowFocus avoids two extra WebDriver IPC round-trips
+      // on every $/findElement/elementClick and eliminates 20-30s focus-recovery stalls.
+      if (this.singleWindow) return
       return await super.beforeCommand(name, ...args)
     } finally {
       const elapsedMs = performance.now() - start

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import NativeLifecycle, { measureLifecycle } from '../e2e/native-lifecycle.mjs'
+import NativeLifecycle, { measureLifecycle, saveFailureScreenshot } from '../e2e/native-lifecycle.mjs'
 import TauriService from '../frontend/node_modules/@wdio/tauri-service/dist/esm/index.js'
 
 test('lifecycle timing retains the original result and records the real operation', async t => {
@@ -51,4 +51,47 @@ test('command timing always delegates to the original service and preserves its 
   assert.deepEqual(original.mock.calls[0].arguments, ['getTitle', ['owned argument']])
   assert.equal(service.commandTimings.get('getTitle').calls, 1)
   assert.ok(service.commandTimings.get('getTitle').elapsedMs >= 0)
+})
+
+test('singleWindow skips per-command focus delegation while still recording command timings', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'pr82-lifecycle-single-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const original = t.mock.method(TauriService.prototype, 'beforeCommand', async () => {
+    throw new Error('should not delegate in singleWindow mode')
+  })
+  const service = new NativeLifecycle({ driverProvider: 'embedded', singleWindow: true, logDir: directory }, {}, {})
+  await service.beforeCommand('$', ['button'])
+  assert.equal(original.mock.callCount(), 0)
+  assert.equal(service.commandTimings.get('$').calls, 1)
+})
+
+test('opt-in screenshots skip routine saveScreenshot while preserving failure capture helper', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'pr82-lifecycle-shots-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.mock.method(TauriService.prototype, 'before', async () => {})
+  const calls = []
+  const makeBrowser = () => {
+    let impl = async (filePath) => { calls.push(filePath); return Buffer.from('png') }
+    return {
+      saveScreenshot(filePath) { return impl(filePath) },
+      overwriteCommand(name, wrapper) {
+        assert.equal(name, 'saveScreenshot')
+        const prev = impl
+        impl = (filePath) => wrapper(prev, filePath)
+      },
+    }
+  }
+  const browser = makeBrowser()
+  const skipped = new NativeLifecycle({ driverProvider: 'embedded', captureScreenshots: false, logDir: directory }, {}, {})
+  await skipped.before({}, [], browser)
+  await browser.saveScreenshot('/tmp/routine.png')
+  assert.deepEqual(calls, [])
+  await saveFailureScreenshot(browser, '/tmp/failure.png')
+  assert.deepEqual(calls, ['/tmp/failure.png'])
+
+  const enabledBrowser = makeBrowser()
+  const enabled = new NativeLifecycle({ driverProvider: 'embedded', captureScreenshots: true, logDir: directory }, {}, {})
+  await enabled.before({}, [], enabledBrowser)
+  await enabledBrowser.saveScreenshot('/tmp/enabled.png')
+  assert.deepEqual(calls, ['/tmp/failure.png', '/tmp/enabled.png'])
 })

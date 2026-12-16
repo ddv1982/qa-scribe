@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ExecutionReporter from './execution-reporter.mjs'
+import { saveFailureScreenshot } from './native-lifecycle.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const artifacts = process.env.QA_SCRIBE_E2E_ARTIFACTS ?? path.join(root, 'artifacts', 'e2e')
@@ -33,6 +34,7 @@ export const config = {
       {
         appBinaryPath: binary,
         driverProvider: 'embedded',
+        singleWindow: true,
         captureBackendLogs: true,
         captureFrontendLogs: true,
         logDir: artifacts,
@@ -42,6 +44,6 @@ export const config = {
   afterTest: async function (_test, _context, result) {
     if (result.passed) return
     const safeName = result.error?.message?.replace(/[^a-z0-9]+/gi, '-').slice(0, 80) || `failure-${Date.now()}`
-    await browser.saveScreenshot(path.join(artifacts, `${safeName}.png`))
+    await saveFailureScreenshot(browser, path.join(artifacts, `${safeName}.png`))
   },
 }
