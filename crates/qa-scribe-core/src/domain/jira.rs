@@ -89,6 +89,9 @@ pub struct JiraSnapshot {
     #[serde(default)]
     #[specta(optional)]
     pub needs_review: Vec<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub excluded: Vec<JiraPoint>,
 }
 
 impl JiraSnapshot {

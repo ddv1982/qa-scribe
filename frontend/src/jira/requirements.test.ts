@@ -57,6 +57,34 @@ describe('Review and refresh', () => {
     const rows = reviewRows(initial, first.snapshot, first.criteria)
     expect(rows[0]).toMatchObject({ status: 'unchanged', oldId: 'AC-2' })
     expect(applyReview(initial, first.snapshot, first.criteria, rows)).toEqual(first)
-    expect(reviewRows(initial, first.snapshot, manual)[0].action).toBe('skip')
+    const deleted = reviewRows(initial, first.snapshot, manual)
+    expect(deleted[0].action).toBe('skip')
+    expect(normalizeCriteria(manual + '\nUnrelated new rule', [], ['AC-2'])).toContain('AC-3 Unrelated new rule')
+    const keptRemoved = applyReview(initial, first.snapshot, manual, deleted)
+    const refreshed = reviewRows(initial, keptRemoved.snapshot, keptRemoved.criteria)
+    expect(refreshed[0].action).toBe('skip')
+    expect(applyReview(initial, keptRemoved.snapshot, manual, refreshed).criteria).toBe(manual)
   })
+
+  it('remembers explicit removal across missing reads and permits deliberate re-import', () => {
+    const rows = reviewRows(initial, first.snapshot, first.criteria)
+    rows[0].action = 'remove'
+    const removed = applyReview(initial, first.snapshot, first.criteria, rows)
+    const partial = applyReview(story(), removed.snapshot, manual, [])
+    const refreshed = reviewRows(initial, partial.snapshot, manual)
+    expect(refreshed[0].action).toBe('skip')
+    refreshed[0].action = 'use'
+    const restored = applyReview(initial, partial.snapshot, manual, refreshed)
+    expect(restored.criteria).toBe('AC-1 Existing rule\nAC-3 Expire after 15 min')
+    expect(reviewRows(initial, restored.snapshot, restored.criteria)[0].action).toBe('keep')
+  })
+})
+
+it('keeps independent decisions for two behaviours quoted from one sentence', () => {
+  const combined = story({ quote: 'Check A and B', text: 'Check A' }, { quote: 'Check A and B', text: 'Check B' })
+  const rows = reviewRows(combined, null, '')
+  rows[0].action = 'skip'
+  const first = applyReview(combined, null, '', rows)
+  const again = reviewRows(combined, first.snapshot, first.criteria)
+  expect(again.map(r => r.action)).toEqual(['skip', 'keep'])
 })

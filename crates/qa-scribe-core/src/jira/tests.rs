@@ -241,6 +241,7 @@ fn snapshot_and_criteria_save_together_and_reject_stale_refreshes() {
         }],
         retired: vec![],
         needs_review: vec![],
+        excluded: vec![],
     };
     let patch = SessionPatch {
         acceptance_criteria: Some(Some("AC-1 Reject reused links.".into())),

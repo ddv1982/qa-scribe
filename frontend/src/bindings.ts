@@ -839,6 +839,7 @@ export type JiraSnapshot = {
 	bindings: JiraBinding[],
 	retired: string[],
 	needsReview?: string[],
+	excluded?: JiraPoint[],
 };
 
 export type JiraStory = {

@@ -52,10 +52,17 @@ export type ReviewRow = {
   action: 'use' | 'keep' | 'remove' | 'skip'
 }
 
+function matchesExclusion(left: JiraPoint, right: JiraPoint, story: JiraStory) {
+  if (left.text === right.text) return true
+  const sharesQuote = (p: JiraPoint) => p.source === left.source && p.quote === left.quote
+  // A single sentence can contain several independently selectable requirements.
+  return sharesQuote(right) && story.points.filter(p => ready(p) && sharesQuote(p)).length === 1
+}
+
 const same = (left: string, right: string) => left.trim() === right.trim()
 
 export function reviewRows(story: JiraStory, previous: JiraSnapshot | null, criteria: string): ReviewRow[] {
-  const current = parseCriteria(normalizeCriteria(criteria, previous?.retired))
+  const current = parseCriteria(normalizeCriteria(criteria, previous?.retired, previous?.bindings.map(b => b.id)))
   const prior = previous?.story.url === story.url ? previous : null
   const unused = new Map(prior?.bindings.map(b => [b.id, b]))
   const reservedMatches = new Set(prior?.bindings.filter(b => story.points.some(p =>
@@ -70,7 +77,7 @@ export function reviewRows(story: JiraStory, previous: JiraSnapshot | null, crit
     const binding = exact ?? (suggested && !reservedMatches.has(suggested.id) ? suggested : undefined)
     if (!binding) {
       rows.push({ index, text: point.text, status: 'new', edited: false,
-        action: current.some(line => same(line.text, point.text)) ? 'skip' : 'use' })
+        action: prior?.excluded?.some(p => matchesExclusion(p, point, story)) || current.some(line => same(line.text, point.text)) ? 'skip' : 'use' })
       continue
     }
     unused.delete(binding.id)
@@ -88,9 +95,11 @@ export function reviewRows(story: JiraStory, previous: JiraSnapshot | null, crit
 
 export function applyReview(story: JiraStory, previous: JiraSnapshot | null, criteria: string, rows: ReviewRow[]) {
   const retired = new Set(previous?.retired)
-  const lines = parseCriteria(normalizeCriteria(criteria, [...retired]))
+  const lines = parseCriteria(normalizeCriteria(criteria, [...retired], previous?.bindings.map(b => b.id)))
   const taken = new Set([...lines.map(line => line.id.toUpperCase()), ...retired, ...(previous?.bindings.map(b => b.id) ?? [])])
   const needsReview: string[] = []
+  let excluded = previous?.excluded ?? []
+  const skipped: JiraPoint[] = []
   const bindings: JiraSnapshot['bindings'] = []
   let next = 1
   const points = [...story.points]
@@ -109,6 +118,12 @@ export function applyReview(story: JiraStory, previous: JiraSnapshot | null, cri
       if (old) lines.splice(lines.indexOf(old), 1)
       retired.add(row.oldId)
     }
+    const priorBinding = previous?.bindings.find(b => b.id === row.oldId)
+    const source = story.points[row.index] ?? (priorBinding && previous?.story.points[priorBinding.point])
+    if (source) {
+      excluded = excluded.filter(p => !matchesExclusion(p, source, story))
+      if (row.action !== 'use') skipped.push(source)
+    }
     if (row.action !== 'use') continue
     const text = row.text.trim()
     if (!text || /[\r\n]/.test(text)) throw new Error('Each selected requirement needs one line of text.')
@@ -118,6 +133,6 @@ export function applyReview(story: JiraStory, previous: JiraSnapshot | null, cri
     bindings.push({ id, point: row.index, approved: text })
     lines.push({ id, text })
   }
-  const snapshot: JiraSnapshot = { story: { ...story, points }, bindings, needsReview, retired: [...retired] }
+  const snapshot: JiraSnapshot = { story: { ...story, points }, bindings, needsReview, excluded: [...excluded, ...skipped], retired: [...retired] }
   return { snapshot, criteria: lines.map(line => `${line.id} ${line.text}`).join('\n') }
 }

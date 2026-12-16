@@ -41,8 +41,8 @@ function hasSessionSheet(session: Session): boolean {
 type SheetErrorField = 'criteria' | 'timebox' | 'split'
 
 /** Turns the form into a patch, or explains the first problem. Blank fields clear. */
-function sheetPatch(values: SheetValues, retired: string[] = []): { patch: SessionSheetPatch } | { error: string; field: SheetErrorField } {
-  const acceptanceCriteria = normalizeCriteria(values.criteria, retired)
+function sheetPatch(values: SheetValues, snapshot?: JiraSnapshot | null): { patch: SessionSheetPatch } | { error: string; field: SheetErrorField } {
+  const acceptanceCriteria = normalizeCriteria(values.criteria, snapshot?.retired, snapshot?.bindings.map(b => b.id))
   if ([...acceptanceCriteria].length > ACCEPTANCE_CRITERIA_MAX_LENGTH) {
     return { error: `Acceptance criteria must be at most ${ACCEPTANCE_CRITERIA_MAX_LENGTH} characters.`, field: 'criteria' }
   }
@@ -118,7 +118,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
   )
 
   async function save() {
-    const result = sheetPatch(values, original.jiraSnapshot?.retired)
+    const result = sheetPatch(values, original.jiraSnapshot)
     if ('error' in result) {
       setError({ message: result.error, field: result.field })
       return
@@ -139,7 +139,7 @@ export function SessionSheetDialog({ session, onSave, onCancel, jira, settings =
   if (request) return <JiraReview session={original} criteria={values.criteria} initial={request} settings={settings}
     onBack={() => setRequest(null)}
     onApply={async (snapshot, criteria, generate) => {
-      const result = sheetPatch({ ...values, reference: snapshot.story.url, criteria }, snapshot.retired)
+      const result = sheetPatch({ ...values, reference: snapshot.story.url, criteria }, snapshot)
       if ('error' in result) throw new Error(result.error)
       await onSave({ ...result.patch, jiraSnapshot: snapshot, expectedSheetVersion: original.updatedAt }, generate)
     }} />
