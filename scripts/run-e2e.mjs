@@ -44,14 +44,14 @@ function editorRichContentInvocations(temporaryRoot, artifacts) {
 // Approximate seconds per unit (including restarts) after single-window focus
 // optimization, opt-in passing screenshots, and trimmed visual/provider matrices.
 const UNIT_SECONDS = Object.freeze({
-  'model-selection': 45, 'ui-polish': 38, 'chat-images': 28, 'ask-ai-isolation-initial': 28,
-  'chat-tool-authorization-codex': 28, 'manual-formats': 22, 'session-lifecycle': 21,
-  'first-use': 21, 'model-evidence': 20, 'provider-qualification-selector': 20,
-  'chat-tool-authorization-claude': 12, 'chat-tool-authorization-copilot': 12,
-  'generation-cancellation': 11, 'model-management': 10, 'test-run-log-evidence': 10,
-  'editor-rich-content': 9, 'session-sheet': 8, 'test-runs': 7, 'summary-recovery': 7,
-  'ask-ai-logs-codex': 5, 'ask-ai-logs-claude': 5, 'manual-testware': 5, 'clipboard': 5,
-  'ask-ai-test-run': 5,
+  'model-selection': 45, 'ui-polish': 40, 'model-management': 35, 'chat-tool-authorization-codex': 35,
+  'ask-ai-isolation-initial': 34, 'chat-images': 30, 'model-evidence': 30, 'session-lifecycle': 26,
+  'provider-qualification-selector': 25, 'manual-formats': 23, 'generation-cancellation': 18,
+  'first-use': 17, 'chat-tool-authorization-claude': 15, 'chat-tool-authorization-copilot': 13,
+  'test-run-log-evidence': 13, 'editor-rich-content': 13, 'test-runs': 12, 'clipboard': 11,
+  'session-sheet': 10, 'ask-ai-test-run': 8, 'manual-testware': 7, 'summary-recovery': 7,
+  'provider-qualification-diagnostics': 7, 'ask-ai-logs-claude': 6, 'ask-ai-logs-codex': 6,
+  'provider-qualification-disabled': 5, 'native-close': 5,
 })
 
 export function shardWdioInvocationPlan(plan, shardSpec) {

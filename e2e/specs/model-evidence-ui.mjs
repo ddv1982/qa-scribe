@@ -103,9 +103,15 @@ export async function preference(provider, model) {
 }
 
 export async function createSession(title) {
+  const before = (await read('list_sessions')).length
   await click('New Session')
+  await browser.waitUntil(async () => (await read('list_sessions')).length === before + 1,
+    { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+  await browser.waitUntil(async () => {
+    const field = await $('[aria-label="Session title"]')
+    return (await field.isDisplayed()) && (await field.getValue()).startsWith('Untitled session')
+  }, { timeout: 10_000, timeoutMsg: 'New Session title input did not mount' })
   const input = await $('[aria-label="Session title"]')
-  await input.waitForDisplayed()
   await input.setValue(title)
   await browser.waitUntil(async () => (await read('list_sessions')).some((session) => session.title === title))
   return (await read('list_sessions')).find((session) => session.title === title).id
