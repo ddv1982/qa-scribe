@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import test from 'node:test'
 import { once } from 'node:events'
+import { waitForFile } from '../e2e/fixtures/chat-authorization-common.mjs'
 
 import { createWdioInvocationPlan, criticalScenarios, executeWdioInvocations, readExecutionEvidence, readModelLaneEvidence, readQualificationEvidence, runE2e, shardWdioInvocationPlan } from './run-e2e.mjs'
 
@@ -440,7 +441,7 @@ test('the Codex fixture completes only released invocations and leaves cancellat
     const first = startFixture(fixture, controlDirectory)
     children.push(first.child)
     first.child.stdin.end('Create test scenarios with test cases from the selected note only')
-    await waitForPath(join(controlDirectory, 'codex-exec-1.started'))
+    await waitForFile(join(controlDirectory, 'codex-exec-1.started'), 2_000)
     assert.doesNotMatch(first.output(), /item\.completed/)
     writeFileSync(join(controlDirectory, 'codex-exec-1.release'), 'release\n')
     const [firstCode] = await once(first.child, 'close')
@@ -451,7 +452,7 @@ test('the Codex fixture completes only released invocations and leaves cancellat
     const second = startFixture(fixture, controlDirectory)
     children.push(second.child)
     second.child.stdin.end('Create test scenarios with test cases from the selected note only')
-    await waitForPath(join(controlDirectory, 'codex-exec-2.started'))
+    await waitForFile(join(controlDirectory, 'codex-exec-2.started'), 2_000)
     second.child.kill('SIGTERM')
     await once(second.child, 'close')
     assert.equal(existsSync(join(controlDirectory, 'codex-exec-2.release')), false)
@@ -473,7 +474,7 @@ test('the Codex fixture accepts the current production Chat prompt and inherited
   try {
     const closed = once(running.child, 'close')
     running.child.stdin.end(`${version}\nTRANSCRIPT_JSON\n${JSON.stringify({ sessionContext: '', messages: [{ role: 'user', text: 'Checkout failed' }] })}`)
-    await waitForPath(join(controlDirectory, 'codex-exec-1.started'))
+    await waitForFile(join(controlDirectory, 'codex-exec-1.started'), 2_000)
     writeFileSync(join(controlDirectory, 'codex-exec-1.release'), 'release\n')
     const [code] = await closed
     assert.equal(code, 0, running.output())
@@ -502,25 +503,4 @@ function startFixture(fixture, controlDirectory, args = generateArgs) {
     output += chunk
   })
   return { child, output: () => output }
-}
-
-function waitForPath(path) {
-  if (existsSync(path)) return Promise.resolve()
-  return new Promise((resolvePromise, reject) => {
-    const watcher = watch(dirname(path), () => {
-      if (!existsSync(path)) return
-      clearTimeout(timeout)
-      watcher.close()
-      resolvePromise()
-    })
-    const timeout = setTimeout(() => {
-      watcher.close()
-      reject(new Error(`Timed out waiting for ${path}`))
-    }, 2_000)
-    if (existsSync(path)) {
-      clearTimeout(timeout)
-      watcher.close()
-      resolvePromise()
-    }
-  })
 }

@@ -14,8 +14,12 @@ export function reserveInvocation(directory, prefix = 'codex-exec') {
   throw new Error('Fixture invocation limit exceeded')
 }
 
-export async function waitForFile(path) {
-  while (!existsSync(path)) await delay(20)
+export async function waitForFile(path, timeoutMs = Infinity) {
+  const deadline = performance.now() + timeoutMs
+  while (!existsSync(path)) {
+    if (performance.now() >= deadline) throw new Error(`Timed out waiting for ${path}`)
+    await delay(20)
+  }
 }
 
 export function chatResponse(turn) {
