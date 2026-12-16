@@ -7,6 +7,7 @@ import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { formatError } from '../ui/format'
 import { applyReview, jiraIntent, jiraReference, ready, reviewRows, type JiraIntent, type ReviewRow } from './requirements'
+import { addSource } from './coverage'
 import { Citation, Sources } from './JiraNote'
 import { ImportDepth, ImportUsage, ReadingStory } from './JiraProgress'
 import './jira.css'
@@ -32,6 +33,7 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
   const [focus, setFocus] = useState(initial.focus || prior?.story.focus || '')
   const [files, setFiles] = useState<File[]>([])
   const [story, setStory] = useState<JiraStory | null>(null)
+  const [supplement, setSupplement] = useState(false)
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,10 +54,24 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
   function leave() {
     if (busy === 'saving') return
     current.current?.abort()
+    if (busy === 'reading' && story) {
+      current.current = null
+      setBusy(null)
+      return
+    }
     onBack()
   }
 
-  async function read() {
+  function changeOptions() {
+    setStory(null)
+    setRows([])
+    setSupplement(false)
+    setError(null)
+  }
+
+  const retry = (source: string) => { void read(source) }
+
+  async function read(retrySource?: string) {
     if (!target || unavailable || busy) return
     if (current.current) return
     const request = new AbortController()
@@ -65,8 +81,10 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
     setBusy('reading')
     setError(null)
     try {
-      if (files.length > 4 || files.some(file => file.size > 16000 || !/\.(txt|csv|md|json)$/i.test(file.name))) throw new Error('Choose up to four text, Markdown, JSON or CSV files of 16 KB each.')
-      const attachments: JiraAttachment[] = await Promise.all(files.map(async file => ({ name: file.name, text: await file.text() })))
+      const base = retrySource ? story ?? prior?.story : null
+      const selectedFiles = base ? [] : files
+      if (selectedFiles.length > 4 || selectedFiles.some(file => file.size > 16000 || !/\.(txt|csv|md|json)$/i.test(file.name))) throw new Error('Choose up to four text, Markdown, JSON or CSV files of 16 KB each.')
+      const attachments: JiraAttachment[] = await Promise.all(selectedFiles.map(async file => ({ name: file.name, text: await file.text() })))
       if (request.signal.aborted) return
       const started = new Channel<JiraProgress>()
       let registered = false
@@ -79,15 +97,30 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         if (request.signal.aborted) cancel()
         else request.signal.addEventListener('abort', cancel, { once: true })
       }
-      const result = await commands.readJiraStory({ sessionId: session.id, reference: target, focus, attachments, depth }, started)
+      const result = await commands.readJiraStory({
+        sessionId: session.id, reference: base?.url ?? target, focus: base?.focus ?? focus, attachments, depth, retrySource,
+      }, started)
       if (request.signal.aborted) return
       if (prior && result.url !== prior.story.url) throw new Error('This Session already has another Jira story. Import this one in a new Session.')
-      setRows(reviewRows(result, prior, criteria))
-      setStory(result)
+      if (base && retrySource) {
+        const merged = addSource(base, retrySource, result)
+        // When adding to a saved review, existing bindings and retirement history
+        // stay untouched. Only offer the new evidence for approval.
+        const append = !story || supplement
+        const fresh = reviewRows(merged, append && prior ? { ...prior, bindings: [] } : prior, criteria)
+        const next = append ? fresh.filter(row => row.index >= (prior?.story.points.length ?? 0)) : fresh
+        setRows(next.map(row => rows.find(old => old.index === row.index && old.oldId === row.oldId) ?? row))
+        setSupplement(append)
+        setStory(merged)
+      } else {
+        setRows(reviewRows(result, prior, criteria))
+        setSupplement(false)
+        setStory(result)
+      }
     } catch (cause) {
       if (!request.signal.aborted) setError(formatError(cause))
     } finally {
-      current.current = null
+      if (current.current === request) current.current = null
       if (!request.signal.aborted) setBusy(null)
     }
   }
@@ -97,7 +130,7 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
     setBusy('saving')
     setError(null)
     try {
-      const result = applyReview(story, prior, criteria, rows)
+      const result = applyReview(story, prior, criteria, rows, supplement)
       await onApply(result.snapshot, result.criteria, generate)
     } catch (cause) {
       setError(formatError(cause))
@@ -111,7 +144,7 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
   return <Dialog title={story ? `${story.key} · ${story.title}` : prior ? 'Update from Jira' : 'Import Jira story'}
     className="jira-review" initialFocus="title" onCancel={leave}
     actions={<>
-      <ActionButton variant="quiet" disabled={busy === 'saving'} onClick={leave}>{busy === 'reading' ? 'Cancel import' : 'Back to sheet'}</ActionButton>
+      <ActionButton variant="quiet" disabled={busy === 'saving'} onClick={leave}>{busy === 'reading' ? story ? 'Cancel retry' : 'Cancel import' : 'Back to sheet'}</ActionButton>
       {story ? <>
         <ActionButton disabled={busy !== null} onClick={() => void save(false)}>Apply to Note</ActionButton>
         <ActionButton variant="primary" disabled={busy !== null || !selected} onClick={() => void save(true)}>Apply &amp; prepare tests</ActionButton>
@@ -119,25 +152,27 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
         onClick={() => void read()}>{busy === 'reading' ? 'Reading story…' : 'Extract requirements'}</ActionButton>}
     </>}>
     <div ref={bodyRef} className="jira-body" key={story?.retrievedAt ?? 'start'}>
+      {busy === 'reading' ? <ReadingStory progress={progress} /> : null}
+      {error ? <p role="alert" className="field-error">{error}</p> : null}
       {story ? <>
         <p className="jira-summary">{story.goal}<small>{story.url} · Read {new Date(story.retrievedAt).toLocaleString()}</small></p>
-        <Sources story={story} />
+        <Sources story={story} retry={retry} disabled={!!busy} />
         <ImportUsage story={story} />
         <p className="field-description">Applying updates the Jira section and Session sheet. Your own notes, screenshots and custom title stay intact.</p>
         {story.updated ? <p className="field-description">Last updated in Jira · {story.updated}</p> : null}
         {story.warnings.map((warning, index) => <p className="inline-message advisory" key={index}>{warning}</p>)}
-        <h3>Requirements · {selected} selected</h3>
-        {prior ? <p className="field-description">{rows.filter(r => r.status === 'new').length} new · {rows.filter(r => r.status === 'changed').length} changed · {rows.filter(r => r.status === 'removed').length} missing</p> : null}
-        {prior ? <p className="field-description">Keep local edits or replace them. Replacements get new IDs and flag older test cases for review.</p> : null}
+        <h3>{supplement ? 'Additional requirements' : 'Requirements'} · {selected} selected</h3>
+        {supplement ? <p>Existing criteria stay unchanged. Review the additional evidence before applying.</p> : null}
+        {prior && !supplement ? <p className="field-description">{rows.filter(r => r.status === 'new').length} new · {rows.filter(r => r.status === 'changed').length} changed · {rows.filter(r => r.status === 'removed').length} missing</p> : null}
+        {prior && !supplement ? <p className="field-description">Keep local edits or replace them. Replacements get new IDs and flag older test cases for review.</p> : null}
         {session.relatedReference && !prior && jiraReference(session.relatedReference) !== story.key && jiraReference(session.relatedReference) !== story.url ?
           <p className="inline-message advisory">Applying will replace the current reference “{session.relatedReference}”.</p> : null}
         {!rows.length ? <p role="status">No testable requirements were found. You can still add the story and its sources to your Note.</p> : null}
         {rows.map((row, i) => <Requirement key={i} story={story} row={row} disabled={busy !== null}
           update={patch => setRows(before => before.map((r, n) => n === i ? { ...r, ...patch } : r))} />)}
         <StoryContext story={story} />
-        <ActionButton variant="quiet" disabled={!!busy} onClick={() => { setStory(null); setError(null) }}>Change import options</ActionButton>
+        <ActionButton variant="quiet" disabled={!!busy} onClick={changeOptions}>Change import options</ActionButton>
       </> : <>
-        {busy === 'reading' ? <ReadingStory progress={progress} /> : null}
         <Field label="Jira issue key or link"><input value={reference} disabled={!!busy || !!prior} onChange={event => { setReference(event.target.value); setError(null) }} placeholder="SHOP-412 or https://…atlassian.net/browse/SHOP-412" /></Field>
         {normalized && !jiraReference(reference) ? <p className="field-description">Using {normalized}</p> : null}
         {reference && !normalized ? <p className="field-error" role="alert">Use one issue key or an HTTPS Jira Cloud browse link.</p> : null}
@@ -157,11 +192,10 @@ export function JiraReview({ session, initial, criteria, settings, onBack, onApp
           {prior.story.warnings.map((warning, index) => <p key={index}>{warning}</p>)}
           {prior.bindings.map(b => <p key={b.id}>{b.id} · {b.approved}<br /><small>{prior.story.points[b.point].source} · “{prior.story.points[b.point].quote}”</small></p>)}
           <StoryContext story={prior.story} />
-          <Sources story={prior.story} />
+          <Sources story={prior.story} retry={retry} disabled={!!busy || !!unavailable || !target || depth === 'quick'} />
           <ImportUsage story={prior.story} />
         </details> : null}
       </>}
-      {error ? <p role="alert" className="field-error">{error}</p> : null}
     </div>
   </Dialog>
 }

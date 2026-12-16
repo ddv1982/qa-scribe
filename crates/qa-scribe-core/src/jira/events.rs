@@ -6,6 +6,7 @@ pub(super) struct Read {
     pub tool: String,
     pub args: Value,
     pub result: Value,
+    pub denied: bool,
 }
 
 // Atlassian can wrap the tool payload in a data envelope. Only unwrap
@@ -50,6 +51,35 @@ fn unpack(result: &Value) -> Option<Value> {
     }
 }
 
+// Only retain the classification of an error, never its raw connector message.
+fn read(tool: String, args: Value, block: &Value, failed: bool) -> Read {
+    let result = if failed { None } else { payload(&tool, block) };
+    let denied = result.is_none() && {
+        let message = block.to_string().to_ascii_lowercase();
+        [
+            "forbidden",
+            "unauthorized",
+            "permission denied",
+            "not authorized",
+            "access denied",
+            "do not have permission",
+            "does not have permission",
+            "http 403",
+            "http 401",
+            "status code 403",
+            "status code 401",
+        ]
+        .iter()
+        .any(|needle| message.contains(needle))
+    };
+    Read {
+        tool,
+        args,
+        denied,
+        result: result.unwrap_or_default(),
+    }
+}
+
 pub(super) fn reads(output: &ProviderGenerationOutput) -> Vec<Read> {
     let mut calls = Vec::new();
     for e in output.codex_events() {
@@ -57,16 +87,15 @@ pub(super) fn reads(output: &ProviderGenerationOutput) -> Vec<Read> {
         if e["type"] == "item.completed"
             && i["type"] == "mcp_tool_call"
             && i["server"] == crate::ai::codex_read_sources::CODEX_ATLASSIAN_SERVER
-            && i["status"] == "completed"
-            && i["error"].is_null()
             && let Some(tool) = i["tool"].as_str()
-            && let Some(result) = payload(tool, &i["result"])
         {
-            calls.push(Read {
-                tool: tool.into(),
-                args: i["arguments"].clone(),
-                result,
-            });
+            let failed = i["status"] != "completed" || !i["error"].is_null();
+            let block = if i["error"].is_null() {
+                &i["result"]
+            } else {
+                &i["error"]
+            };
+            calls.push(read(tool.into(), i["arguments"].clone(), block, failed));
         }
     }
     let mut pending = HashMap::new();
@@ -86,12 +115,10 @@ pub(super) fn reads(output: &ProviderGenerationOutput) -> Vec<Read> {
             }
             if e["type"] == "user"
                 && block["type"] == "tool_result"
-                && block["is_error"] != true
                 && let Some(id) = block["tool_use_id"].as_str()
                 && let Some((tool, args)) = pending.remove(id)
-                && let Some(result) = payload(&tool, block)
             {
-                calls.push(Read { tool, args, result });
+                calls.push(read(tool, args, block, block["is_error"] == true));
             }
         }
     }

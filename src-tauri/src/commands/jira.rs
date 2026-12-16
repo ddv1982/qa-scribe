@@ -16,7 +16,7 @@ use qa_scribe_core::{
         AiProvider, AppSettings, GenerationReadSource, JiraDepth, JiraPhase, JiraSnapshot,
         JiraStory,
     },
-    jira::{Evidence, JiraRequest, Lookup, lookup_prompt, reference},
+    jira::{Evidence, JiraRequest, Lookup, lookup_prompt, reference, retry_prompt},
 };
 use tauri::{AppHandle, Manager, ipc::Channel};
 
@@ -222,15 +222,37 @@ fn read(
         }
         Ok(output)
     };
-    progress("Reading Jira story", false, &phases, &[])?;
+    let retry = req.retry_source.as_deref();
+    if retry.is_some()
+        && (target.site.is_none()
+            || !req.attachments.is_empty()
+            || prefs.depth == JiraDepth::Quick
+            || (retry.is_some_and(|s| s.ends_with("/comments")) && !prefs.comments))
+    {
+        return Err("Check the story link and enabled sources before retrying.".into());
+    }
+    let primary_phase = if retry.is_some() {
+        "Verifying story link"
+    } else {
+        "Jira story"
+    };
+    progress(primary_phase, false, &phases, &[])?;
+    let prompt = if retry.is_some() {
+        retry_prompt(&target, &prefs)
+    } else {
+        lookup_prompt(&target, &prefs)
+    };
     let output = run(
-        &lookup_prompt(&target, &prefs),
+        &prompt,
         &policy,
         &["getAccessibleAtlassianResources", "getJiraIssue"],
-        "Jira story",
+        primary_phase,
         &mut phases,
     )?;
-    let lookup = Lookup::new(&output, &target, &prefs)?;
+    let mut lookup = Lookup::new(&output, &target, &prefs)?;
+    if let Some(source) = retry {
+        lookup.restrict_to(source)?;
+    }
     drop(output);
     let mut partial = None;
     let extra = if let Some((prompt, tools)) = lookup.follow_up() {
@@ -246,18 +268,29 @@ fn read(
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        match control.optional_read(|| {
-            progress(&stage, true, &phases, &[])?;
-            run(&prompt, &policy, &tools, "Optional sources", &mut phases)
-        }) {
-            Some(Ok(output)) => Some(output),
-            result => {
-                partial = Some(if result.is_none() {
-                    "Optional lookup skipped. Review the available sources."
-                } else {
-                    "Optional lookup failed. Review the available sources."
-                });
-                None
+        if retry.is_some() {
+            progress("Reading selected source", false, &phases, &[])?;
+            Some(run(
+                &prompt,
+                &policy,
+                &tools,
+                "Selected source",
+                &mut phases,
+            )?)
+        } else {
+            match control.optional_read(|| {
+                progress(&stage, true, &phases, &[])?;
+                run(&prompt, &policy, &tools, "Optional sources", &mut phases)
+            }) {
+                Some(Ok(output)) => Some(output),
+                result => {
+                    partial = Some(if result.is_none() {
+                        "Optional lookup skipped. Review the available sources."
+                    } else {
+                        "Optional lookup failed. Review the available sources."
+                    });
+                    None
+                }
             }
         }
     } else {
@@ -266,6 +299,7 @@ fn read(
     if control.is_cancelled() {
         return Err("Jira import cancelled.".into());
     }
+    let previous = previous.filter(|_| retry.is_none());
     let mut evidence = Evidence::from_lookup(lookup, extra.as_ref(), req, &prefs)?;
     if let Some(message) = partial {
         evidence.add_warning(message);
@@ -284,6 +318,9 @@ fn read(
     policy.read_sources.clear();
     policy.codex_atlassian = None;
     let mut prompt = evidence.prompt(&prefs, previous);
+    if retry.is_some() {
+        prompt.push_str("\nSupplementary source only. Report supported additional facts or rules. Do not invent gaps about the rest of the story.");
+    }
     for attempt in 0..=1 {
         let phase = if attempt == 0 {
             "Extraction"

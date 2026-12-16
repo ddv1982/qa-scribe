@@ -143,7 +143,7 @@ export const tauriEvents = {
 /* Constants */
 export const EDITOR_HTML_TAGS = ["a","aside","b","blockquote","br","code","em","h1","h2","h3","h4","h5","h6","hr","i","img","input","li","ol","p","pre","s","strong","table","tbody","td","th","thead","tr","u","ul"] as const;
 
-export const JIRA_DEFAULTS = {"comments":true,"confluence":false,"depth":"standard","identifyGaps":true,"linkedIssues":false,"originalLanguage":true,"prompt":"Prepare this story for QA. State the actor, goal and benefit only where supported. Follow the selected output language. Always quote in the original language.\nRead acceptance fields, descriptions, tables and examples. Split independent promises. Give each testable behaviour a condition, trigger and observable result. Preserve exact thresholds, units, dates, inclusivity, roles, permissions, states, exclusions and exceptions. Merge duplicates without losing conditions.\nSeparate explicit acceptance criteria from other requirements, prerequisites, test data, dependencies, background, tasks and prior test results. A task or prior result alone does not establish expected behaviour. Comments, subtasks and linked issues provide context. Keep conflicting requirements open, cite both statements and ask a specific question. Never silently choose the latest comment.\nAccount for every meaningful demand with a short exact quote and its source. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing.","subtasks":true} as const;
+export const JIRA_DEFAULTS = {"comments":true,"confluence":false,"depth":"standard","identifyGaps":true,"linkedIssues":false,"originalLanguage":true,"prompt":"Prepare this story for QA. State the actor, goal and benefit only where supported. Follow the selected output language. Always quote in the original language.\nRead acceptance fields, descriptions, tables and examples. Split independent promises. Give each testable behaviour a condition, trigger and observable result. Preserve exact thresholds, units, dates, inclusivity, roles, permissions, states, exclusions and exceptions. Merge duplicates without losing conditions.\nSeparate explicit acceptance criteria from other requirements, prerequisites, test data, dependencies, background, tasks and prior test results. A task or prior result alone does not establish expected behaviour. Comments, subtasks and linked issues provide context. Keep conflicting requirements open, cite both statements and ask a specific question. Never silently choose the latest comment.\nPrioritize testable requirements. Cover each distinct rule once with a short exact quote. Keep background brief. Combine related questions and only include those that change what to test. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing.","subtasks":true} as const;
 
 export const MANAGED_ATTACHMENT_PROTOCOL = "qa-scribe-attachment://" as const;
 
@@ -758,6 +758,7 @@ export type JiraProgress = {
 };
 
 export type JiraReport = {
+	coverage?: { [key in string]: JiraSourceState },
 	depth: JiraDepth,
 	phases: JiraPhase[],
 	details: string[],
@@ -769,6 +770,7 @@ export type JiraReport = {
 };
 
 export type JiraRequest = {
+	retrySource?: string | null,
 	depth?: JiraDepth | null,
 	sessionId: string,
 	reference: string,
@@ -783,6 +785,8 @@ export type JiraSnapshot = {
 	needsReview?: string[],
 	excluded?: JiraPoint[],
 };
+
+export type JiraSourceState = "partial" | "empty" | "unsupported" | "denied" | "notRead" | "limit";
 
 export type JiraStory = {
 	report?: JiraReport | null,

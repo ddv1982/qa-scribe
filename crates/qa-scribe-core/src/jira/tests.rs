@@ -1,3 +1,5 @@
+#[path = "source_tests.rs"]
+mod source_tests;
 use super::*;
 use crate::{
     ai::{GenerationOutputFormat, ProviderGenerationOutput},
@@ -9,6 +11,7 @@ use serde_json::{Value, json};
 fn request() -> JiraRequest {
     JiraRequest {
         depth: None,
+        retry_source: None,
         session_id: "s".into(),
         reference: "SHOP-12".into(),
         focus: "expiry".into(),

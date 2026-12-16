@@ -33,8 +33,8 @@ export function ImportUsage({ story }: { story: JiraStory }) {
   if (!report) return null
   return <details className="jira-usage">
     <summary><ChevronRight size={14} className="disclosure-chevron" />Import details · {report.depth} · {seconds(report.phases.reduce((n, p) => n + p.elapsedMs, 0))} in provider calls</summary>
-    <ul>{report.phases.map(p => <Phase key={p.name} phase={p} />)}
-      {report.details.map(detail => <li key={detail}>{detail}</li>)}</ul>
+    <ul>{report.phases.map((p, index) => <Phase key={index} phase={p} />)}
+      {report.details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
     <small>Tokens as reported by the provider. Cached tokens may already be included in input.</small>
   </details>
 }

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 pub const JIRA_PROMPT: &str = r#"Prepare this story for QA. State the actor, goal and benefit only where supported. Follow the selected output language. Always quote in the original language.
 Read acceptance fields, descriptions, tables and examples. Split independent promises. Give each testable behaviour a condition, trigger and observable result. Preserve exact thresholds, units, dates, inclusivity, roles, permissions, states, exclusions and exceptions. Merge duplicates without losing conditions.
 Separate explicit acceptance criteria from other requirements, prerequisites, test data, dependencies, background, tasks and prior test results. A task or prior result alone does not establish expected behaviour. Comments, subtasks and linked issues provide context. Keep conflicting requirements open, cite both statements and ask a specific question. Never silently choose the latest comment.
-Account for every meaningful demand with a short exact quote and its source. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing."#;
+Prioritize testable requirements. Cover each distinct rule once with a short exact quote. Keep background brief. Combine related questions and only include those that change what to test. Distinguish missing input from decisions requiring an owner. Suggest boundary, negative and exploratory checks as ideas only. Respect the tester's focus without dropping other requirements. If no outcomes are supported, leave the ready list empty and explain what is missing."#;
 
 #[derive(Clone, Copy, Default, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -26,9 +26,24 @@ pub struct JiraPhase {
     pub cache_write_tokens: Option<u32>,
 }
 
+// Included sources are already recorded in story.sources. Store only exceptions.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum JiraSourceState {
+    Partial,
+    Empty,
+    Unsupported,
+    Denied,
+    NotRead,
+    Limit,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct JiraReport {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[specta(optional)]
+    pub coverage: std::collections::BTreeMap<String, JiraSourceState>,
     pub depth: JiraDepth,
     pub phases: Vec<JiraPhase>,
     pub details: Vec<String>,

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import { commands, type JiraPoint, type JiraStory } from '../bindings'
 import { sourceInfo, type Note } from './note'
+import { ActionButton } from '../components/ActionButton'
+import { sourceCoverage } from './coverage'
 import { ImportUsage } from './JiraProgress'
 import './jira.css'
 
@@ -33,13 +35,28 @@ export function Citation({ story, point }: { story: JiraStory; point: JiraPoint 
   </details>
 }
 
-export function Sources({ story }: { story: JiraStory }) {
+export function Sources({ story, points = story.points, retry, disabled }: {
+  story: JiraStory; points?: JiraPoint[]; retry?: (source: string) => void; disabled?: boolean
+}) {
+  const rows = sourceCoverage(story, points)
+  const cited = rows.filter(r => r.used && story.sources.includes(r.source)).length
+  const partial = rows.filter(r => r.state === 'partial').length
+  const missing = story.report?.unavailable.length ?? 0
   return <details className="jira-sources">
-    <summary><ChevronRight size={14} className="disclosure-chevron" />Sources read ({story.sources.length})</summary>
-    {story.sources.map(source => <SourceLink key={source} story={story} source={source} />)}
-    {story.report?.unavailable.length ? <strong>Could not read</strong> : null}
-    {story.report?.unavailable.map(source => <SourceLink key={source} story={story} source={source} />)}
-    {story.warnings.map((w, i) => <p className="jira-caution" key={i}>{w}</p>)}
+    <summary><ChevronRight size={14} className="disclosure-chevron" />Source coverage · {story.sources.length} included · {cited} cited
+      {partial ? <span className="jira-caution"> · {partial} partial</span> : null}
+      {missing ? <span className="jira-caution"> · {missing} missing</span> : null}
+    </summary>
+    {retry && rows.some(r => r.retry) ? <small>Retry verifies the story link and analyzes only the missing source. Your selections stay in place.</small> : null}
+    {rows.map(row => <div key={row.source} className="jira-source-row">
+      <div><SourceLink story={story} source={row.source} />
+        <small className={row.state ? 'jira-caution' : undefined}>{row.status}{story.sources.includes(row.source) ? row.used ? ' · Cited' : ' · Not cited' : ''}</small>
+      </div>
+      {row.retry && retry ? <ActionButton variant="quiet" disabled={disabled}
+        aria-label={'Retry ' + sourceInfo(story, row.source).label} onClick={() => retry(row.source)}>Retry</ActionButton> : null}
+    </div>)}
+    {!retry && rows.some(r => r.retry) ? <small>To retry a missing source, open Update from Jira → Saved review.</small> : null}
+    {!retry && story.warnings.map((w, i) => <p className="jira-caution" key={i}>{w}</p>)}
   </details>
 }
 
@@ -68,8 +85,8 @@ export function JiraNote({ note }: { note: Note }) {
         </div>
       </div>)}
     </section>)}
-    {story.warnings.length ? <small className="jira-caution">Some sources need attention. See Sources read.</small> : null}
-    <Sources story={story} />
+    {story.warnings.length ? <small className="jira-caution">Check the warnings under Source coverage.</small> : null}
+    <Sources story={story} points={sections.flatMap(section => section.lines.flatMap(line => line.evidence ?? []))} />
     <ImportUsage story={story} />
     <h3>My testing notes</h3>
   </section>

@@ -80,3 +80,15 @@ dialog.jira-review {
 .jira-note .jira-description { margin-top: var(--space-1); }
 .jira-note .jira-description p { font-size: var(--font-size-md); white-space: pre-wrap; }
 .jira-note .jira-usage > summary, .jira-note .jira-description > summary { list-style: none; }
+.jira-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+.jira-source-row > div { min-width: 0; flex: 1 1 14rem; }
+.jira-sources > small { display: block; margin-top: var(--space-2); }
+.jira-sources summary { cursor: pointer; }
+.jira-sources[open] > summary .disclosure-chevron { transform: rotate(90deg); }
