@@ -162,7 +162,14 @@ async function copilotChat(model) {
   await choose(model === 'auto' ? 'CLI automatic' : 'CLI default')
   await save('copilot', model === 'default' ? null : model)
   await click('Back')
+  const sessionsBefore = (await read('list_sessions')).length
   await click('New Session')
+  await browser.waitUntil(async () => (await read('list_sessions')).length === sessionsBefore + 1,
+    { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+  await browser.waitUntil(async () => {
+    const input = await $('[aria-label="Session title"]')
+    return await input.isDisplayed() && (await input.getValue()).startsWith('Untitled session')
+  }, { timeout: 10_000, timeoutMsg: 'New Session title input did not mount' })
   const title = `M01 Copilot ${model} Chat`
   await $('[aria-label="Session title"]').setValue(title)
   await browser.waitUntil(async () => (await read('list_sessions')).some((session) => session.title === title))

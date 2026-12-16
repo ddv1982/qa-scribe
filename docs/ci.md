@@ -18,7 +18,10 @@ The CI workflow is deliberately divided by responsibility:
   production isolation and large-fixture startup budget on shard 3) through the shared
   `run-built-app-e2e` action when app, E2E, workflow, or script inputs
   change. It runs in parallel with the quality gate and is required through
-  `CI success`.
+  `CI success`. Routine passing E2E screenshots are opt-in
+  (`QA_SCRIBE_E2E_SCREENSHOTS=1`, while failure screenshots remain automatic),
+  and full multi-viewport / multi-provider matrices remain available on demand
+  via `QA_SCRIBE_E2E_FULL_VISUAL_MATRIX=1` and `QA_SCRIBE_E2E_FULL_AUTH_MATRIX=1`.
 - **Platform tests (macOS)** run native Rust tests and an Intel cross-compile
   when Rust, Tauri, frontend, icon, workflow, toolchain, or setup-helper inputs
   change. Platform-neutral frontend checks and dependency audits are not repeated here.

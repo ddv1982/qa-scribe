@@ -73,9 +73,15 @@ async function reopen(title) {
 async function create(title) {
   const noteTab = await $('[role="tab"]*=Note')
   if (await noteTab.isExisting()) await noteTab.click()
+  const before = (await publicRead('list_sessions')).length
   await click('New Session')
+  await browser.waitUntil(async () => (await publicRead('list_sessions')).length === before + 1,
+    { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+  await browser.waitUntil(async () => {
+    const field = await $('[aria-label="Session title"]')
+    return (await field.isDisplayed()) && (await field.getValue()).startsWith('Untitled session')
+  }, { timeout: 10_000, timeoutMsg: 'New Session title input did not mount' })
   const field = await $('[aria-label="Session title"]')
-  await field.waitForDisplayed()
   await field.setValue(title)
   await browser.waitUntil(async () => (await publicRead('list_sessions')).some((session) => session.title === title),
     { timeout: 5_000, timeoutMsg: 'Unique Chat workflow Session title did not persist' })

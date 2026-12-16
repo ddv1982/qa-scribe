@@ -7,7 +7,14 @@ let session
 let sequence = 0
 async function setup(kind = 'finding') {
   if (await $('[role="tab"]').isExisting()) await tab('Note')
+  const sessionsBefore = (await native('list_sessions')).length
   await click('button=New Session')
+  await browser.waitUntil(async () => (await native('list_sessions')).length === sessionsBefore + 1,
+    { timeout: 10_000, timeoutMsg: 'New Session was not created' })
+  await browser.waitUntil(async () => {
+    const input = await $('[aria-label="Session title"]')
+    return await input.isDisplayed() && (await input.getValue()).startsWith('Untitled session')
+  }, { timeout: 10_000, timeoutMsg: 'New Session title input did not switch' })
   const title = `Synthetic typed Jira ${++sequence}`
   await fill('[aria-label="Session title"]', title)
   await fill('[aria-label="Note body"]', 'Original Note remains intact.')

@@ -41,13 +41,17 @@ function editorRichContentInvocations(temporaryRoot, artifacts) {
   }))
 }
 
-// Approximate Linux seconds per unit (including restarts) from CI 49681607063.
+// Approximate seconds per unit (including restarts) after single-window focus
+// optimization, opt-in passing screenshots, and trimmed visual/provider matrices.
 const UNIT_SECONDS = Object.freeze({
-  'ui-polish': 80, 'model-selection': 80, 'chat-images': 72, 'ask-ai-isolation-initial': 59,
-  'manual-formats': 51, 'chat-tool-authorization-codex': 48, 'ask-ai-logs-claude': 47,
-  'model-management': 44, 'chat-tool-authorization-claude': 37, 'chat-tool-authorization-copilot': 37,
-  'ask-ai-logs-codex': 35, 'model-evidence': 34, 'generation-cancellation': 29,
-  'session-lifecycle': 29, 'provider-qualification-selector': 25, 'test-runs': 16,
+  'model-selection': 45, 'ui-polish': 40, 'model-management': 35, 'chat-tool-authorization-codex': 35,
+  'ask-ai-isolation-initial': 34, 'chat-images': 30, 'model-evidence': 30, 'session-lifecycle': 26,
+  'provider-qualification-selector': 25, 'manual-formats': 23, 'generation-cancellation': 18,
+  'first-use': 17, 'chat-tool-authorization-claude': 15, 'chat-tool-authorization-copilot': 13,
+  'test-run-log-evidence': 13, 'editor-rich-content': 13, 'test-runs': 12, 'clipboard': 11,
+  'session-sheet': 10, 'ask-ai-test-run': 8, 'manual-testware': 7, 'summary-recovery': 7,
+  'provider-qualification-diagnostics': 7, 'ask-ai-logs-claude': 6, 'ask-ai-logs-codex': 6,
+  'provider-qualification-disabled': 5, 'native-close': 5,
 })
 
 export function shardWdioInvocationPlan(plan, shardSpec) {

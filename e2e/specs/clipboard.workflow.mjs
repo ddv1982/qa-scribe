@@ -185,6 +185,7 @@ export async function runClipboardWorkflow() {
   await library('Test cases')
   await (await records('Test cases')).$('button*=Screenshot case').click()
   await click('button=Open in Session')
+  await $('button=Open in Session').waitForExist({ reverse: true })
   await $('[aria-label="Copy first Screenshot case screenshot"]').waitForClickable()
   assert.equal(await $('[aria-label="Copy first Screenshot case screenshot"]').getAttribute('data-tooltip'), 'Copy first screenshot')
   const firstPath = join(process.env.QA_SCRIBE_E2E_APP_DATA_DIR, imageFixture.attachments[0].relativePath)

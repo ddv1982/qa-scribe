@@ -198,59 +198,65 @@ export async function proveChatImagesVisual({ sessionId, include320 = false }) {
     await settledViewport()
     const first = await capture('initial-before-any-manual-scroll')
     check(first.latestAssistantBody?.fullyVisible, 'Completed latest assistant text is visible before any helper scroll or resize')
-    for (const appearance of ['light', 'dark']) {
-      await theme(appearance)
-      for (const width of [1280, 768, 360, ...(include320 ? [320] : [])]) {
-        const label = `${appearance}-${width}`
-        const window = await resize(width)
-        if (!window) continue
-        evidence.cases.push({ label: `${label}-native-resize`, ...window })
-        const empty = await capture(`${label}-empty-before-manual-scroll`)
-        check(empty.latestAssistantBody?.fullyVisible, `${label} latest assistant text is visible on return to Chat`)
-        await $(composer).setValue(message)
-        const text = await reach(composer, `${label}-literal-textarea`, 'textarea')
-        check(text.textarea.fullyVisible && text.textarea.centerHit, `${label} textarea remains reachable with the literal message`)
-        await stage([sourceName])
-        await saved(sessionId, message, [longName])
-        await pixels()
-        const single = await reach(send, `${label}-one-send`)
-        horizontal(single, label)
-        check(single.attach.fullyVisible && single.send.fullyVisible && single.attach.centerHit && single.send.centerHit, `${label} paperclip and Send are reachable`)
-        check(single.images[0]?.name.text === longName && single.images[0]?.name.title === longName && single.images[0]?.name.scrollWidth > single.images[0]?.name.clientWidth, `${label} retains the exact long filename and exercises truncation`)
-        await $(`${attached} .chat-image-preview`).scrollIntoView({ block: 'center', inline: 'nearest' })
-        await $(`${attached} .chat-image-preview`).click()
-        await $('dialog[open]').waitForDisplayed()
-        await browser.waitUntil(() => browser.execute(() => document.querySelector('dialog[open] > img')?.complete === true))
-        const preview = await capture(`${label}-long-name-preview`)
-        check(preview.dialog.fullyVisible && preview.dialogHeading.fullyVisible && preview.dialogClose.fullyVisible && preview.dialogClose.centerHit && preview.dialogImage.fullyVisible, `${label} long-name preview, pixels, and Close fit in the window`)
-        check(preview.dialogHeading.text === longName, `${label} preview exposes the complete filename`)
-        await $('[aria-label="Close image preview"]').click()
-        await $('dialog[open]').waitForExist({ reverse: true })
-        await stage(names.slice(1))
-        await saved(sessionId, message, names)
-        await pixels()
-        const four = await reach(send, `${label}-four-send`)
-        horizontal(four, `${label} four images`)
-        check(four.images.length === 4 && four.attach.disabled && !four.send.disabled, `${label} four images reach the attachment limit without disabling Send`)
-        check(four.send.fullyVisible && four.send.centerHit, `${label} Send remains reachable with four thumbnails`)
-        // A late layout change (a resize, or the transcript settling) must not pull the panel away from Send.
-        await browser.execute(() => window.dispatchEvent(new Event('resize')))
-        await browser.pause(200)
-        const afterLayout = (await geometry()).send
-        check(afterLayout.fullyVisible && afterLayout.centerHit, `${label} Send stays in view when the layout changes with four thumbnails`)
-        for (let index = 0; index < names.length; index++) {
-          const remove = await $(`${attached} .chat-image-remove`)
-          await revealFirstImageCard()
-          const before = await capture(`${label}-remove-${index + 1}`)
-          check(before.images[0]?.remove.fullyVisible && before.images[0]?.remove.centerHit && before.images[0]?.preview.fullyVisible, `${label} thumbnail ${index + 1} can be reviewed and removed`)
-          await remove.waitForClickable()
-          await remove.click()
-          await saved(sessionId, message, names.slice(index + 1))
-          check(await $(composer).getValue() === message, `${label} removing thumbnail ${index + 1} preserves the literal unsent message`)
-        }
-        await clear()
-        check(invocations() === started, `${label} visual probes do not start another provider`)
+    const fullMatrix = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+    const matrix = fullMatrix
+      ? ['light', 'dark'].flatMap(appearance => [1280, 768, 360, ...(include320 ? [320] : [])].map(width => [appearance, width]))
+      : [['light', 1280], ['dark', include320 ? 320 : 360]]
+    let activeTheme = null
+    for (const [appearance, width] of matrix) {
+      if (appearance !== activeTheme) {
+        await theme(appearance)
+        activeTheme = appearance
       }
+      const label = `${appearance}-${width}`
+      const window = await resize(width)
+      if (!window) continue
+      evidence.cases.push({ label: `${label}-native-resize`, ...window })
+      const empty = await capture(`${label}-empty-before-manual-scroll`)
+      check(empty.latestAssistantBody?.fullyVisible, `${label} latest assistant text is visible on return to Chat`)
+      await $(composer).setValue(message)
+      const text = await reach(composer, `${label}-literal-textarea`, 'textarea')
+      check(text.textarea.fullyVisible && text.textarea.centerHit, `${label} textarea remains reachable with the literal message`)
+      await stage([sourceName])
+      await saved(sessionId, message, [longName])
+      await pixels()
+      const single = await reach(send, `${label}-one-send`)
+      horizontal(single, label)
+      check(single.attach.fullyVisible && single.send.fullyVisible && single.attach.centerHit && single.send.centerHit, `${label} paperclip and Send are reachable`)
+      check(single.images[0]?.name.text === longName && single.images[0]?.name.title === longName && single.images[0]?.name.scrollWidth > single.images[0]?.name.clientWidth, `${label} retains the exact long filename and exercises truncation`)
+      await $(`${attached} .chat-image-preview`).scrollIntoView({ block: 'center', inline: 'nearest' })
+      await $(`${attached} .chat-image-preview`).click()
+      await $('dialog[open]').waitForDisplayed()
+      await browser.waitUntil(() => browser.execute(() => document.querySelector('dialog[open] > img')?.complete === true))
+      const preview = await capture(`${label}-long-name-preview`)
+      check(preview.dialog.fullyVisible && preview.dialogHeading.fullyVisible && preview.dialogClose.fullyVisible && preview.dialogClose.centerHit && preview.dialogImage.fullyVisible, `${label} long-name preview, pixels, and Close fit in the window`)
+      check(preview.dialogHeading.text === longName, `${label} preview exposes the complete filename`)
+      await $('[aria-label="Close image preview"]').click()
+      await $('dialog[open]').waitForExist({ reverse: true })
+      await stage(names.slice(1))
+      await saved(sessionId, message, names)
+      await pixels()
+      const four = await reach(send, `${label}-four-send`)
+      horizontal(four, `${label} four images`)
+      check(four.images.length === 4 && four.attach.disabled && !four.send.disabled, `${label} four images reach the attachment limit without disabling Send`)
+      check(four.send.fullyVisible && four.send.centerHit, `${label} Send remains reachable with four thumbnails`)
+      // A late layout change (a resize, or the transcript settling) must not pull the panel away from Send.
+      await browser.execute(() => window.dispatchEvent(new Event('resize')))
+      await browser.pause(200)
+      const afterLayout = (await geometry()).send
+      check(afterLayout.fullyVisible && afterLayout.centerHit, `${label} Send stays in view when the layout changes with four thumbnails`)
+      for (let index = 0; index < names.length; index++) {
+        const remove = await $(`${attached} .chat-image-remove`)
+        await revealFirstImageCard()
+        const before = await capture(`${label}-remove-${index + 1}`)
+        check(before.images[0]?.remove.fullyVisible && before.images[0]?.remove.centerHit && before.images[0]?.preview.fullyVisible, `${label} thumbnail ${index + 1} can be reviewed and removed`)
+        await remove.waitForClickable()
+        await remove.click()
+        await saved(sessionId, message, names.slice(index + 1))
+        check(await $(composer).getValue() === message, `${label} removing thumbnail ${index + 1} preserves the literal unsent message`)
+      }
+      await clear()
+      check(invocations() === started, `${label} visual probes do not start another provider`)
     }
     evidence.status = evidence.failures.length || evidence.blocked.length ? 'failed' : 'passed'
   } catch (error) {

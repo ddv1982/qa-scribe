@@ -32,11 +32,21 @@ export async function click(selector) {
 export async function waitForSavedConversation() {
   await browser.waitUntil(async () => await $('.chat-status').getText() === 'Conversation saved')
 }
-const tab = label => click(`.session-workspace-tabs button*=${label}`)
+async function tab(label) {
+  await click(`.session-workspace-tabs button*=${label}`)
+  await browser.waitUntil(
+    async () => (await (await $('.session-workspace-tabs')).$(`button*=${label}`).getAttribute('aria-selected')) === 'true',
+    { timeout: 5_000, timeoutMsg: `Tab "${label}" did not become selected` },
+  )
+}
 const native = (command, args = {}) => browser.tauri.execute(({ core }, { command, args }) => core.invoke(command, args), { command, args })
 const receipts = []
 async function capture(name, selectors = []) {
-  if (selectors.length === 1) await $(selectors[0]).scrollIntoView()
+  if (selectors.length === 1) {
+    const target = await $(selectors[0])
+    await target.waitForExist()
+    await target.scrollIntoView()
+  }
   await browser.waitUntil(() => browser.execute(() => !document.querySelector('dialog[open]') || getComputedStyle(document.querySelector('dialog[open]')).opacity === '1'))
   const value = await browser.execute(selectors => ({
     viewport: { width: innerWidth, height: innerHeight }, theme: document.documentElement.dataset.theme,
@@ -85,11 +95,19 @@ async function unifiedRouteBody() {
   await $('[aria-label="Finding title"]').setValue('UC3 clipboard finding')
   await $('[aria-label="Creation draft body"]').setValue('Authored visual migration evidence.')
   await click('button=Save finding')
-  await $('.record-detail-pane .record-title').waitForDisplayed()
+  await $('.creation-composer').waitForExist({ reverse: true })
+  await browser.waitUntil(async () => {
+    const title = await $('.record-detail-pane .record-title')
+    return await title.isDisplayed() && (await title.getText()).trim() === 'UC3 clipboard finding'
+  })
   await click('//*[contains(concat(" ", normalize-space(@class), " "), " record-detail-pane ")]//button[normalize-space(.)="Edit"]')
   await $('.record-detail-pane [contenteditable="true"]').setValue('Edited native clipboard evidence.')
   await click('.record-detail-pane button=Save')
-  await $('.record-detail-pane .record-title').waitForDisplayed()
+  await $('.record-detail-pane [contenteditable="true"]').waitForExist({ reverse: true })
+  await browser.waitUntil(async () => {
+    const title = await $('.record-detail-pane .record-title')
+    return await title.isDisplayed() && (await title.getText()).trim() === 'UC3 clipboard finding'
+  })
   await click('[aria-label="Copy UC3 clipboard finding"]')
   await $('[aria-label="UC3 clipboard finding copied"]').waitForDisplayed()
   const clipboard = readClipboardText().plain
@@ -389,7 +407,10 @@ export async function unifiedWidths(theme) {
   await click('.settings-back-button')
   await click('nav[aria-label="Workspace sections"] button*=Sessions')
   await tab('Note')
-  for (const width of [1280, 1024, 768, 360, 320]) {
+  const widths = process.env.QA_SCRIBE_E2E_FULL_VISUAL_MATRIX === '1'
+    ? [1280, 1024, 768, 360, 320]
+    : theme === 'light' ? [1280, 320] : [320]
+  for (const width of widths) {
     await resize(width, 860)
     await capture(`uc3-note-${width}-${theme}`, ['.document-actions .copy-controls .action-button'])
     if (width === 320) {

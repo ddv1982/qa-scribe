@@ -298,7 +298,14 @@ describe('AC3 first use, read-only example, and Help', function () {
       reopenMethod: 'WebView reload against the same disk-backed profile; process restart is a separate operator check.' })
     assert.deepEqual(readdirSync(fixture).filter((file) => /^codex-exec-.*\.started$/.test(file)), [])
     await click('[role="tab"]*=Note')
+    const sessionsBefore = (await browser.tauri.execute(({ core }) => core.invoke('list_sessions'))).length
     await click('button=New Session')
+    await browser.waitUntil(async () => (await browser.tauri.execute(({ core }) => core.invoke('list_sessions'))).length === sessionsBefore + 1,
+      { timeout: 10_000, timeoutMsg: 'Second Session was not created' })
+    await browser.waitUntil(async () => {
+      const input = await $('[aria-label="Session title"]')
+      return await input.isDisplayed() && (await input.getValue()).startsWith('Untitled session')
+    }, { timeout: 10_000, timeoutMsg: 'Second Session title input did not switch to the new session' })
     await $('[aria-label="Session title"]').setValue('AC3 second Session')
     await browser.waitUntil(async () => browser.tauri.execute(async ({ core }) =>
       (await core.invoke('list_sessions')).some((session) => session.title === 'AC3 second Session')))
