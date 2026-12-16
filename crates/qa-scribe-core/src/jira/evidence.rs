@@ -19,7 +19,20 @@ pub struct Evidence {
 fn text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
-        Value::Array(a) => a.iter().map(text).collect::<Vec<_>>().join(" "),
+        Value::Array(nodes) => {
+            // ADF marks can split one word across adjacent text nodes.
+            let mut value = String::new();
+            let mut previous_text = false;
+            for node in nodes {
+                let inline = node.get("type").is_some_and(|kind| kind == "text");
+                if !value.is_empty() && !(previous_text && inline) {
+                    value.push(' ');
+                }
+                value.push_str(&text(node));
+                previous_text = inline;
+            }
+            value
+        }
         Value::Object(_) => [
             "text",
             "content",

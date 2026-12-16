@@ -271,3 +271,33 @@ fn snapshot_and_criteria_save_together_and_reject_stale_refreshes() {
         Some("AC-1 Reject reused links.")
     );
 }
+
+#[test]
+fn formatted_identifiers_survive_jira_extraction_and_quote_verification() {
+    let mut data = events();
+    data[1] = tool(
+        "getJiraIssue",
+        json!({"cloudId":"shop", "issueIdOrKey":"SHOP-12"}),
+        json!({"key":"SHOP-12","fields":{"summary":"Error messages","description":{
+            "type":"doc","content":[
+                {"type":"paragraph","content":[
+                    {"type":"text","text":"Return ERR_"},
+                    {"type":"text","text":"AUTH","marks":[{"type":"strong"}]},
+                    {"type":"text","text":"."},
+                    {"type":"hardBreak"},
+                    {"type":"text","text":"Retry."}
+                ]},
+                {"type":"paragraph","content":[{"type":"text","text":"Stop."}]}
+            ]
+        }}}),
+    );
+    let evidence = collect(data, &request(), &JiraPreferences::default()).unwrap();
+    let mut draft = review();
+    draft["points"][0]["quote"] = json!("Return ERR_AUTH. Retry. Stop.");
+    draft["points"][0]["text"] = json!("Return ERR_AUTH.");
+    assert_eq!(
+        evidence.fragments["SHOP-12/description"],
+        "Return ERR_AUTH. Retry. Stop."
+    );
+    assert!(evidence.extract(&draft.to_string()).is_ok());
+}
