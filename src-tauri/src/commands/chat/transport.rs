@@ -14,7 +14,9 @@ use crate::{
             chat_duplex::{ChatDuplexContext, run_chat_duplex},
             provider_execution::validate_effective_selection,
         },
-        providers::{codex_mcp_inventory_for_job, provider_readiness_for_job},
+        providers::{
+            codex_atlassian_status_for_job, codex_mcp_inventory_for_job, provider_readiness_for_job,
+        },
     },
     jobs::{GenerationJobStatus, JobControl, JobStore},
 };
@@ -25,7 +27,6 @@ pub(super) struct ChatTransport<'a> {
     pub events: &'a Channel<GenerationJobStatus>,
     pub control: &'a JobControl,
     pub app_data_dir: &'a std::path::Path,
-    #[cfg(unix)]
     pub app: &'a tauri::AppHandle,
     #[cfg(unix)]
     pub turn_id: &'a str,
@@ -71,7 +72,6 @@ impl ChatTransport<'_> {
             };
             restrict_local_edit(&mut command, request.provider, &servers);
         }
-        #[cfg(unix)]
         if !input.local_edit() {
             self.configure_reads(request.provider, &mut command)?;
         }
@@ -131,7 +131,6 @@ impl ChatTransport<'_> {
         )
     }
 
-    #[cfg(unix)]
     fn configure_reads(
         &self,
         provider: qa_scribe_core::domain::AiProvider,
@@ -161,8 +160,8 @@ impl ChatTransport<'_> {
             // Validate the reserved name before supplying scoped config. Never
             // inherit headers or auto-approve a similarly named user server.
             if tools.is_empty()
-                || !codex_mcp_inventory_for_job(self.control, &sources)
-                    .is_ok_and(|i| i.atlassian == Some(CodexAtlassianStatus::SignedIn))
+                || codex_atlassian_status_for_job(self.control)
+                    != Ok(CodexAtlassianStatus::SignedIn)
             {
                 return Ok(());
             }

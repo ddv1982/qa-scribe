@@ -21,8 +21,11 @@ export async function jiraStoryFixture(args) {
   }
   const enabled = args.some(arg => arg.includes('qa_scribe_atlassian.url'))
   if (args.includes('mcp') && args.includes('list')) {
-    process.stdout.write(JSON.stringify(enabled ? [{ name: server, enabled, auth_status: 'o_auth',
-      transport: { type: 'streamable_http', url: 'https://mcp.atlassian.com/v2/mcp?tools=all' } }] : []))
+    const servers = enabled ? [{ name: server, enabled, auth_status: 'o_auth',
+      transport: { type: 'streamable_http', url: 'https://mcp.atlassian.com/v2/mcp?tools=all' } }] : []
+    // Chat inherits user servers. A dotted name only prevents Generate from disabling that server.
+    if (process.env.QA_SCRIBE_E2E_AUTH_PROVIDER) servers.push({ name: 'other.server', enabled: true })
+    process.stdout.write(JSON.stringify(servers))
     return
   }
   let prompt = ''

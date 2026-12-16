@@ -78,24 +78,31 @@ export function createChatPermissions(ctx: SessionChatContext, host: {
       const grant = job.automaticApprovals
       if (!grant || grant.grantId !== requestId) return Promise.resolve()
       const current = () => host.current(entry) && entry.job?.jobId === job.jobId
-      const stop = commands.decideChatPermission({ jobId: job.jobId, sessionId: entry.sessionId, requestId, provider: grant.provider, decision })
-        .then(status => {
+      entry.error = null
+      ctx.feedback.setError(null)
+      return trackDecision(entry, (async () => {
+        try {
+          const status = await commands.decideChatPermission({
+            jobId: job.jobId, sessionId: entry.sessionId, requestId, provider: grant.provider, decision,
+          })
           if (!current()) return
           validStatus(status, entry, job.jobId)
           host.observe(status)
-        }).catch(async cause => {
+        } catch (cause) {
           if (!current()) return
-          host.report(entry, cause)
-          await onRecheck(entry)
-        }).finally(() => {
-          if (entry.permissionOperation === stop) {
-            entry.permissionOperation = null
-            if (current()) host.publish(entry)
+          // The stop may have succeeded despite a lost acknowledgement.
+          // Reconcile just this job without retrying the decision.
+          try {
+            const status = await getAiActionJobStatus(job.jobId)
+            if (!current()) return
+            validStatus(status, entry, job.jobId)
+            host.observe(status)
+          } catch {
+            // Keep the stop control available if the grant is still unconfirmed.
           }
-        })
-      entry.permissionOperation = stop
-      host.publish(entry)
-      return stop
+          if (current() && entry.job?.automaticApprovals?.grantId === requestId) host.report(entry, cause)
+        }
+      })())
     }
     const request = job.pendingPermission
     if (!request || request.requestId !== requestId) return Promise.resolve()
@@ -112,7 +119,7 @@ export function createChatPermissions(ctx: SessionChatContext, host: {
     entry.job = { ...job, pendingPermission: null }
     entry.error = null
     ctx.feedback.setError(null)
-    const operation = Promise.race([(async () => {
+    return trackDecision(entry, (async () => {
       try {
         const status = await commands.decideChatPermission({ jobId: job.jobId,
           sessionId: entry.sessionId, requestId, provider: request.provider, decision })
@@ -143,7 +150,10 @@ export function createChatPermissions(ctx: SessionChatContext, host: {
         }
         if (scopeCurrent() && (!state.pending || state.pending.requestId === requestId)) host.report(entry, cause)
       }
-    })(), entry.retirement]).finally(() => {
+    })())
+  }
+  function trackDecision(entry: ChatWorkspace, decision: Promise<void>) {
+    const operation = Promise.race([decision, entry.retirement]).finally(() => {
       if (entry.permissionOperation !== operation) return
       entry.permissionOperation = null
       // This only releases the local operation indicator. Foreign responses

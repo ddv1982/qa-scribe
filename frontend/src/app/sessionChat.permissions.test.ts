@@ -85,6 +85,21 @@ describe('Session Chat explicit permission authority', () => {
     expect(api.saveChatComposer).not.toHaveBeenCalled()
   })
 
+  it('keeps a failed stop visible when the job still has automatic approval', async () => {
+    const h = await setup()
+    const active = chatJobFixture({ pendingPermission: null, automaticApprovals: {
+      grantId: 'grant-1', provider: 'claude_code', count: 1, recent: ['getJiraIssue'],
+    } })
+    h.actions.observeJob(active)
+    api.decideChatPermission.mockRejectedValueOnce(new Error('Could not stop automatic approvals.'))
+    api.getAiActionJobStatus.mockResolvedValueOnce(active)
+    await h.actions.onDecidePermission('grant-1', 'stopAutomatic')
+    expect(h.snapshot.error).toContain('Could not stop automatic approvals.')
+    expect(h.snapshot.job?.automaticApprovals?.grantId).toBe('grant-1')
+    expect(h.snapshot.permissionWorking).toBe(false)
+    expect(h.ctx.refreshProviderStatus).not.toHaveBeenCalled()
+  })
+
   it.each(['claude_code', 'codex_cli'] as const)('dispatches response approval with the exact %s response identity only once', async (provider) => {
     const gate = deferred<GenerationJobStatus>()
     api.decideChatPermission.mockReturnValue(gate.promise)

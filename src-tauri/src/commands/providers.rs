@@ -2,8 +2,9 @@ use qa_scribe_core::{
     ai::{
         ProviderCapability,
         codex_read_sources::{
-            CODEX_RESERVED_NAME_ARGS, CodexMcpInventory, codex_atlassian_tools,
-            codex_mcp_inventory, codex_reserved_name_free,
+            CODEX_RESERVED_NAME_ARGS, CodexAtlassianStatus, CodexMcpInventory,
+            codex_atlassian_status_from_list, codex_atlassian_tools, codex_mcp_inventory,
+            codex_reserved_name_free,
         },
         generation_tools::codex_mcp_list_args,
         provider_capabilities,
@@ -80,8 +81,21 @@ pub fn codex_mcp_inventory_for_job(
     control: &JobControl,
     read_sources: &[GenerationReadSource],
 ) -> Result<CodexMcpInventory, String> {
-    let runner = SystemProbeRunner::for_job(ProviderPathMode::Deep, control);
     let with_atlassian = !codex_atlassian_tools(read_sources).is_empty();
+    let list = codex_mcp_list_for_job(control, with_atlassian)?;
+    codex_mcp_inventory(&list, with_atlassian)
+}
+
+/// Chat leaves unrelated servers enabled. Only Generate needs to validate
+/// their names for use as command-line configuration keys.
+pub fn codex_atlassian_status_for_job(
+    control: &JobControl,
+) -> Result<CodexAtlassianStatus, String> {
+    codex_atlassian_status_from_list(&codex_mcp_list_for_job(control, true)?)
+}
+
+fn codex_mcp_list_for_job(control: &JobControl, with_atlassian: bool) -> Result<String, String> {
+    let runner = SystemProbeRunner::for_job(ProviderPathMode::Deep, control);
     if with_atlassian {
         codex_reserved_name_free_with(&runner)?;
     }
@@ -93,11 +107,11 @@ pub fn codex_mcp_inventory_for_job(
     let probe = runner.run_with_timeout("codex", &args, std::time::Duration::from_secs(20));
     if !probe.success {
         return Err(format!(
-            "Could not list Codex MCP servers to turn them off for this run: {}",
+            "Could not list Codex MCP servers for this run: {}",
             probe.stderr
         ));
     }
-    codex_mcp_inventory(&probe.stdout, with_atlassian)
+    Ok(probe.stdout)
 }
 
 /// Refuses a user Codex server with QA Scribe's reserved Atlassian name

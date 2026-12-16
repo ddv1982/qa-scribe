@@ -137,7 +137,7 @@ fn chat_permission_bulk_is_single_use_bound_to_prompt_and_respects_unavailable_a
 }
 
 #[test]
-fn chat_permission_bulk_cannot_be_granted_after_cancellation_deletion_or_terminal_state() {
+fn response_grant_expires_on_cancellation_deletion_or_terminal_state() {
     for ending in ["cancel", "delete", "fail", "complete"] {
         let store = JobStore::default();
         insert(&store, "chat", true);
@@ -152,7 +152,9 @@ fn chat_permission_bulk_cannot_be_granted_after_cancellation_deletion_or_termina
             .unwrap();
         let mut grant = decision(&status);
         grant.decision = ChatPermissionDecision::ApproveResponse;
-        store.decide_chat_permission(grant.clone()).unwrap();
+        let active = store.decide_chat_permission(grant.clone()).unwrap();
+        grant.request_id = active.automatic_approvals.unwrap().grant_id;
+        grant.decision = ChatPermissionDecision::StopAutomatic;
         assert_eq!(
             approved.try_recv(),
             Ok(ChatPermissionDecision::ApproveResponse)
